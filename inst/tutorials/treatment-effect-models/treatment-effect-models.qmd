@@ -1,0 +1,1118 @@
+---
+title: "Treatment Effect Models"
+subtitle: "One- and two-factor linear models, interaction effects, contrasts, and analysis of variance for comparing group outcomes."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 17
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(emmeans)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 17: Treatment Effect Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/treatment-effect-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to test group differences with two-sample t-statistics and one-factor linear models, separate confounding and effect modification using two-factor additive and interaction models, and analyze multi-level factors with sum-to-zero contrasts and analysis of variance (ANOVA).
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `treatment-effect-models`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Treatment Effect Models"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named treatment-effect-models. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Treatment Effect Models\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Treatment effect models originated in agricultural trials comparing crop yields across fertilizers and now underpin randomized clinical trials, policy evaluations, and online A/B experiments. Encoding group membership with zero-one indicator variables lets linear regression estimate and test group differences directly.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[broom](https://broom.tidymodels.org/)**, **[emmeans](https://rvlenth.github.io/emmeans/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, broom, emmeans, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(emmeans)
+library(scales)
+```
+
+###
+
+**dslabs** supplies `mice_weights` (780 mice randomized to standard chow or a high-fat diet across sexes, litters, and generations) and `polls_us_election_2016` (national and state polls from the 2016 US presidential campaign), while **emmeans** computes estimated marginal means and linear contrasts from fitted models.
+
+## One- and Two-Factor Treatment Models
+
+In a randomized two-group experiment, $Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$ with $x_i \in \{0, 1\}$ makes $\beta_0$ the control mean and $\beta_1$ the treatment effect. When another factor such as biological sex also drives the outcome, adding main effects and interactions reduces residual variance and reveals whether the treatment effect differs across subgroups.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that groups `mice_weights` by `diet` and summarizes the sample size `n`, sample mean `xbar`, and sample standard deviation `s` of `body_weight`, followed by computing the Welch two-sample $t$-statistic $(\bar{X}_{\text{hf}} - \bar{X}_{\text{chow}}) / \sqrt{s_{\text{hf}}^2 / N_{\text{hf}} + s_{\text{chow}}^2 / N_{\text{chow}}}$ as a column `t_stat`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that groups mice_weights by diet and summarizes the sample size n, sample mean xbar, and sample standard deviation s of body_weight, followed by computing the Welch two-sample t-statistic as a column t_stat. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-1-answer
+#| echo: true
+mice_weights |>
+  group_by(diet) |>
+  summarize(
+    n = n(),
+    xbar = mean(body_weight),
+    s = sd(body_weight),
+    .groups = "drop"
+  ) |>
+  mutate(t_stat = (xbar[2] - xbar[1]) / sqrt(s[2]^2 / n[2] + s[1]^2 / n[1]))
+```
+
+###
+
+Mice fed standard `chow` (`n = 394`) average `31.5` grams (`s = 6.57`), whereas mice on the high-fat `hf` diet (`n = 386`) average `36.7` grams (`s = 8.63`). That `5.14`-gram gain corresponds to a Welch $t$-statistic of `9.34`, more than nine standard errors away from zero under the null hypothesis of no diet effect.
+
+### Exercise 2
+
+Replace the code in that chunk so that it runs both the default unequal-variance Welch two-sample t-test and the equal-variance pooled two-sample t-test comparing `body_weight` across `diet` in `mice_weights`, stacking their tidy summaries with an `assumption` column (`"Unequal variance (Welch)"` and `"Equal variance (Pooled)"`) and selecting `assumption`, `estimate`, `statistic`, `parameter`, `p.value`, `conf.low`, and `conf.high`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it runs both the default unequal-variance Welch two-sample t-test and the equal-variance pooled two-sample t-test comparing body_weight across diet in mice_weights, stacking their tidy summaries with an assumption column (\"Unequal variance (Welch)\" and \"Equal variance (Pooled)\") and selecting assumption, estimate, statistic, parameter, p.value, conf.low, and conf.high. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-2-answer
+#| echo: true
+bind_rows(
+  tidy(t.test(body_weight ~ diet, data = mice_weights)) |>
+    mutate(assumption = "Unequal variance (Welch)"),
+  tidy(t.test(body_weight ~ diet, data = mice_weights, var.equal = TRUE)) |>
+    mutate(assumption = "Equal variance (Pooled)")
+) |>
+  select(assumption, estimate, statistic, parameter, p.value, conf.low, conf.high)
+```
+
+###
+
+Because `chow` is the first factor level, both tests report `chow - hf = -5.14` grams, with Welch's Satterthwaite approximation lowering degrees of freedom from `778` to `719` (`statistic = -9.34`, $p = 1.19 \times 10^{-19}$) because high-fat weights are more dispersed than chow weights. Under equal variances, the pooled test gives `statistic = -9.36` on `778` degrees of freedom ($p = 8.02 \times 10^{-20}$).
+
+### Exercise 3
+
+Replace the code in that chunk so that it fits a one-factor linear model of `body_weight` on `diet` in `mice_weights` and returns its tidy coefficient summary with 95% confidence intervals alongside a `sigma` column recording the residual standard deviation. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a one-factor linear model of body_weight on diet in mice_weights and returns its tidy coefficient summary with 95% confidence intervals alongside a sigma column recording the residual standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-3-answer
+#| echo: true
+fit_diet <- lm(body_weight ~ diet, data = mice_weights)
+tidy(fit_diet, conf.int = TRUE) |>
+  mutate(sigma = summary(fit_diet)$sigma)
+```
+
+###
+
+The intercept `31.5` grams estimates $\beta_0$ (the `chow` population mean), while `diethf = 5.14` grams (`SE = 0.548`, 95% CI `[4.06, 6.21]`) estimates the treatment effect $\beta_1$. Because ordinary least squares shares a single error standard deviation `sigma = 7.66` grams across both diets, its `statistic = 9.36` and $p = 8.02 \times 10^{-20}$ match the pooled equal-variance t-test to the last digit.
+
+### Exercise 4
+
+Check whether omitting `sex` leaves systematic structure in the residuals of that one-factor `diet` model. Replace the code in that chunk so that it attaches the residuals from the `body_weight` on `diet` linear model to `mice_weights`, groups by `sex`, and summarizes the count `n`, mean residual `mean_resid`, and residual standard deviation `sd_resid`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-4
+#| echo: false
+learnr2::question(
+  "Check whether omitting sex leaves systematic structure in the residuals of that one-factor diet model. Replace the code in that chunk so that it attaches the residuals from the body_weight on diet linear model to mice_weights, groups by sex, and summarizes the count n, mean residual mean_resid, and residual standard deviation sd_resid. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-4-answer
+#| echo: true
+fit_diet <- lm(body_weight ~ diet, data = mice_weights)
+mice_weights |>
+  mutate(resid_diet = resid(fit_diet)) |>
+  group_by(sex) |>
+  summarize(
+    n = n(),
+    mean_resid = mean(resid_diet),
+    sd_resid = sd(resid_diet),
+    .groups = "drop"
+  )
+```
+
+###
+
+Female mice (`n = 398`) have an average residual of `-4.33` grams while male mice (`n = 382`) average `+4.51` grams—nearly a 9-gram systematic gap absorbed into the error term! Even in a randomized experiment where sex is balanced across diets, leaving a strong predictor out of the model inflates residual noise and widens standard errors.
+
+### Exercise 5
+
+Account for sex additively ($Y_i = \beta_0 + \beta_1 x_{i1} + \beta_2 x_{i2} + \varepsilon_i$, matching Exercise 1 of the chapter). Replace the code in that chunk so that it fits the additive two-factor linear model of `body_weight` on `diet` plus `sex` in `mice_weights` and returns its tidy coefficient summary with 95% confidence intervals alongside the residual standard deviation `sigma`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-5
+#| echo: false
+learnr2::question(
+  "Account for sex additively (matching Exercise 1 of the chapter). Replace the code in that chunk so that it fits the additive two-factor linear model of body_weight on diet plus sex in mice_weights and returns its tidy coefficient summary with 95% confidence intervals alongside the residual standard deviation sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-5-answer
+#| echo: true
+fit_add <- lm(body_weight ~ diet + sex, data = mice_weights)
+tidy(fit_add, conf.int = TRUE) |>
+  mutate(sigma = summary(fit_add)$sigma)
+```
+
+###
+
+Adjusting for `sex` (`sexM = 8.85` grams, `statistic = 19.8`) cuts the estimated residual standard deviation `sigma` from `7.66` grams down to `6.25` grams because between-sex weight differences are no longer treated as unexplained error. As a result, the standard error on `diethf` shrinks from `0.548` to `0.448`, lifting its $t$-statistic from `9.36` to `11.6` (`estimate = 5.18` grams, 95% CI `[4.30, 6.06]`).
+
+### Exercise 6
+
+Test whether the additive model's assumption of an identical diet effect in females and males holds. Replace the code in that chunk so that it attaches the residuals from the additive `diet` plus `sex` linear model to `mice_weights`, groups by `diet` and `sex`, and summarizes `n`, `mean_resid`, and `sd_resid`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-6
+#| echo: false
+learnr2::question(
+  "Test whether the additive model's assumption of an identical diet effect in females and males holds. Replace the code in that chunk so that it attaches the residuals from the additive diet plus sex linear model to mice_weights, groups by diet and sex, and summarizes n, mean_resid, and sd_resid. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-6-answer
+#| echo: true
+fit_add <- lm(body_weight ~ diet + sex, data = mice_weights)
+mice_weights |>
+  mutate(resid_add = resid(fit_add)) |>
+  group_by(diet, sex) |>
+  summarize(
+    n = n(),
+    mean_resid = mean(resid_add),
+    sd_resid = sd(resid_add),
+    .groups = "drop"
+  )
+```
+
+###
+
+Instead of centering at zero in every cell, the additive residuals average `+0.648` g for `chow` females and `-0.655` g for `hf` females, while flipping sign to `-0.668` g for `chow` males and `+0.690` g for `hf` males. Forcing a single pooled diet slope overpredicts high-fat weight gain in females and underpredicts it in males.
+
+### Exercise 7
+
+Fit the crossed two-factor interaction model $Y_i = \beta_0 + \beta_1 x_{i1} + \beta_2 x_{i2} + \beta_3 x_{i1} x_{i2} + \varepsilon_i$. Replace the code in that chunk so that it fits a linear model of `body_weight` on `diet` crossed with `sex` in `mice_weights` and returns its tidy coefficient summary with 95% confidence intervals alongside `sigma`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-7
+#| echo: false
+learnr2::question(
+  "Fit the crossed two-factor interaction model. Replace the code in that chunk so that it fits a linear model of body_weight on diet crossed with sex in mice_weights and returns its tidy coefficient summary with 95% confidence intervals alongside sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-7-answer
+#| echo: true
+fit_int <- lm(body_weight ~ diet * sex, data = mice_weights)
+tidy(fit_int, conf.int = TRUE) |>
+  mutate(sigma = summary(fit_int)$sigma)
+```
+
+###
+
+Now each coefficient maps to a sharp biological comparison: chow females average `27.8` g (`(Intercept)`), the high-fat diet adds `3.88` g in females (`diethf`, $p = 8.02 \times 10^{-10}$), chow males weigh `7.53` g more than chow females (`sexM`), and the interaction `diethf:sexM = 2.66` g (`SE = 0.891`, `statistic = 2.99`, $p = 0.00291$, 95% CI `[0.912, 4.41]`) shows that male mice gain an extra `2.66` grams from the high-fat diet (`6.54` g total gain vs `3.88` g in females).
+
+### Exercise 8
+
+Explore the bone-density paradox from Exercises 5 and 6 of the chapter (`bone_density` in `mice_weights`). Replace the code in that chunk so that it fits both a sex-specific diet-slope linear model (`sex` plus the nested `diet`-within-`sex` term) and the crossed interaction model (`diet` crossed with `sex`) for `bone_density`, stacking their tidy coefficient tables with a `parameterization` column (`"Sex-specific diet slopes"` and `"Crossed interaction"`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-8
+#| echo: false
+learnr2::question(
+  "Explore the bone-density paradox from Exercises 5 and 6 of the chapter (bone_density in mice_weights). Replace the code in that chunk so that it fits both a sex-specific diet-slope linear model (sex plus the nested diet-within-sex term) and the crossed interaction model (diet crossed with sex) for bone_density, stacking their tidy coefficient tables with a parameterization column (\"Sex-specific diet slopes\" and \"Crossed interaction\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-8-answer
+#| echo: true
+bind_rows(
+  tidy(lm(bone_density ~ sex + sex:diet, data = mice_weights)) |>
+    mutate(parameterization = "Sex-specific diet slopes"),
+  tidy(lm(bone_density ~ diet * sex, data = mice_weights)) |>
+    mutate(parameterization = "Crossed interaction")
+) |>
+  select(parameterization, term, estimate, std.error, statistic, p.value)
+```
+
+###
+
+In the sex-specific parameterization, the high-fat diet significantly reduces female bone density (`sexF:diethf = -0.0318`, $p = 0.00136$) while the male reduction is not statistically significant (`sexM:diethf = -0.0125`, $p = 0.219$). Yet in the crossed model, the difference between those two slopes (`diethf:sexM = 0.0194`, `SE = 0.0142`, $p = 0.172$) is itself not significant—demonstrating why comparing subgroup $p$-values (`p < 0.05` vs `p > 0.05`) is invalid without directly testing the interaction term!
+
+### Exercise 9
+
+Replace the code in that chunk so that it creates a boxplot of the base-2 logarithm of `body_weight` across `diet` filled by `sex` in `mice_weights`, reproducing the chapter's exploratory two-factor boxplot. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates a boxplot of the base-2 logarithm of body_weight across diet filled by sex in mice_weights, reproducing the chapter's exploratory two-factor boxplot. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-9-answer
+#| echo: true
+#| fig-alt: "Grouped boxplot of log base 2 body weight on the y-axis across chow and hf diets on the x-axis, filled by female (F) and male (M) sex for 780 mice. Male medians sit roughly 0.35 to 0.40 log2 units above female medians under both diets, and the upward shift from chow to high-fat diet is visibly larger in males than in females."
+mice_weights |>
+  ggplot(aes(x = diet, y = log2(body_weight), fill = sex)) +
+  geom_boxplot()
+```
+
+###
+
+Plotting on a $\log_2$ scale confirms that male mice are consistently heavier than females under both diets and that the high-fat upward shift appears steeper for males (`M`) than for females (`F`).
+
+### Exercise 10
+
+Visualize the bias in the additive model's residuals across the four `diet`-by-`sex` groups, matching the chapter's diagnostic residual boxplot. Replace the code in that chunk so that it fits the additive `body_weight` on `diet` plus `sex` model and plots boxplots of its residuals across the four combinations of `diet` and `sex` (filled by `sex`), adding a horizontal dashed reference line at `0`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-10
+#| echo: false
+learnr2::question(
+  "Visualize the bias in the additive model's residuals across the four diet-by-sex groups, matching the chapter's diagnostic residual boxplot. Replace the code in that chunk so that it fits the additive body_weight on diet plus sex model and plots boxplots of its residuals across the four combinations of diet and sex (filled by sex), adding a horizontal dashed reference line at 0. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-10-answer
+#| echo: true
+#| fig-alt: "Boxplot of residuals (in grams) from the additive body_weight ~ diet + sex linear model across the four diet-by-sex groups (chow.F, hf.F, chow.M, hf.M), with a horizontal dashed line at 0. Residuals sit slightly above 0 for chow females and high-fat males and slightly below 0 for high-fat females and chow males, revealing systematic lack of fit when the diet-by-sex interaction is omitted."
+fit_add <- lm(body_weight ~ diet + sex, data = mice_weights)
+mice_weights |>
+  mutate(
+    resid_add = resid(fit_add),
+    group = interaction(diet, sex)
+  ) |>
+  ggplot(aes(x = group, y = resid_add, fill = sex)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray40") +
+  geom_boxplot()
+```
+
+###
+
+Against the dashed zero line, `hf.F` and `chow.M` medians and boxes sit slightly below zero while `chow.F` and `hf.M` sit above zero, visually confirming why an interaction term is needed to center every cell's residuals around zero.
+
+### Exercise 11
+
+Replace the code in that chunk with a polished interaction plot of `body_weight` (in grams) across `diet` and `sex` in `mice_weights`. With random seed `17`, layer semi-transparent jittered individual mouse weights behind the crossed `diet`-by-`sex` linear model's estimated marginal means and 95% confidence-interval error bars, connect the two diet means within each sex with lines to highlight the steeper male slope, relabel diets (`"Standard Chow"` and `"High-Fat Diet"`) and sexes (`"Female"` and `"Male"`), use a minimal theme, and add an informative title, subtitle citing the `+3.88 g` female gain and `+2.66 g` interaction ($p = 0.0029$), axis and legend labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a polished interaction plot of body_weight (in grams) across diet and sex in mice_weights. With random seed 17, layer semi-transparent jittered individual mouse weights behind the crossed diet-by-sex linear model's estimated marginal means and 95% confidence-interval error bars, connect the two diet means within each sex with lines to highlight the steeper male slope, relabel diets (\"Standard Chow\" and \"High-Fat Diet\") and sexes (\"Female\" and \"Male\"), use a minimal theme, and add an informative title, subtitle citing the +3.88 g female gain and +2.66 g interaction (p = 0.0029), axis and legend labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: one-and-two-factor-treatment-models-11-answer
+#| echo: true
+#| fig-alt: "Interaction plot with jittered individual observations and overlaid 95% confidence intervals showing mouse body weight (grams) across Standard Chow and High-Fat Diet for Female and Male mice (N = 780). Female mean weight rises from 27.8 g to 31.7 g (+3.88 g), whereas Male mean weight rises more steeply from 35.4 g to 41.9 g (+6.54 g, interaction +2.66 g, p = 0.0029)."
+set.seed(17)
+fit_int <- lm(body_weight ~ diet * sex, data = mice_weights)
+
+plot_mice <- mice_weights |>
+  mutate(
+    diet_label = factor(
+      if_else(diet == "chow", "Standard Chow", "High-Fat Diet"),
+      levels = c("Standard Chow", "High-Fat Diet")
+    ),
+    sex_label = if_else(sex == "F", "Female", "Male")
+  )
+
+emm_mice <- as_tibble(emmeans(fit_int, ~ diet * sex)) |>
+  mutate(
+    diet_label = factor(
+      if_else(diet == "chow", "Standard Chow", "High-Fat Diet"),
+      levels = c("Standard Chow", "High-Fat Diet")
+    ),
+    sex_label = if_else(sex == "F", "Female", "Male")
+  )
+
+ggplot(plot_mice, aes(x = diet_label, y = body_weight, color = sex_label)) +
+  geom_jitter(width = 0.12, alpha = 0.25, size = 1.4) +
+  geom_line(
+    data = emm_mice,
+    aes(y = emmean, group = sex_label),
+    linewidth = 1
+  ) +
+  geom_errorbar(
+    data = emm_mice,
+    aes(y = emmean, ymin = lower.CL, ymax = upper.CL),
+    width = 0.08,
+    linewidth = 0.9
+  ) +
+  geom_point(data = emm_mice, aes(y = emmean), size = 3) +
+  theme_minimal() +
+  labs(
+    title = "High-Fat Diet Weight Gain Is Stronger in Male Mice Than in Females",
+    subtitle = "Females gain +3.88 g (27.8 to 31.7 g) while males gain +6.54 g (35.4 to 41.9 g), interaction +2.66 g (p = 0.0029)",
+    x = "Assigned Experimental Diet",
+    y = "Body Weight (grams)",
+    color = "Sex",
+    caption = "Source: dslabs::mice_weights (780 mice) with 95% CIs from crossed linear model"
+  )
+```
+
+###
+
+Showing both individual observations and marginal means makes two points unmistakable at once: individual weights vary substantially within each group (`sigma = 6.22` g), yet with nearly 200 mice per cell the 95% confidence intervals are tight enough (`+/- 0.88` g) to resolve the steeper male trajectory (`+6.54` g vs `+3.88` g).
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Estimate one- and two-factor diet treatment effects in mice
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: one-and-two-factor-treatment-models-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Estimate one- and two-factor diet treatment effects in mice In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8c3b41a (HEAD -> main, origin/main) Estimate one- and two-factor diet treatment effects in mice
+2a19f0e Initial commit
+```
+
+###
+
+When a factor has no natural baseline—or has five or ten levels such as breeding generations or survey organizations—contrasting every group against an arbitrary first level becomes awkward, motivating sum-to-zero contrasts and analysis of variance.
+
+## Contrasts, Multi-Level Factors, and Pollster Bias
+
+Writing $Y_i = \beta_0 + \sum_{j=1}^J \beta_j x_{ij} + \varepsilon_i$ without a constraint leaves $J + 1$ unknowns for $J$ group means, making the parameters *unidentifiable*. Imposing $\sum_{j=1}^J \beta_j = 0$ defines $\beta_0$ as the unweighted average of the group means and each $\beta_j$ as group $j$'s deviation from that benchmark, setting the stage for ANOVA across mouse generations, litters, and 2016 US presidential pollsters.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that fits a linear model of `body_weight` on `sex` in `mice_weights` under R's default reference-level contrast coding and compares it with a second linear model using sum-to-zero contrasts on `sex`, stacking their tidy summaries with a `contrast_coding` column (`"Treatment (reference = F)"` and `"Sum-to-zero"`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that fits a linear model of body_weight on sex in mice_weights under R's default reference-level contrast coding and compares it with a second linear model using sum-to-zero contrasts on sex, stacking their tidy summaries with a contrast_coding column (\"Treatment (reference = F)\" and \"Sum-to-zero\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-1-answer
+#| echo: true
+bind_rows(
+  tidy(lm(body_weight ~ sex, data = mice_weights)) |>
+    mutate(contrast_coding = "Treatment (reference = F)"),
+  tidy(lm(body_weight ~ sex, data = mice_weights, contrasts = list(sex = contr.sum))) |>
+    mutate(contrast_coding = "Sum-to-zero")
+) |>
+  select(contrast_coding, term, estimate, std.error, statistic, p.value)
+```
+
+###
+
+Under treatment coding, `(Intercept) = 29.8` g is the female mean and `sexM = 8.82` g is the male-minus-female difference (`38.6 - 29.8`). Under sum-to-zero coding ($\beta_1 + \beta_2 = 0$), `(Intercept) = 34.2` g equals the midpoint of the female and male means (`(29.8 + 38.6) / 2`) and `sex1 = -4.41` g is the female deviation from that midpoint, while both parameterizations produce identical fitted values and the exact same $|t| = 18.2$ ($p = 5.97 \times 10^{-62}$).
+
+### Exercise 2
+
+Recover both group means and both sum-to-zero deviations explicitly from the sum-to-zero `sex` model using **emmeans**. Replace the code in that chunk so that it fits `body_weight` on `sex` with sum-to-zero contrasts and binds the marginal-means table (`sex`, `emmean`, `SE`, `lower.CL`, `upper.CL`) side by side with the sum-to-zero contrast deviations (`contrast`, `deviation`, `dev_SE`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-2
+#| echo: false
+learnr2::question(
+  "Recover both group means and both sum-to-zero deviations explicitly from the sum-to-zero sex model using emmeans. Replace the code in that chunk so that it fits body_weight on sex with sum-to-zero contrasts and binds the marginal-means table (sex, emmean, SE, lower.CL, upper.CL) side by side with the sum-to-zero contrast deviations (contrast, deviation, dev_SE). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-2-answer
+#| echo: true
+fit_sex_sum <- lm(
+  body_weight ~ sex,
+  data = mice_weights,
+  contrasts = list(sex = contr.sum)
+)
+
+as_tibble(emmeans(fit_sex_sum, ~ sex)) |>
+  select(sex, emmean, SE, lower.CL, upper.CL) |>
+  bind_cols(
+    as_tibble(contrast(emmeans(fit_sex_sum, ~ sex))) |>
+      select(contrast, deviation = estimate, dev_SE = SE)
+  )
+```
+
+###
+
+Because $\beta_1 + \beta_2 = 0$ makes the second contrast redundant in R's raw regression table, **emmeans** fills in both symmetric deviations cleanly: `-4.41` g (`SE = 0.242`) for females (`emmean = 29.8` g) and `+4.41` g (`SE = 0.242`) for males (`emmean = 38.6` g).
+
+### Exercise 3
+
+Examine whether mouse weight drifts across the five breeding generations in `mice_weights` (`gen`). Replace the code in that chunk so that it counts mice per `gen`, fits a linear model of `body_weight` on `gen` with sum-to-zero contrasts, and binds the sample sizes `n` with the **emmeans** generation deviation contrasts. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-3
+#| echo: false
+learnr2::question(
+  "Examine whether mouse weight drifts across the five breeding generations in mice_weights (gen). Replace the code in that chunk so that it counts mice per gen, fits a linear model of body_weight on gen with sum-to-zero contrasts, and binds the sample sizes n with the emmeans generation deviation contrasts. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-3-answer
+#| echo: true
+fit_gen <- lm(
+  body_weight ~ gen,
+  data = mice_weights,
+  contrasts = list(gen = contr.sum)
+)
+
+mice_weights |>
+  count(gen, name = "n") |>
+  bind_cols(as_tibble(contrast(emmeans(fit_gen, ~ gen))))
+```
+
+###
+
+Across generations `4`, `7`, `8`, `9`, and `11` (`n = 97` to `198` mice per generation), estimated deviations from the overall mean stay small—ranging from `-0.812` g in generation `7` to `+0.897` g in generation `11`—with every multiplicity-adjusted $p$-value at `0.337` or above.
+
+### Exercise 4
+
+Test the omnibus null hypothesis $\sigma_{\text{gen}}^2 = 0$ across all five generations simultaneously with one-way analysis of variance. Replace the code in that chunk so that it runs one-way ANOVA of `body_weight` on `gen` in `mice_weights` and returns its tidy summary table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-4
+#| echo: false
+learnr2::question(
+  "Test the omnibus null hypothesis across all five generations simultaneously with one-way analysis of variance. Replace the code in that chunk so that it runs one-way ANOVA of body_weight on gen in mice_weights and returns its tidy summary table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-4-answer
+#| echo: true
+tidy(aov(body_weight ~ gen, data = mice_weights))
+```
+
+###
+
+Between-generation mean square (`meansq = 73.5` on `df = 4`, `sumsq = 294`) barely exceeds within-generation residual mean square (`meansq = 65.1` on `df = 775`, `sumsq = 50,479`), yielding $F = 1.13$ and $p = 0.342$—confirming that breeding generation contributes no statistically significant variability on its own.
+
+### Exercise 5
+
+Compare multi-factor variance decompositions across `sex`, `diet`, `gen`, and `litter` (answering Exercise 4 of the chapter). Replace the code in that chunk so that it runs two additive three-factor ANOVAs on `body_weight` in `mice_weights`—first `sex + diet + gen` and second `sex + diet + litter`—and stacks their tidy tables with a `model` label. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-5
+#| echo: false
+learnr2::question(
+  "Compare multi-factor variance decompositions across sex, diet, gen, and litter (answering Exercise 4 of the chapter). Replace the code in that chunk so that it runs two additive three-factor ANOVAs on body_weight in mice_weights, first sex + diet + gen and second sex + diet + litter, and stacks their tidy tables with a model label. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-5-answer
+#| echo: true
+bind_rows(
+  tidy(aov(body_weight ~ sex + diet + gen, data = mice_weights)) |>
+    mutate(model = "sex + diet + gen"),
+  tidy(aov(body_weight ~ sex + diet + litter, data = mice_weights)) |>
+    mutate(model = "sex + diet + litter")
+) |>
+  select(model, term, df, sumsq, meansq, statistic, p.value)
+```
+
+###
+
+`sex` accounts for by far the largest sum of squares (`15,165`, $F = 390$–$391$) followed by `diet` (`5,238`, $F = 135$), reducing residual mean square from `65.1` to `38.8`. Even after removing sex and diet noise, `gen` remains non-significant ($F = 1.89$, $p = 0.109$), whereas `litter` (`df = 1`, `sumsq = 290`, $F = 7.47$, $p = 0.00641$) explains a small but statistically significant share of weight variation—though because cell counts in `mice_weights` are slightly unbalanced, sequential sums of squares should be interpreted with care.
+
+### Exercise 6
+
+Now apply the treatment-effect model $Y_{ij} = \mu + b_i + \varepsilon_{ij}$ to pollster house effects in the final month of the 2016 US presidential election (Exercises 7–16 of the chapter). Replace the code in that chunk so that it filters `polls_us_election_2016` to national polls (`state == "U.S."`) with `enddate >= "2016-10-15"` conducted by `"Rasmussen Reports/Pulse Opinion Research"` or `"The Times-Picayune/Lucid"`, computes `spread` as `(rawpoll_clinton - rawpoll_trump) / 100`, and summarizes sample size `n`, average spread `ybar`, and sample standard deviation `s` by `pollster`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-6
+#| echo: false
+learnr2::question(
+  "Now apply the treatment-effect model Y_ij = mu + b_i + epsilon_ij to pollster house effects in the final month of the 2016 US presidential election (Exercises 7-16 of the chapter). Replace the code in that chunk so that it filters polls_us_election_2016 to national polls (state == \"U.S.\") with enddate >= \"2016-10-15\" conducted by \"Rasmussen Reports/Pulse Opinion Research\" or \"The Times-Picayune/Lucid\", computes spread as (rawpoll_clinton - rawpoll_trump) / 100, and summarizes sample size n, average spread ybar, and sample standard deviation s by pollster. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-6-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(
+    pollster %in% c(
+      "Rasmussen Reports/Pulse Opinion Research",
+      "The Times-Picayune/Lucid"
+    ),
+    enddate >= "2016-10-15",
+    state == "U.S."
+  ) |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  summarize(
+    n = n(),
+    ybar = mean(spread),
+    s = sd(spread),
+    .groups = "drop"
+  )
+```
+
+###
+
+Over the final three and a half weeks before Election Day, Rasmussen's `16` national tracking polls averaged essentially a dead heat (`ybar = +0.000625`, `s = 0.0177`), whereas The Times-Picayune/Lucid's `24` national polls averaged a `+5.29` percentage-point Clinton lead (`ybar = +0.0529`, `s = 0.0268`).
+
+### Exercise 7
+
+Test $H_0: b_2 - b_1 = 0$ (equal pollster bias, Exercises 18 and 19 of the chapter). Replace the code in that chunk so that from those two pollsters' summary statistics it computes a one-row summary containing the estimated house-effect difference `diff_bias` ($\bar{Y}_2 - \bar{Y}_1$), its standard error $\sqrt{s_2^2 / N_2 + s_1^2 / N_1}$, the 95% normal confidence interval (`ci_low` and `ci_high`), the $t$-statistic `t_stat`, and the two-sided normal `p_value`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-7
+#| echo: false
+learnr2::question(
+  "Test H_0: b_2 - b_1 = 0 (equal pollster bias, Exercises 18 and 19 of the chapter). Replace the code in that chunk so that from those two pollsters' summary statistics it computes a one-row summary containing the estimated house-effect difference diff_bias, its standard error, the 95% normal confidence interval (ci_low and ci_high), the t-statistic t_stat, and the two-sided normal p_value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-7-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(
+    pollster %in% c(
+      "Rasmussen Reports/Pulse Opinion Research",
+      "The Times-Picayune/Lucid"
+    ),
+    enddate >= "2016-10-15",
+    state == "U.S."
+  ) |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  summarize(n = n(), ybar = mean(spread), s = sd(spread), .groups = "drop") |>
+  summarize(
+    diff_bias = ybar[2] - ybar[1],
+    se = sqrt(s[2]^2 / n[2] + s[1]^2 / n[1]),
+    ci_low = diff_bias - qnorm(0.975) * se,
+    ci_high = diff_bias + qnorm(0.975) * se,
+    t_stat = diff_bias / se,
+    p_value = 2 * pnorm(abs(t_stat), lower.tail = FALSE)
+  )
+```
+
+###
+
+Because $\mathrm{E}[\bar{Y}_2 - \bar{Y}_1] = (\mu + b_2) - (\mu + b_1) = b_2 - b_1$, the unknown election-day spread $\mu$ cancels completely, leaving an estimated `5.23` percentage-point house-effect gap (`diff_bias = 0.0523`, `SE = 0.00703`, 95% CI `[0.0385, 0.0661]`). With `t_stat = 7.44` and $p = 1.03 \times 10^{-13}$, random sampling variation under a pure urn model cannot explain the divergence between the two pollsters.
+
+### Exercise 8
+
+Broaden the comparison to every national pollster with at least five late-campaign polls (Exercise 20 of the chapter). Replace the code in that chunk so that it filters `polls_us_election_2016` to `"U.S."` polls with `enddate >= "2016-10-15"`, keeps only pollsters with at least `5` polls, computes `spread`, and summarizes `n`, average spread `avg`, and within-pollster standard deviation `s` for each `pollster` sorted from lowest `avg` to highest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-8
+#| echo: false
+learnr2::question(
+  "Broaden the comparison to every national pollster with at least five late-campaign polls (Exercise 20 of the chapter). Replace the code in that chunk so that it filters polls_us_election_2016 to \"U.S.\" polls with enddate >= \"2016-10-15\", keeps only pollsters with at least 5 polls, computes spread, and summarizes n, average spread avg, and within-pollster standard deviation s for each pollster sorted from lowest avg to highest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-8-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-15", state == "U.S.") |>
+  group_by(pollster) |>
+  filter(n() >= 5) |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(
+    n = n(),
+    avg = mean(spread),
+    s = sd(spread),
+    .groups = "drop"
+  ) |>
+  arrange(avg)
+```
+
+###
+
+Across these `11` frequent national pollsters (`166` polls in total), pollster averages span nearly `7.7` percentage points—from `-2.13%` at `USC Dornsife/LA Times` (`n = 24`) and `+0.06%` at `Rasmussen` up to `+5.29%` at `The Times-Picayune/Lucid` and `+5.53%` at `Ipsos` (`n = 22`)—whereas within-pollster standard deviations mostly sit around `1.5%` to `2.7%`.
+
+### Exercise 9
+
+Quantify that between-pollster versus within-pollster variance ratio formally using one-way ANOVA. Replace the code in that chunk so that it filters `polls_us_election_2016` to those same `11` national pollsters (`enddate >= "2016-10-15"`, `state == "U.S."`, at least `5` polls per pollster), computes `spread`, and returns the tidy one-way ANOVA table of `spread` on `pollster`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-9
+#| echo: false
+learnr2::question(
+  "Quantify that between-pollster versus within-pollster variance ratio formally using one-way ANOVA. Replace the code in that chunk so that it filters polls_us_election_2016 to those same 11 national pollsters (enddate >= \"2016-10-15\", state == \"U.S.\", at least 5 polls per pollster), computes spread, and returns the tidy one-way ANOVA table of spread on pollster. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-9-answer
+#| echo: true
+polls_all <- polls_us_election_2016 |>
+  filter(enddate >= "2016-10-15", state == "U.S.") |>
+  group_by(pollster) |>
+  filter(n() >= 5) |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  ungroup()
+
+tidy(aov(spread ~ pollster, data = polls_all))
+```
+
+###
+
+Between-pollster mean square (`meansq = 0.0118` on `df = 10`, `sumsq = 0.118`) is `25.6` times larger than within-pollster residual mean square (`meansq = 0.000460` on `df = 155`, corresponding to a pooled within-pollster SD of `2.14` percentage points), giving $F = 25.6$ and $p = 4.31 \times 10^{-28}$. Pollster house effects account for more than 62% (`0.118 / (0.118 + 0.0713)`) of all late-campaign national poll variation!
+
+### Exercise 10
+
+Create the two-pollster comparison plot from Exercise 7 of the chapter. Replace the code in that chunk so that it filters `polls_us_election_2016` to `"U.S."` polls with `enddate >= "2016-10-15"` from `"Rasmussen Reports/Pulse Opinion Research"` and `"The Times-Picayune/Lucid"`, computes `spread`, and plots boxplots with overlaid jittered points (using random seed `17`) across `pollster`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-10
+#| echo: false
+learnr2::question(
+  "Create the two-pollster comparison plot from Exercise 7 of the chapter. Replace the code in that chunk so that it filters polls_us_election_2016 to \"U.S.\" polls with enddate >= \"2016-10-15\" from \"Rasmussen Reports/Pulse Opinion Research\" and \"The Times-Picayune/Lucid\", computes spread, and plots boxplots with overlaid jittered points (using random seed 17) across pollster. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-10-answer
+#| echo: true
+#| fig-alt: "Boxplots with overlaid jittered poll points showing Clinton-minus-Trump spread on the y-axis for Rasmussen Reports/Pulse Opinion Research (16 polls) and The Times-Picayune/Lucid (24 polls) from October 15, 2016 onward. Rasmussen's polls cluster near 0.00 (-0.03 to +0.03), whereas The Times-Picayune/Lucid's polls sit much higher around +0.05 (0.00 to +0.10) with very little overlap between interquartile ranges."
+set.seed(17)
+polls_us_election_2016 |>
+  filter(
+    pollster %in% c(
+      "Rasmussen Reports/Pulse Opinion Research",
+      "The Times-Picayune/Lucid"
+    ),
+    enddate >= "2016-10-15",
+    state == "U.S."
+  ) |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  ggplot(aes(x = pollster, y = spread, fill = pollster)) +
+  geom_boxplot(alpha = 0.5, outlier.shape = NA) +
+  geom_jitter(width = 0.12, size = 2, alpha = 0.8) +
+  theme(legend.position = "none")
+```
+
+###
+
+Only a handful of extreme polls from the two organizations even overlap near `+0.02`: Rasmussen's interquartile box hovers around `0.00` while The Times-Picayune/Lucid's box sits around `+0.05`.
+
+### Exercise 11
+
+Replace the code in that chunk with a publication-quality forest plot of estimated pollster house effects across all `11` frequent late-campaign national pollsters (`state == "U.S."`, `enddate >= "2016-10-15"`, at least `5` polls). Drop unused `pollster` factor levels, fit a linear model of `spread` on `pollster` with sum-to-zero contrasts, extract **emmeans** sum-to-zero contrast estimates and 95% confidence limits, order pollsters on the y-axis by their estimated house effect, draw a dashed vertical line at `0` (consensus mean of `+2.56%`), format the x-axis as signed percentage points, apply a minimal theme, and include a clear title, subtitle citing the ANOVA $F$-test ($F = 25.6$, $p < 10^{-27}$), axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a publication-quality forest plot of estimated pollster house effects across all 11 frequent late-campaign national pollsters (state == \"U.S.\", enddate >= \"2016-10-15\", at least 5 polls). Drop unused pollster factor levels, fit a linear model of spread on pollster with sum-to-zero contrasts, extract emmeans sum-to-zero contrast estimates and 95% confidence limits, order pollsters on the y-axis by their estimated house effect, draw a dashed vertical line at 0 (consensus mean of +2.56%), format the x-axis as signed percentage points, apply a minimal theme, and include a clear title, subtitle citing the ANOVA F-test (F = 25.6, p < 10^-27), axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-11-answer
+#| echo: true
+#| fig-alt: "Horizontal forest plot of sum-to-zero pollster house effects and 95% confidence intervals (in percentage points relative to the 11-pollster unweighted consensus mean of +2.6%) across 166 US national polls from October 15, 2016 onward. Estimates span from -4.7 percentage points for USC Dornsife/LA Times and -2.5 points for Rasmussen and IBD/TIPP up to +2.7 points for Times-Picayune/Lucid and +3.0 points for Ipsos (ANOVA F = 25.6, p < 10^-27)."
+polls_all <- polls_us_election_2016 |>
+  filter(enddate >= "2016-10-15", state == "U.S.") |>
+  group_by(pollster) |>
+  filter(n() >= 5) |>
+  mutate(
+    spread = rawpoll_clinton / 100 - rawpoll_trump / 100,
+    pollster = droplevels(pollster)
+  ) |>
+  ungroup()
+
+fit_polls <- lm(
+  spread ~ pollster,
+  data = polls_all,
+  contrasts = list(pollster = contr.sum)
+)
+
+tibble(pollster_name = levels(polls_all$pollster)) |>
+  bind_cols(
+    as_tibble(contrast(emmeans(fit_polls, ~ pollster), infer = c(TRUE, TRUE)))
+  ) |>
+  mutate(
+    pollster_name = fct_reorder(pollster_name, estimate),
+    direction = if_else(estimate >= 0, "More Democratic than consensus", "More Republican than consensus")
+  ) |>
+  ggplot(aes(x = estimate, y = pollster_name, color = direction)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "gray45") +
+  geom_errorbarh(aes(xmin = lower.CL, xmax = upper.CL), height = 0.25, linewidth = 0.85) +
+  geom_point(size = 2.8) +
+  scale_x_continuous(labels = label_percent(accuracy = 1, style_positive = "plus")) +
+  theme_minimal() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "Systematic House Effects Across 2016 Late-Campaign National Pollsters",
+    subtitle = "Sum-to-zero deviations from the 11-pollster consensus (+2.6%), one-way ANOVA F = 25.6 (p < 10^-27)",
+    x = "Estimated House Effect on Clinton-Trump Spread (95% CI)",
+    y = NULL,
+    color = NULL,
+    caption = "Source: dslabs::polls_us_election_2016 (166 national polls with enddate >= 2016-10-15, n >= 5 per pollster)"
+  )
+```
+
+###
+
+Sum-to-zero contrasts turn an 11-level factor with no natural reference pollster into an immediately interpretable benchmark chart: five organizations (`USC Dornsife/LA Times` at `-4.69%`, `Rasmussen` at `-2.49%`, `IBD/TIPP` at `-2.45%`, `Times-Picayune/Lucid` at `+2.73%`, and `Ipsos` at `+2.97%`) have 95% confidence intervals lying completely clear of the consensus zero line, explaining why poll aggregators explicitly model house effects rather than treating polls as independent draws from a single urn.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze factor contrasts, ANOVA, and 2016 pollster house effects
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: contrasts-multi-level-factors-and-pollster-bias-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze factor contrasts, ANOVA, and 2016 pollster house effects In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+f49d12b (HEAD -> main, origin/main) Analyze factor contrasts, ANOVA, and 2016 pollster house effects
+8c3b41a Estimate one- and two-factor diet treatment effects in mice
+2a19f0e Initial commit
+```
+
+###
+
+From mouse physiology experiments to presidential polling aggregates, linear models unify two-sample t-tests, covariate adjustment, subgroup interactions, sum-to-zero contrasts, and multi-factor ANOVA under a single least-squares framework.
+
+## Summary
+
+This tutorial covered [Chapter 17: Treatment Effect Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/treatment-effect-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to connect two-sample t-tests to one-factor linear models, diagnose omitted covariates and interaction effects via grouped residuals, reparameterize multi-level factors with sum-to-zero contrasts and marginal means, and decompose variance across factors using ANOVA.
+
+For deeper mathematical treatment of experimental design, contrasts, and linear model theory, read Julian J. Faraway's [*Linear Models with R*](https://julianfaraway.github.io/faraway/LMR/) and Russell V. Lenth's vignettes on estimated marginal means and contrasts in the [**emmeans** documentation](https://rvlenth.github.io/emmeans/articles/comparisons.html).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/treatment-effect-models/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto analysis traces how indicator variables, factor crossing, and contrast constraints allow a single linear model engine (`lm`) to answer distinct scientific questions without changing fitted group means.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/treatment-effect-models/`.
+
+###
+
+In randomized experiments like `mice_weights`, adding covariates and interactions sharpens precision and uncovers subgroup heterogeneity, whereas in observational studies—covered in upcoming chapters—the same multivariable adjustments become essential to guard against confounding.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "treatment-effect-models")
+```

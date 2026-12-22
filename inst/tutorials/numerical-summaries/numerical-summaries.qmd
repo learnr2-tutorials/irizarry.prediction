@@ -1,0 +1,1233 @@
+---
+title: "Numerical Summaries"
+subtitle: "Summarizing distributions with the normal approximation, standard units, robust statistics, Tukey outlier rules, and boxplots."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 2
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(HistData)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 2: Numerical Summaries](https://rafalab.dfci.harvard.edu/dsbook-part-2/summaries/numerical-summaries.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how the mean, standard deviation, and standard units summarize approximately normal distributions, why outliers distort non-robust statistics, and how the median, median absolute deviation, interquartile range, Tukey fences, and boxplots summarize skewed or contaminated data.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `numerical-summaries`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Numerical Summaries"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named numerical-summaries. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Numerical Summaries\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Histograms and smooth density curves display the full shape of an empirical distribution, yet many datasets can be compressed into a concise two-number summary: the mean and the standard deviation.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[HistData](https://friendly.github.io/HistData/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and HistData, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(HistData)
+```
+
+###
+
+**dslabs** supplies cleaned student heights in `heights`, uncleaned free-text student submissions in `reported_heights`, simulated corrupted heights in `outlier_example`, and state firearm statistics in `murders`, while **HistData** provides Francis Galton's classic `Galton` height dataset.
+
+### Exercise 3
+
+In the R Terminal, run `?reported_heights`. Copy and paste the Description and Details sections.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?reported_heights. Copy and paste the Description and Details sections.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Students were asked to report their height (in inches) and sex in
+     an anonymous online form.  This table includes the results from
+     combining data from four courses.
+
+Details:
+
+        • time_stamp. Time and date of the entry.
+
+        • sex. Sex as reported by the students.
+
+        • height. Height as reported by student by filling in a text
+          free box.
+```
+
+###
+
+Because students typed their responses into an unrestricted text box rather than a validated numeric field, `reported_heights` stores `height` as character strings—contrasting with `heights`, which contains the cleaned subset already converted to inches.
+
+## The normal distribution and standard units
+
+The normal (or Gaussian) distribution is completely determined by two parameters—its mean $\mu$ and standard deviation $\sigma$—making those two numbers enough to approximate interval probabilities whenever an empirical distribution follows a bell-shaped curve. Converting observations into standard units $z = (x - \mu) / \sigma$ expresses every measurement in standard deviations from the mean, regardless of original physical units.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that converts `heights` to a tibble and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that converts heights to a tibble and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-1-answer
+#| echo: true
+heights |>
+  as_tibble()
+```
+
+###
+
+The cleaned `heights` dataset records `1,050` student observations across two variables: a two-level factor `sex` (`"Female"` and `"Male"`) and numeric `height` measured in inches.
+
+### Exercise 2
+
+Replace the code in that chunk so that it groups `heights` by `sex` and summarizes each group's count `n`, mean height `mean_height`, and sample standard deviation `sd_height`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it groups heights by sex and summarizes each group's count n, mean height mean_height, and sample standard deviation sd_height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-2-answer
+#| echo: true
+heights |>
+  group_by(sex) |>
+  summarise(
+    n = n(),
+    mean_height = mean(height),
+    sd_height = sd(height)
+  )
+```
+
+###
+
+Among the `812` male students, the average height is `69.3` inches with a standard deviation of `3.61` inches, whereas the `238` female students average `64.9` inches with a similar standard deviation of `3.76` inches. Note that R's sample standard deviation divides the sum of squared deviations by $n - 1$ rather than $n$, a negligible difference at these sample sizes.
+
+### Exercise 3
+
+Replace the code in that chunk so that for `"Male"` students in `heights`, it compares the empirical proportion and normal-distribution probability across two intervals: heights at or below the male mean, and heights strictly above `62.1` inches up to `76.5` inches (roughly within two standard deviations of the mean). Return a two-row tibble with columns `interval`, `observed`, and `normal_approx`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that for \"Male\" students in heights, it compares the empirical proportion and normal-distribution probability across two intervals: heights at or below the male mean, and heights strictly above 62.1 inches up to 76.5 inches (roughly within two standard deviations of the mean). Return a two-row tibble with columns interval, observed, and normal_approx. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-3-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m <- mean(male_heights)
+s <- sd(male_heights)
+
+tibble(
+  interval = c("<= mean", "(62.1, 76.5]"),
+  observed = c(
+    mean(male_heights <= m),
+    mean(male_heights > 62.1 & male_heights <= 76.5)
+  ),
+  normal_approx = c(
+    pnorm(m, m, s),
+    pnorm(76.5, m, s) - pnorm(62.1, m, s)
+  )
+)
+```
+
+###
+
+Averaging a logical vector converts `TRUE` to `1` and `FALSE` to `0`, yielding empirical proportions of `0.515` at or below the mean and `0.950` inside `(62.1, 76.5]`, both closely matching the theoretical normal predictions of `0.500` and `0.954`.
+
+### Exercise 4
+
+Replace the code in that chunk so that for `"Male"` students in `heights`, it compares three quantities on the narrower central interval `(69, 72]` (strictly above `69` inches and at most `72` inches): the empirical proportion `observed`, the uncorrected normal approximation `normal_uncorrected`, and the continuity-corrected normal approximation `normal_corrected` evaluated from `69.5` to `72.5` inches. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that for \"Male\" students in heights, it compares three quantities on the narrower central interval (69, 72] (strictly above 69 inches and at most 72 inches): the empirical proportion observed, the uncorrected normal approximation normal_uncorrected, and the continuity-corrected normal approximation normal_corrected evaluated from 69.5 to 72.5 inches. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-4-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m <- mean(male_heights)
+s <- sd(male_heights)
+
+tibble(
+  observed = mean(male_heights > 69 & male_heights <= 72),
+  normal_uncorrected = pnorm(72, m, s) - pnorm(69, m, s),
+  normal_corrected = pnorm(72.5, m, s) - pnorm(69.5, m, s)
+)
+```
+
+###
+
+Whereas the uncorrected normal curve predicts `0.306` and a `0.5`-inch continuity correction predicts `0.291`, the observed proportion is `0.334` because self-reported heights exhibit unequal discretization and rounding toward whole inches like `70` and `72`.
+
+### Exercise 5
+
+Replace the code in that chunk so that for `"Male"` students in `heights`, it evaluates the upper-tail interval `(79, 81]` (strictly above `79` inches and at most `81` inches), returning `observed`, `normal_approx`, and `ratio` (observed divided by the normal approximation). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that for \"Male\" students in heights, it evaluates the upper-tail interval (79, 81] (strictly above 79 inches and at most 81 inches), returning observed, normal_approx, and ratio (observed divided by the normal approximation). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-5-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m <- mean(male_heights)
+s <- sd(male_heights)
+
+tibble(
+  observed = mean(male_heights > 79 & male_heights <= 81),
+  normal_approx = pnorm(81, m, s) - pnorm(79, m, s),
+  ratio = observed / normal_approx
+)
+```
+
+###
+
+In the extreme upper tail `(79, 81]`, the empirical proportion `0.00493` (4 of `812` men) is `1.61` times larger than the normal prediction of `0.00305`, illustrating how Gaussian tails decay faster than many real biological distributions.
+
+### Exercise 6
+
+Replace the code in that chunk so that it models the world's `1,000,000,000` men aged 18 to 40 as normally distributed with mean `69` inches and standard deviation `3` inches, and compares two height thresholds—`84` inches (7 feet, with `10` NBA players) and `80` inches (6 feet 8 inches, LeBron James's height, with `150` NBA players)—reporting `label`, `height_in`, `tail_prob`, `expected_men` (rounded to the nearest integer), `nba_players`, and `nba_share`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it models the world's 1,000,000,000 men aged 18 to 40 as normally distributed with mean 69 inches and standard deviation 3 inches, and compares two height thresholds—84 inches (7 feet, with 10 NBA players) and 80 inches (6 feet 8 inches, LeBron James's height, with 150 NBA players)—reporting label, height_in, tail_prob, expected_men (rounded to the nearest integer), nba_players, and nba_share. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-6-answer
+#| echo: true
+tibble(
+  label = c("7 ft 0 in", "6 ft 8 in"),
+  height_in = c(84, 80),
+  nba_players = c(10, 150)
+) |>
+  mutate(
+    tail_prob = 1 - pnorm(height_in, mean = 69, sd = 3),
+    expected_men = round(tail_prob * 1e9),
+    nba_share = nba_players / (tail_prob * 1e9)
+  ) |>
+  select(label, height_in, tail_prob, expected_men, nba_players, nba_share)
+```
+
+###
+
+Under a normal model with mean `69` and standard deviation `3`, only `287` young adult men worldwide reach 7 feet—implying `3.49%` play in the NBA, versus `0.122%` (`150` of `122,866`) at 6 feet 8 inches—though because normal approximations underestimate extreme tail frequencies, there are likely more real seven-footers than `287`.
+
+### Exercise 7
+
+Replace the code in that chunk so that within each `sex` in `heights`, it standardizes `height` into group-specific standard units `z` (subtracting that sex's mean and dividing by that sex's standard deviation) and summarizes `within_1sd` (absolute `z` below `1`), `within_2sd` (absolute `z` below `2`), and `beyond_3sd` (absolute `z` above `3`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that within each sex in heights, it standardizes height into group-specific standard units z (subtracting that sex's mean and dividing by that sex's standard deviation) and summarizes within_1sd (absolute z below 1), within_2sd (absolute z below 2), and beyond_3sd (absolute z above 3). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-7-answer
+#| echo: true
+heights |>
+  group_by(sex) |>
+  mutate(z = (height - mean(height)) / sd(height)) |>
+  summarise(
+    within_1sd = mean(abs(z) < 1),
+    within_2sd = mean(abs(z) < 2),
+    beyond_3sd = mean(abs(z) > 3)
+  )
+```
+
+###
+
+In both groups, `95.0%` of observations fall within two standard deviations of the group mean—matching the theoretical normal rule—while `2.94%` of female heights and `0.862%` of male heights lie beyond three standard deviations, exceeding the `0.27%` expected under an exact Gaussian curve.
+
+### Exercise 8
+
+Replace the code in that chunk so that it plots the smooth empirical density of `"Male"` heights in `heights` (filled with `"#00BFC4"` at `0.4` transparency) overlaid with a black theoretical normal density curve evaluated across a 200-point grid spanning four standard deviations on either side of the male mean. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots the smooth empirical density of \"Male\" heights in heights (filled with \"#00BFC4\" at 0.4 transparency) overlaid with a black theoretical normal density curve evaluated across a 200-point grid spanning four standard deviations on either side of the male mean. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-8-answer
+#| echo: true
+#| fig-alt: "Smooth empirical density curve of male student heights in inches shaded in teal, overlaid with a black theoretical normal bell curve centered at 69.3 inches with standard deviation 3.61 inches. The empirical density tracks the symmetric bell curve closely across the range from 58 to 80 inches, with a slightly taller peak near the center."
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m <- mean(male_heights)
+s <- sd(male_heights)
+
+norm_grid <- tibble(
+  height = seq(m - 4 * s, m + 4 * s, length.out = 200),
+  density = dnorm(height, mean = m, sd = s)
+)
+
+heights |>
+  filter(sex == "Male") |>
+  ggplot(aes(x = height)) +
+  geom_density(fill = "#00BFC4", alpha = 0.4) +
+  geom_line(
+    data = norm_grid,
+    aes(x = height, y = density),
+    linewidth = 0.9
+  ) +
+  labs(
+    x = "Male height (inches)",
+    y = "Density"
+  )
+```
+
+###
+
+Because $e^{-z^2 / 2}$ attains its maximum at $z = 0$ and is symmetric around zero, the theoretical normal curve peaks right at $\mu = 69.3$ inches and closely captures the overall shape of the `812` male heights.
+
+### Exercise 9
+
+Replace the code in that chunk so that within each `sex` in `heights`, it converts `height` to standard units `z` and plots overlaid smooth empirical density curves of `z` colored by `sex`, together with a dashed black standard normal reference curve (mean `0`, standard deviation `1`) over `-4` to `4`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that within each sex in heights, it converts height to standard units z and plots overlaid smooth empirical density curves of z colored by sex, together with a dashed black standard normal reference curve (mean 0, standard deviation 1) over -4 to 4. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-9-answer
+#| echo: true
+#| fig-alt: "Overlaid smooth density curves of standardized heights z for Female and Male students from -4 to 4 standard units, compared against a dashed black standard normal density curve. Both sexes align around z = 0 with nearly matching bell shapes, and around 95 percent of observations fall between z = -2 and z = 2."
+std_grid <- tibble(
+  z = seq(-4, 4, length.out = 200),
+  density = dnorm(z)
+)
+
+heights |>
+  group_by(sex) |>
+  mutate(z = (height - mean(height)) / sd(height)) |>
+  ungroup() |>
+  ggplot(aes(x = z, color = sex)) +
+  geom_density(linewidth = 0.9) +
+  geom_line(
+    data = std_grid,
+    aes(x = z, y = density),
+    inherit.aes = FALSE,
+    linetype = "dashed",
+    color = "black",
+    linewidth = 0.8
+  ) +
+  labs(
+    x = "Height in standard units (z)",
+    y = "Density",
+    color = "Sex"
+  )
+```
+
+###
+
+Standardizing removes the `4.4`-inch difference in group averages (`69.3` vs `64.9` inches) and places both distributions on a common dimensionless scale where $z \approx 0$ is average, $|z| \approx 2$ marks tall or short extremes, and $|z| > 3$ flags rare observations.
+
+### Exercise 10
+
+Replace the code in that chunk so that it computes a summary table of the extreme standardized observations (`|z| > 3`) across `heights`, showing `sex`, `height`, and `z` (standardized within `sex`), sorted by descending absolute `z`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes a summary table of the extreme standardized observations (|z| > 3) across heights, showing sex, height, and z (standardized within sex), sorted by descending absolute z. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-10-answer
+#| echo: true
+heights |>
+  group_by(sex) |>
+  mutate(z = (height - mean(height)) / sd(height)) |>
+  ungroup() |>
+  filter(abs(z) > 3) |>
+  arrange(desc(abs(z)))
+```
+
+###
+
+Fourteen observations exceed $|z| = 3$ (`7` female and `7` male students), including unusually low self-reports around `50`–`55` inches ($z$ down to `-5.32`) and tall entries up to `82.7` inches ($z = 3.70$) that fatten both tails relative to a theoretical Gaussian curve.
+
+### Exercise 11
+
+Replace the code in that chunk with a polished faceted visualization of `heights`: plot density-scaled histograms (`binwidth = 1`, white borders, soft fill by `sex`) faceted by `sex`, overlaid in each panel with that sex's theoretical normal curve in black, a solid vertical line at the group mean, and dotted vertical lines two standard deviations below and above the mean. Include an informative title, subtitle, axis labels, source caption (`Source: dslabs::heights`), no redundant legend, and a clean minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a polished faceted visualization of heights: plot density-scaled histograms (binwidth = 1, white borders, soft fill by sex) faceted by sex, overlaid in each panel with that sex's theoretical normal curve in black, a solid vertical line at the group mean, and dotted vertical lines two standard deviations below and above the mean. Include an informative title, subtitle, axis labels, source caption (Source: dslabs::heights), no redundant legend, and a clean minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-11-answer
+#| echo: true
+#| fig-alt: "Two-panel faceted density histogram of student heights in inches for Female (n = 238, mean 64.9, SD 3.76) and Male (n = 812, mean 69.3, SD 3.61) students, each overlaid with a black normal density curve, a solid mean line, and dotted lines at plus and minus two standard deviations. Both panels show close agreement between observed 1-inch bins and the two-parameter normal approximation, with 95 percent of observations inside the dotted two-SD bounds."
+sex_stats <- heights |>
+  group_by(sex) |>
+  summarise(
+    m = mean(height),
+    s = sd(height),
+    low_2sd = m - 2 * s,
+    high_2sd = m + 2 * s,
+    .groups = "drop"
+  )
+
+norm_curves <- sex_stats |>
+  reframe(
+    height = seq(48, 86, length.out = 250),
+    density = dnorm(height, mean = m, sd = s),
+    .by = sex
+  )
+
+heights |>
+  ggplot(aes(x = height, fill = sex)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    binwidth = 1,
+    color = "white",
+    alpha = 0.65
+  ) +
+  geom_line(
+    data = norm_curves,
+    aes(x = height, y = density),
+    inherit.aes = FALSE,
+    color = "grey15",
+    linewidth = 0.9
+  ) +
+  geom_vline(
+    data = sex_stats,
+    aes(xintercept = m),
+    linewidth = 0.7,
+    color = "grey15"
+  ) +
+  geom_vline(
+    data = sex_stats,
+    aes(xintercept = low_2sd),
+    linetype = "dotted",
+    linewidth = 0.6,
+    color = "grey25"
+  ) +
+  geom_vline(
+    data = sex_stats,
+    aes(xintercept = high_2sd),
+    linetype = "dotted",
+    linewidth = 0.6,
+    color = "grey25"
+  ) +
+  facet_wrap(~ sex, ncol = 2) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    title = "Two Parameters Summarize Self-Reported Student Heights Within Each Sex",
+    subtitle = "Observed 1-inch density histograms with fitted normal curves, means (solid), and +/- 2 SD bounds (dotted)",
+    x = "Height (inches)",
+    y = "Density",
+    caption = "Source: dslabs::heights (n = 1,050)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+###
+
+Within each sex, just two numbers—$\mu = 64.9, \sigma = 3.76$ for females and $\mu = 69.3, \sigma = 3.61$ for males—reconstruct the bell curve and bracket `95.0%` of the observations inside the $\mu \pm 2\sigma$ reference lines.
+
+### Exercise 12
+
+Commit `analysis.qmd` with a concise message such as:
+
+```default
+Add normal approximation analysis of student heights
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: the-normal-distribution-and-standard-units-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with a concise message such as: Add normal approximation analysis of student heights Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a1b2c3d Add normal approximation analysis of student heights
+e4f5g6h Initial setup of analysis.qmd and .gitignore
+```
+
+###
+
+Committing after each complete analytical figure preserves a clean, reproducible version history before moving on to outlier-contaminated and skewed datasets.
+
+## Robust summaries, outliers, and boxplots
+
+Real-world datasets frequently contain measurement errors, unit mix-ups, or strong skewness that make the sample mean and standard deviation arbitrarily large. Robust statistics—the median, median absolute deviation (MAD), and interquartile range (IQR)—resist extreme values, while John Tukey's quartile fences and five-number boxplots provide a systematic framework for flagging outliers and comparing non-normal distributions.
+
+### Exercise 1
+
+Add a new chunk to `analysis.qmd` that summarizes `outlier_example` (male heights recorded in feet) in a one-row tibble with `n`, `mean_ft`, `sd_ft`, `min_ft`, `max_ft`, `low_2sd` (`mean_ft - 2 * sd_ft`), and `high_2sd` (`mean_ft + 2 * sd_ft`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-1
+#| echo: false
+learnr2::question(
+  "Add a new chunk to analysis.qmd that summarizes outlier_example (male heights recorded in feet) in a one-row tibble with n, mean_ft, sd_ft, min_ft, max_ft, low_2sd (mean_ft - 2 * sd_ft), and high_2sd (mean_ft + 2 * sd_ft). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-1-answer
+#| echo: true
+tibble(
+  n = length(outlier_example),
+  mean_ft = mean(outlier_example),
+  sd_ft = sd(outlier_example),
+  min_ft = min(outlier_example),
+  max_ft = max(outlier_example),
+  low_2sd = mean_ft - 2 * sd_ft,
+  high_2sd = mean_ft + 2 * sd_ft
+)
+```
+
+###
+
+A single impossible `180`-foot entry among the `500` measurements inflates the mean to `6.10` feet and explodes the standard deviation to `7.80` feet, implying an absurd two-SD range from `-9.49` to `21.7` feet.
+
+### Exercise 2
+
+Replace the code in that chunk so that it compares non-robust and robust summaries of `outlier_example` in feet and inches: `mean_ft`, `median_ft`, `sd_ft`, `mad_ft` (using R's consistency-scaled median absolute deviation), and `iqr_sd_ft` (the interquartile range divided by `1.349`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it compares non-robust and robust summaries of outlier_example in feet and inches: mean_ft, median_ft, sd_ft, mad_ft (using R's consistency-scaled median absolute deviation), and iqr_sd_ft (the interquartile range divided by 1.349). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-2-answer
+#| echo: true
+tibble(
+  mean_ft = mean(outlier_example),
+  median_ft = median(outlier_example),
+  sd_ft = sd(outlier_example),
+  mad_ft = mad(outlier_example),
+  iqr_sd_ft = IQR(outlier_example) / 1.349
+)
+```
+
+###
+
+Unlike the distorted `6.10`-foot mean and `7.80`-foot standard deviation, the median is `5.74` feet (about 5 feet 9 inches) while both the `1.4826`-scaled MAD (`0.237` feet, roughly `2.8` inches) and `IQR / 1.349` (`0.245` feet, roughly `2.9` inches) recover the realistic underlying spread.
+
+### Exercise 3
+
+Replace the code in that chunk so that using child heights in `Galton$child` (`928` observations in inches), it creates a corrupted copy where the first entry is multiplied by `10` (simulating a missing decimal point) and returns a comparison table with `statistic` (`"mean"`, `"sd"`, `"median"`, `"mad"`), `original`, `corrupted`, and `growth` (`corrupted - original`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that using child heights in Galton$child (928 observations in inches), it creates a corrupted copy where the first entry is multiplied by 10 (simulating a missing decimal point) and returns a comparison table with statistic (\"mean\", \"sd\", \"median\", \"mad\"), original, corrupted, and growth (corrupted - original). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-3-answer
+#| echo: true
+x <- Galton$child
+x_with_error <- x
+x_with_error[1] <- x_with_error[1] * 10
+
+tibble(
+  statistic = c("mean", "sd", "median", "mad"),
+  original = c(mean(x), sd(x), median(x), mad(x)),
+  corrupted = c(
+    mean(x_with_error),
+    sd(x_with_error),
+    median(x_with_error),
+    mad(x_with_error)
+  ),
+  growth = corrupted - original
+)
+```
+
+###
+
+Corrupting just `1` of `928` heights raises the average by `0.598` inches (from `68.1` to `68.7`) and inflates the standard deviation more than sevenfold by `+15.7` inches (from `2.52` to `18.2`), whereas both the median (`68.2` inches) and MAD (`2.97` inches) change by `0` inches.
+
+### Exercise 4
+
+Replace the code in that chunk so that for a standard normal distribution, it evaluates Tukey's standard outlier fences ($Q_1 - 1.5 \times \text{IQR}$ to $Q_3 + 1.5 \times \text{IQR}$) and far-out outlier fences ($Q_1 - 3 \times \text{IQR}$ to $Q_3 + 3 \times \text{IQR}$), returning a two-row tibble with `rule`, `multiplier`, `lower_z`, `upper_z`, and `pct_inside`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that for a standard normal distribution, it evaluates Tukey's standard outlier fences (Q1 - 1.5 * IQR to Q3 + 1.5 * IQR) and far-out outlier fences (Q1 - 3 * IQR to Q3 + 3 * IQR), returning a two-row tibble with rule, multiplier, lower_z, upper_z, and pct_inside. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-4-answer
+#| echo: true
+q1 <- qnorm(0.25)
+q3 <- qnorm(0.75)
+iqr_norm <- q3 - q1
+
+tibble(
+  rule = c("Standard outlier", "Far-out outlier"),
+  multiplier = c(1.5, 3.0)
+) |>
+  mutate(
+    lower_z = q1 - multiplier * iqr_norm,
+    upper_z = q3 + multiplier * iqr_norm,
+    pct_inside = (pnorm(upper_z) - pnorm(lower_z)) * 100
+  )
+```
+
+###
+
+Under normality, Tukey's `1.5` IQR interval `[-2.70, 2.70]` contains `99.3%` of observations (flagging roughly `7` in `1,000` points by chance), whereas the `3.0` IQR far-out interval `[-4.72, 4.72]` contains `99.9998%` (flagging only about `2` in a million genuine normal draws).
+
+### Exercise 5
+
+Replace the code in that chunk so that it computes Tukey's upper far-out fence ($Q_3 + 3 \times \text{IQR}$) on `outlier_example`, filters `outlier_example` to entries strictly below that fence, and returns a before-and-after tibble comparing `dataset`, `n`, `mean_ft`, and `sd_ft`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes Tukey's upper far-out fence (Q3 + 3 * IQR) on outlier_example, filters outlier_example to entries strictly below that fence, and returns a before-and-after tibble comparing dataset, n, mean_ft, and sd_ft. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-5-answer
+#| echo: true
+max_height <- unname(quantile(outlier_example, 0.75)) + 3 * IQR(outlier_example)
+clean_heights <- outlier_example[outlier_example < max_height]
+
+tibble(
+  dataset = c("All observations", "Below Q3 + 3 * IQR (6.91 ft)"),
+  n = c(length(outlier_example), length(clean_heights)),
+  mean_ft = c(mean(outlier_example), mean(clean_heights)),
+  sd_ft = c(sd(outlier_example), sd(clean_heights))
+)
+```
+
+###
+
+Applying Tukey's `6.91`-foot upper far-out fence removes only the single `180`-foot error (`499` observations retained), restoring the sample mean to `5.76` feet and the standard deviation to `0.253` feet—nearly identical to the pre-cleaning MAD (`0.237`) and `IQR / 1.349` (`0.245`).
+
+### Exercise 6
+
+Replace the code in that chunk so that it converts `reported_heights` to a tibble, saves the raw text in `original_height`, converts `height` to numeric `height_num` (with coercion warnings suppressed), filters to rows where `height_num` is missing (`NA`), and prints the first `10` rows of `sex` and `original_height` alongside the total count of `NA` entries. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it converts reported_heights to a tibble, saves the raw text in original_height, converts height to numeric height_num (with coercion warnings suppressed), filters to rows where height_num is missing (NA), and prints the first 10 rows of sex and original_height alongside the total count of NA entries. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-6-answer
+#| echo: true
+rh_parsed <- reported_heights |>
+  as_tibble() |>
+  mutate(
+    original_height = height,
+    height_num = suppressWarnings(as.numeric(height))
+  )
+
+rh_parsed |>
+  filter(is.na(height_num)) |>
+  select(sex, original_height) |>
+  slice_head(n = 10)
+```
+
+###
+
+Across the `1,095` raw submissions, `81` entries fail plain numeric conversion because students typed feet-and-inches punctuation (`"5' 4\""`, `"5'7"`), metric units (`"165cm"`), spelled-out prose (`"5 feet and 8.11 inches"`), or jokes (`">9000"`).
+
+### Exercise 7
+
+Replace the code in that chunk so that after dropping the `81` non-numeric `NA` entries from `reported_heights`, it groups the remaining `1,014` numeric rows by `sex` and summarizes `n`, `mean`, `sd`, `median`, `mad`, and `iqr`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that after dropping the 81 non-numeric NA entries from reported_heights, it groups the remaining 1,014 numeric rows by sex and summarizes n, mean, sd, median, mad, and iqr. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-7-answer
+#| echo: true
+reported_heights |>
+  as_tibble() |>
+  mutate(height_num = suppressWarnings(as.numeric(height))) |>
+  filter(!is.na(height_num)) |>
+  group_by(sex) |>
+  summarise(
+    n = n(),
+    mean = mean(height_num),
+    sd = sd(height_num),
+    median = median(height_num),
+    mad = mad(height_num),
+    iqr = IQR(height_num)
+  )
+```
+
+###
+
+Even among valid numbers, extreme entries blow the male mean up to `103.4` inches with a `530.0`-inch standard deviation and push the female standard deviation to `27.9` inches, while robust summaries stay sensible (`median = 64.2`, `mad = 4.05` for females and `median = 70.0`, `mad = 4.45` for males).
+
+### Exercise 8
+
+Replace the code in that chunk so that across the `1,014` numeric `reported_heights` entries, it computes Tukey's lower and upper far-out fences ($Q_1 - 3 \times \text{IQR}$ and $Q_3 + 3 \times \text{IQR}$), counts how many entries fall below the lower fence versus above the upper fence, and prints the `12` largest numeric entries (`sex` and `height_num`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that across the 1,014 numeric reported_heights entries, it computes Tukey's lower and upper far-out fences (Q1 - 3 * IQR and Q3 + 3 * IQR), counts how many entries fall below the lower fence versus above the upper fence, and prints the 12 largest numeric entries (sex and height_num). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-8-answer
+#| echo: true
+rh_num <- reported_heights |>
+  as_tibble() |>
+  mutate(height_num = suppressWarnings(as.numeric(height))) |>
+  filter(!is.na(height_num))
+
+q1 <- unname(quantile(rh_num$height_num, 0.25))
+q3 <- unname(quantile(rh_num$height_num, 0.75))
+iqr_val <- IQR(rh_num$height_num)
+low_fence <- q1 - 3 * iqr_val
+high_fence <- q3 + 3 * iqr_val
+
+rh_num |>
+  summarise(
+    low_fence = low_fence,
+    high_fence = high_fence,
+    n_below_low = sum(height_num < low_fence),
+    n_above_high = sum(height_num > high_fence)
+  )
+
+rh_num |>
+  arrange(desc(height_num)) |>
+  select(sex, height_num) |>
+  slice_head(n = 12)
+```
+
+###
+
+Tukey's far-out fences `[44, 93]` inches flag `206` nonsensical entries: `104` above `93` inches—including joke values (`11111`, `10000`), unpunctuated feet-and-inches (`684`, `612`, `511`), and heights entered in centimeters (`185`–`192`)—plus `102` below `44` inches where students mostly entered feet instead of inches.
+
+### Exercise 9
+
+Replace the code in that chunk so that using `murders`, it calculates each jurisdiction's firearm murder `rate` per `100,000` residents (`total / population * 100000`) and plots a histogram of `rate` (`binwidth = 0.5`, white borders, steel-blue fill) with a solid vertical line at the median rate and a dashed vertical line at the mean rate. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that using murders, it calculates each jurisdiction's firearm murder rate per 100,000 residents (total / population * 100000) and plots a histogram of rate (binwidth = 0.5, white borders, steel-blue fill) with a solid vertical line at the median rate and a dashed vertical line at the mean rate. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-9-answer
+#| echo: true
+#| fig-alt: "Histogram of US state firearm murder rates per 100,000 residents with bin width 0.5, showing a right-skewed distribution concentrated between 0.3 and 5.4 with a distant extreme outlier above 16. Solid and dashed vertical lines mark the median at 2.69 and the mean at 2.78 per 100,000."
+murder_rates <- murders |>
+  mutate(rate = total / population * 100000)
+
+murder_rates |>
+  ggplot(aes(x = rate)) +
+  geom_histogram(binwidth = 0.5, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = median(murder_rates$rate), linewidth = 0.8) +
+  geom_vline(
+    xintercept = mean(murder_rates$rate),
+    linetype = "dashed",
+    linewidth = 0.8
+  ) +
+  labs(
+    x = "Firearm murder rate (per 100,000 residents)",
+    y = "Number of jurisdictions"
+  )
+```
+
+###
+
+State firearm murder rates are strongly right-skewed, with most states below `5.4` per `100,000` and the District of Columbia isolated at `16.5` per `100,000`—making a normal two-number summary inappropriate and motivating five-number boxplots.
+
+### Exercise 10
+
+Replace the code in that chunk so that using `murders` with `rate` per `100,000` residents, it groups by `region`, summarizes `n`, `mean`, `sd`, `median`, `iqr`, and `max`, and arranges the rows in ascending order of `median`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that using murders with rate per 100,000 residents, it groups by region, summarizes n, mean, sd, median, iqr, and max, and arranges the rows in ascending order of median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-10-answer
+#| echo: true
+murders |>
+  as_tibble() |>
+  mutate(rate = total / population * 100000) |>
+  group_by(region) |>
+  summarise(
+    n = n(),
+    mean = mean(rate),
+    sd = sd(rate),
+    median = median(rate),
+    iqr = IQR(rate),
+    max = max(rate)
+  ) |>
+  arrange(median)
+```
+
+###
+
+Regional medians climb from `1.29` in the West (`iqr = 2.22`) to `1.80` in the Northeast (`iqr = 1.89`), `1.97` in the North Central region (`iqr = 1.73`), and `3.40` in the South (`iqr = 1.23`), where the District of Columbia (`16.5`) pulls the regional mean up to `4.42` and the standard deviation up to `3.37`.
+
+### Exercise 11
+
+Replace the code in that chunk with a polished regional boxplot of state firearm murder `rate` per `100,000` residents from `murders`: order `region` on the horizontal axis from lowest to highest median rate, suppress duplicate outlier dots on the boxplot layer so you can overlay semi-transparent jittered state points (with random seed `1` and horizontal width `0.15`), color/fill by `region`, and add a clear title, subtitle, axis labels, source caption (`Source: dslabs::murders`), no redundant legend, and a clean minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a polished regional boxplot of state firearm murder rate per 100,000 residents from murders: order region on the horizontal axis from lowest to highest median rate, suppress duplicate outlier dots on the boxplot layer so you can overlay semi-transparent jittered state points (with random seed 1 and horizontal width 0.15), color/fill by region, and add a clear title, subtitle, axis labels, source caption (Source: dslabs::murders), no redundant legend, and a clean minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-11-answer
+#| echo: true
+#| fig-alt: "Boxplots with overlaid jittered state points comparing 2010 firearm murder rates per 100,000 residents across four US regions ordered by median: West (1.29), Northeast (1.80), North Central (1.97), and South (3.40). The South exhibits the highest median rate and a tight interquartile box of 1.23 alongside two high outliers including the District of Columbia at 16.5 per 100,000."
+set.seed(1)
+
+murders |>
+  mutate(
+    rate = total / population * 100000,
+    region = fct_reorder(region, rate, .fun = median)
+  ) |>
+  ggplot(aes(x = region, y = rate, fill = region)) +
+  geom_boxplot(outlier.shape = NA, alpha = 0.55, width = 0.5) +
+  geom_jitter(width = 0.15, alpha = 0.75, size = 2, color = "grey20") +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    title = "Southern Jurisdictions Have the Highest Median Firearm Murder Rate",
+    subtitle = "State-level 2010 rates per 100,000 residents summarized by Tukey five-number boxplots and individual points",
+    x = "US Census Region (ordered by median rate)",
+    y = "Firearm murders per 100,000 residents",
+    caption = "Source: dslabs::murders (50 states and District of Columbia)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+###
+
+Each boxplot encodes the median, first and third quartiles ($Q_1$ and $Q_3$, whose vertical span equals the IQR), and whiskers extending up to $1.5 \times \text{IQR}$ from the box, making it effortless to see both the South's elevated center (`3.40` vs `1.29`–`1.97` elsewhere) and extreme individual jurisdictions like the District of Columbia (`16.5`).
+
+### Exercise 12
+
+Commit `analysis.qmd` with a concise message such as:
+
+```default
+Add robust summary and regional boxplot analysis
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: robust-summaries-outliers-and-boxplots-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with a concise message such as: Add robust summary and regional boxplot analysis Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+f7e8d9c Add robust summary and regional boxplot analysis
+a1b2c3d Add normal approximation analysis of student heights
+e4f5g6h Initial setup of analysis.qmd and .gitignore
+```
+
+###
+
+Your repository now documents both halves of numerical summarization: parametric two-number normal summaries for symmetric data and quartile-based robust summaries for outlier-prone or skewed distributions.
+
+## Summary
+
+This tutorial covered [Chapter 2: Numerical Summaries](https://rafalab.dfci.harvard.edu/dsbook-part-2/summaries/numerical-summaries.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how the mean, standard deviation, and standard units encode approximately normal distributions, how tail probabilities and rounding affect normal approximations, and how the median, MAD, IQR, Tukey fences, and boxplots protect summaries against outliers and skewness.
+
+For deeper study of exploratory data analysis, robust location and scale estimation, and quartile graphics, consult the NIST/SEMATECH [*e-Handbook of Statistical Methods* chapter on Exploratory Data Analysis](https://www.itl.nist.gov/div898/handbook/eda/eda.htm) and Hadley Wickham, Mine Çetinkaya-Rundel, and Garrett Grolemund's [*R for Data Science* (2nd edition) chapter on Exploratory Data Analysis](https://r4ds.hadley.nz/EDA.html).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/numerical-summaries/blob/main/analysis.qmd`.
+
+###
+
+Pairing cleaned data (`heights`) with raw submissions (`reported_heights`) and skewed state rates (`murders`) illustrates why checking distribution shape always comes before trusting a mean and standard deviation.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/numerical-summaries/`.
+
+###
+
+In the next chapter, boxplots, stratified summaries, and transformations extend directly to multi-group and temporal comparisons across countries and regions.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "numerical-summaries")
+```

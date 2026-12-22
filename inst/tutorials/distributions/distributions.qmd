@@ -1,0 +1,1104 @@
+---
+title: "Distributions"
+subtitle: "Variable types, relative frequencies, empirical cumulative distributions, histograms, and smooth density plots."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 1
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 1: Distributions](https://rafalab.dfci.harvard.edu/dsbook-part-2/summaries/distributions.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how variable types shape distribution summaries, how relative frequency tables and empirical cumulative distribution functions summarize discrete and continuous data, and how histograms and smooth density curves reveal center, spread, modes, and skewness.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `distributions`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Distributions"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named distributions. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Distributions\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A *distribution* is a compact statistical description of how observed values spread across categories or numbers in a dataset before making any probabilistic claims or predictions.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+**dslabs** supplies both case-study datasets used in this chapter: self-reported student heights in `heights` and 2010 US state gun murder records in `murders`.
+
+### Exercise 3
+
+In the R Terminal, run `?heights`. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?heights. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Self-reported heights and sex. The heights were converted to
+     inches from the original data included in 'reported_heights'.
+
+Format:
+
+     An object of class '"data.frame"'.
+
+Details:
+
+        • sex. A factor with the self-reported sex.
+
+        • height. A numeric vector with self-reported heights in
+          inches.
+```
+
+###
+
+Knowing each column's variable type guides how to summarize it: `sex` is an unordered *categorical* factor (`"Female"` or `"Male"`), whereas `height` is a *numerical* vector in inches.
+
+## Variable types, relative frequencies, and cumulative distributions
+
+Summarizing a list of measurements to an outsider who has never seen the raw values depends on whether the data are categorical, discrete numerical, or continuous numerical. This section inspects `heights` and `murders` to compare relative frequency distributions against empirical cumulative distribution functions.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that converts `heights` to a tibble so its first 10 rows and column types print cleanly. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that converts heights to a tibble so its first 10 rows and column types print cleanly. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-1-answer
+#| echo: true
+as_tibble(heights)
+```
+
+###
+
+`heights` holds 1,050 student records with `sex` stored as a two-level factor and `height` stored as double-precision inches. Sending all 1,050 numbers is an inefficient way to describe human height when a distribution summary can convey the pattern at a glance.
+
+### Exercise 2
+
+Replace the code in that chunk so that it summarizes `heights` by `sex`, reporting the observation count `n`, the number of rows where `height` is not a whole number (`non_integer`), `min_height`, and `max_height`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes heights by sex, reporting the observation count n, the number of rows where height is not a whole number (non_integer), min_height, and max_height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-2-answer
+#| echo: true
+heights |>
+  summarize(
+    n = n(),
+    non_integer = sum(height != round(height)),
+    min_height = min(height),
+    max_height = max(height),
+    .by = sex
+  )
+```
+
+###
+
+Male heights span 50.0 to 82.7 inches across 812 students and female heights span 51.0 to 79.0 inches across 238 students, with 189 male and 38 female entries containing fractional decimals rather than rounded whole inches.
+
+### Exercise 3
+
+Check where those fractional inch measurements come from. Replace the code in that chunk so that it filters `heights` to `"Male"` rows where `height` is not a whole number, adds `cm` equal to `height` multiplied by `2.54`, sorts by `height` ascending, and keeps the first 10 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-3
+#| echo: false
+learnr2::question(
+  "Check where those fractional inch measurements come from. Replace the code in that chunk so that it filters heights to \"Male\" rows where height is not a whole number, adds cm equal to height multiplied by 2.54, sorts by height ascending, and keeps the first 10 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-3-answer
+#| echo: true
+heights |>
+  filter(sex == "Male", height != round(height)) |>
+  mutate(cm = height * 2.54) |>
+  arrange(height) |>
+  slice_head(n = 10)
+```
+
+###
+
+Eight of the ten shortest fractional male heights equal exact whole centimeters—150, 152, 157, and 158 cm—confirming that students who converted metric heights by dividing by `2.54` produced continuous values alongside whole-inch reports.
+
+### Exercise 4
+
+Turn to a categorical variable in `murders` to compute a relative frequency distribution, matching Exercises 1 and 2 of the chapter. Replace the code in that chunk so that it counts jurisdictions by `region` in `murders`, computes `proportion` as each count divided by the total, and sorts from largest `proportion` to smallest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-4
+#| echo: false
+learnr2::question(
+  "Turn to a categorical variable in murders to compute a relative frequency distribution, matching Exercises 1 and 2 of the chapter. Replace the code in that chunk so that it counts jurisdictions by region in murders, computes proportion as each count divided by the total, and sorts from largest proportion to smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-4-answer
+#| echo: true
+murders |>
+  count(region) |>
+  mutate(proportion = n / sum(n)) |>
+  arrange(desc(proportion))
+```
+
+###
+
+For categorical data, the *relative frequency distribution* $p_k$ reduces the entire column to four proportions: South holds 33.3% of the 51 jurisdictions (`17 / 51`), West holds 25.5% (`13 / 51`), North Central holds 23.5% (`12 / 51`, or 25% to the closest 5%), and Northeast holds 17.6% (`9 / 51`).
+
+### Exercise 5
+
+Compute a discrete numerical relative frequency distribution $f(x)$ by rounding US state populations to the nearest million. Replace the code in that chunk so that it filters `murders` to the 50 states in `state.name` (excluding the District of Columbia), creates `pop_millions` by rounding `population` divided by one million to the nearest integer, counts states at each `pop_millions` value, computes `f` as each count divided by 50, and shows the top 10 rows ordered by `n` descending and then `pop_millions` ascending. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-5
+#| echo: false
+learnr2::question(
+  "Compute a discrete numerical relative frequency distribution f(x) by rounding US state populations to the nearest million. Replace the code in that chunk so that it filters murders to the 50 states in state.name (excluding the District of Columbia), creates pop_millions by rounding population divided by one million to the nearest integer, counts states at each pop_millions value, computes f as each count divided by 50, and shows the top 10 rows ordered by n descending and then pop_millions ascending. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-5-answer
+#| echo: true
+murders |>
+  filter(state %in% state.name) |>
+  mutate(pop_millions = round(population / 1e6)) |>
+  count(pop_millions) |>
+  mutate(f = n / sum(n)) |>
+  arrange(desc(n), pop_millions) |>
+  slice_head(n = 10)
+```
+
+###
+
+Once rounded to whole millions, `pop_millions` behaves as a discrete variable where 22% of US states (`11 / 50`) round to 1 million residents and 12% (`6 / 50`) round to 3 million and 6 million each.
+
+### Exercise 6
+
+Verify why unrounded state populations require an empirical cumulative distribution function $F(a)$ rather than point frequencies $f(x)$. Replace the code in that chunk so that it filters `murders` to the 50 states in `state.name` and summarizes `n_states`, the count of distinct `population` values `unique_pops`, the proportion of states with `population` at or below 5 million (`prop_le_5m`), and the proportion at or below 20 million (`prop_le_20m`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-6
+#| echo: false
+learnr2::question(
+  "Verify why unrounded state populations require an empirical cumulative distribution function F(a) rather than point frequencies f(x). Replace the code in that chunk so that it filters murders to the 50 states in state.name and summarizes n_states, the count of distinct population values unique_pops, the proportion of states with population at or below 5 million (prop_le_5m), and the proportion at or below 20 million (prop_le_20m). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-6-answer
+#| echo: true
+murders |>
+  filter(state %in% state.name) |>
+  summarize(
+    n_states = n(),
+    unique_pops = n_distinct(population),
+    prop_le_5m = mean(population <= 5e6),
+    prop_le_20m = mean(population <= 20e6)
+  )
+```
+
+###
+
+Because all 50 states have distinct exact populations, raw relative frequencies assign an identical `1 / 50 = 0.02` to every state, whereas the empirical cumulative distribution function $F(a)$ shows that 56% of states have at most 5 million residents and 96% have at most 20 million.
+
+### Exercise 7
+
+Evaluate the empirical cumulative distribution of 2010 gun murder rates across all 51 jurisdictions in `murders`, answering Exercises 5 and 6 of the chapter. Replace the code in that chunk so that it defines `murder_rate` as `total` divided by `population` times 100,000 and summarizes the jurisdiction count `n`, `median_rate`, the proportion at or below 5 per 100,000 (`prop_le_5`), the count strictly above 5 (`n_above_5`), and the count strictly above 10 (`n_above_10`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-7
+#| echo: false
+learnr2::question(
+  "Evaluate the empirical cumulative distribution of 2010 gun murder rates across all 51 jurisdictions in murders, answering Exercises 5 and 6 of the chapter. Replace the code in that chunk so that it defines murder_rate as total divided by population times 100,000 and summarizes the jurisdiction count n, median_rate, the proportion at or below 5 per 100,000 (prop_le_5), the count strictly above 5 (n_above_5), and the count strictly above 10 (n_above_10). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-7-answer
+#| echo: true
+murders |>
+  mutate(murder_rate = total / population * 1e5) |>
+  summarize(
+    n = n(),
+    median_rate = median(murder_rate),
+    prop_le_5 = mean(murder_rate <= 5),
+    n_above_5 = sum(murder_rate > 5),
+    n_above_10 = sum(murder_rate > 10)
+  )
+```
+
+###
+
+With the exception of 4 jurisdictions (`92.2%`, or `47 / 51`, at or below 5), 2010 gun murder rates stay below 5 per 100,000 around a median of `2.69`, and only 1 jurisdiction—the District of Columbia at `16.5` per 100,000—exceeds 10 per 100,000.
+
+### Exercise 8
+
+Evaluate key empirical cumulative distribution thresholds $F(a)$ and the interval difference $F(68) - F(65)$ for male student heights, matching Exercises 3 and 4 of the chapter. Replace the code in that chunk so that it filters `heights` to `"Male"` and computes `n`, `f_60` (proportion at or below 60 inches), `f_69` (proportion at or below 69 inches), `f_75` (proportion at or below 75 inches), and `prop_65_to_68` (`f_68` minus `f_65`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-8
+#| echo: false
+learnr2::question(
+  "Evaluate key empirical cumulative distribution thresholds F(a) and the interval difference F(68) - F(65) for male student heights, matching Exercises 3 and 4 of the chapter. Replace the code in that chunk so that it filters heights to \"Male\" and computes n, f_60 (proportion at or below 60 inches), f_69 (proportion at or below 69 inches), f_75 (proportion at or below 75 inches), and prop_65_to_68 (f_68 minus f_65). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-8-answer
+#| echo: true
+heights |>
+  filter(sex == "Male") |>
+  summarize(
+    n = n(),
+    f_60 = mean(height <= 60),
+    f_69 = mean(height <= 69),
+    f_75 = mean(height <= 75),
+    prop_65_to_68 = mean(height <= 68) - mean(height <= 65)
+  )
+```
+
+###
+
+Half of male students stand at or below 69 inches (`50.7%`), roughly 97% stand at or below 75 inches (`96.7%`), under 2% stand at or below 60 inches (`1.97%`), and subtracting $F(65)$ from $F(68)$ shows that `26.6%` fall in `(65, 68]`.
+
+### Exercise 9
+
+Replace the code in that chunk with an empirical cumulative distribution step plot of `population` across the 50 states in `murders` (`state` in `state.name`), formatting the horizontal axis with commas and labeling the axes `"a"` and `"F(a)"`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with an empirical cumulative distribution step plot of population across the 50 states in murders (state in state.name), formatting the horizontal axis with commas and labeling the axes \"a\" and \"F(a)\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-9-answer
+#| echo: true
+#| fig-alt: "Empirical cumulative distribution step curve of population across the 50 US states, with population on the horizontal axis up to 37 million and F(a) on the vertical axis from 0 to 1. The curve rises steeply below 10 million—passing 0.50 near 4.5 million—and flattens across a handful of large states out to 37.3 million."
+murders |>
+  filter(state %in% state.name) |>
+  ggplot(aes(x = population)) +
+  stat_ecdf() +
+  scale_x_continuous(labels = label_comma()) +
+  labs(x = "a", y = "F(a)")
+```
+
+###
+
+The steep rise below 10 million followed by wide horizontal steps up to California's 37.3 million captures strong right skew while retaining all 50 exact state populations without rounding.
+
+### Exercise 10
+
+Replace the code in that chunk with an empirical cumulative distribution step plot of `height` in `heights`, drawing separate colored curves for each `sex`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with an empirical cumulative distribution step plot of height in heights, drawing separate colored curves for each sex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-10-answer
+#| echo: true
+#| fig-alt: "Empirical cumulative distribution step curves of self-reported height in inches for Female and Male students across 1,050 observations. Both S-shaped curves climb smoothly between 50 and 83 inches, with the Female curve shifted roughly 4 inches left of the Male curve across nearly every quantile."
+heights |>
+  ggplot(aes(x = height, color = sex)) +
+  stat_ecdf()
+```
+
+###
+
+Plotting both empirical cumulative distribution curves on the same axes shows that female heights sit roughly 4 inches shorter than male heights consistently across the lower, middle, and upper quantiles.
+
+### Exercise 11
+
+Polish the empirical cumulative distribution plot of `height` by `sex` for publication. Add dashed gray horizontal reference lines at `0.50` and `0.95`, format the y-axis as percentages and the x-axis with breaks every 5 inches from 50 to 85, use a minimal theme, and add a title, a subtitle stating the 4-inch median height difference between female and male students, human-readable axis and legend labels, and a source caption with total sample size. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-11
+#| echo: false
+learnr2::question(
+  "Polish the empirical cumulative distribution plot of height by sex for publication. Add dashed gray horizontal reference lines at 0.50 and 0.95, format the y-axis as percentages and the x-axis with breaks every 5 inches from 50 to 85, use a minimal theme, and add a title, a subtitle stating the 4-inch median height difference between female and male students, human-readable axis and legend labels, and a source caption with total sample size. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-11-answer
+#| echo: true
+#| fig-alt: "Polished empirical cumulative distribution curves of student height in inches by sex across 1,050 observations, with dashed horizontal reference lines at 50% and 95%. The Female curve crosses 50% at 65.0 inches and 95% near 70 inches, whereas the Male curve crosses 50% at 69.0 inches and 95% near 75 inches."
+heights |>
+  ggplot(aes(x = height, color = sex)) +
+  geom_hline(yintercept = c(0.50, 0.95), linetype = "dashed", color = "grey60") +
+  stat_ecdf(linewidth = 0.9) +
+  scale_x_continuous(breaks = seq(50, 85, by = 5)) +
+  scale_y_continuous(labels = label_percent()) +
+  theme_minimal() +
+  labs(
+    title = "Empirical Cumulative Distribution of Student Heights by Sex",
+    subtitle = "Median self-reported height is 65.0 inches for females versus 69.0 inches for males",
+    x = "Height (inches)",
+    y = "Cumulative Percentage of Students",
+    color = "Sex",
+    caption = "Source: dslabs heights dataset (n = 1,050 self-reported student heights)"
+  )
+```
+
+###
+
+Although the empirical cumulative distribution curve preserves enough information to reconstruct every observation, judging symmetry, modal peaks, and central 95% intervals directly from step slopes is difficult, which is why analysts turn to histograms and density plots in practice.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Summarize relative frequencies and cumulative distributions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: variable-types-relative-frequencies-and-cumulative-distributions-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Summarize relative frequencies and cumulative distributions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a41c92e (HEAD -> main, origin/main) Summarize relative frequencies and cumulative distributions
+3b08d14 Initial commit
+```
+
+###
+
+The word *empirical* distinguishes $F(a)$ computed directly from observed data from the theoretical cumulative distribution functions defined mathematically in probability models later in the book.
+
+## Histograms, smooth densities, and distribution shapes
+
+Histograms trade fine within-bin precision for immediate visual clarity about center, symmetry, and spread, while smooth density curves replace discrete bin edges with a continuous curve of total area 1. This section examines bin widths, kernel bandwidths, logarithmic transformations, and the four canonical distribution shapes.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `heights` to `"Male"` and computes five summary numbers matching Exercises 7 and 8 of the chapter: total male count `n`, count strictly below 60 inches (`below_60`), percentage strictly below 60 inches (`pct_below_60`), count strictly above 63.5 and at most 65.5 inches (`between_63_5_and_65_5`), and percentage from 63 to 75 inches inclusive (`pct_63_to_75`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that filters heights to \"Male\" and computes five summary numbers matching Exercises 7 and 8 of the chapter: total male count n, count strictly below 60 inches (below_60), percentage strictly below 60 inches (pct_below_60), count strictly above 63.5 and at most 65.5 inches (between_63_5_and_65_5), and percentage from 63 to 75 inches inclusive (pct_63_to_75). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-1-answer
+#| echo: true
+heights |>
+  filter(sex == "Male") |>
+  summarize(
+    n = n(),
+    below_60 = sum(height < 60),
+    pct_below_60 = mean(height < 60) * 100,
+    between_63_5_and_65_5 = sum(height > 63.5 & height <= 65.5),
+    pct_63_to_75 = mean(height >= 63 & height <= 75) * 100
+  )
+```
+
+###
+
+In a 1-inch histogram centered on whole inches, the two adjacent bins `(63.5, 64.5]` and `(64.5, 65.5]` hold `12 + 35 = 47` male students, only `1.23%` (`10 / 812`) stand shorter than 60 inches, and `92.9%` fall between 63 and 75 inches inclusive.
+
+### Exercise 2
+
+Verify how histogram density scaling relates bar height to bin width. Replace the code in that chunk so that it filters `heights` to `"Male"`, groups `height` into 2-inch intervals from 50 to 86 inches, counts observations per `bin`, computes `rel_freq` as `n` divided by total males and `density` as `rel_freq` divided by the 2-inch bin width, and keeps bins with at least 15 observations. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-2
+#| echo: false
+learnr2::question(
+  "Verify how histogram density scaling relates bar height to bin width. Replace the code in that chunk so that it filters heights to \"Male\", groups height into 2-inch intervals from 50 to 86 inches, counts observations per bin, computes rel_freq as n divided by total males and density as rel_freq divided by the 2-inch bin width, and keeps bins with at least 15 observations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-2-answer
+#| echo: true
+heights |>
+  filter(sex == "Male") |>
+  mutate(bin = cut(height, breaks = seq(50, 86, by = 2))) |>
+  count(bin) |>
+  mutate(
+    rel_freq = n / sum(n),
+    density = rel_freq / 2
+  ) |>
+  filter(n >= 15)
+```
+
+###
+
+In a density histogram, bar area—height multiplied by bin width—equals relative frequency: the peak `(68, 70]` bin holds `25.1%` of male heights (`204 / 812`), so its 2-inch bar has height `0.126` per inch (`0.126 * 2 = 0.251`).
+
+### Exercise 3
+
+Replace the code in that chunk with a 1-inch bin-width histogram of `"Male"` heights in `heights` scaled to density on the y-axis with light gray fill and black bar borders, overlaid with a smooth density curve. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a 1-inch bin-width histogram of \"Male\" heights in heights scaled to density on the y-axis with light gray fill and black bar borders, overlaid with a smooth density curve. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-3-answer
+#| echo: true
+#| fig-alt: "Density-scaled 1-inch histogram of 812 male heights in light gray with black borders, overlaid with a smooth black kernel density curve. Both layers trace a roughly symmetric, unimodal bell shape peaking near 69 inches at a density just above 0.12."
+heights |>
+  filter(sex == "Male") |>
+  ggplot(aes(x = height)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 1, fill = "grey85", color = "black") +
+  geom_density(linewidth = 0.8)
+```
+
+###
+
+Thinking of our 812 male heights as a sample from a much larger population where histogram bins could shrink arbitrarily narrow motivates the smooth density curve tracing smoothly across the bar tops.
+
+### Exercise 4
+
+Compare how the *bandwidth* parameter controls smoothness when estimating a density curve. Replace the code in that chunk so that it plots the 1-inch density histogram of `"Male"` heights in light gray and overlays two colored smooth density lines: an undersmoothed curve with bandwidth adjustment `0.5` and an oversmoothed curve with bandwidth adjustment `2`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-4
+#| echo: false
+learnr2::question(
+  "Compare how the bandwidth parameter controls smoothness when estimating a density curve. Replace the code in that chunk so that it plots the 1-inch density histogram of \"Male\" heights in light gray and overlays two colored smooth density lines: an undersmoothed curve with bandwidth adjustment 0.5 and an oversmoothed curve with bandwidth adjustment 2. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-4-answer
+#| echo: true
+#| fig-alt: "Density histogram of 812 male heights overlaid with two smooth density curves using bandwidth adjustments 0.5 and 2.0. The narrower 0.5 curve wiggles across individual 1-inch bars, while the wider 2.0 curve flattens the central peak around 69 inches below the histogram bars."
+heights |>
+  filter(sex == "Male") |>
+  ggplot(aes(x = height)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 1, fill = "grey85", color = "white") +
+  geom_line(aes(color = "Adjust = 0.5"), stat = "density", adjust = 0.5, linewidth = 0.8) +
+  geom_line(aes(color = "Adjust = 2.0"), stat = "density", adjust = 2, linewidth = 0.8) +
+  labs(color = "Bandwidth")
+```
+
+###
+
+Just like choosing histogram bin width, choosing kernel bandwidth balances detail against noise: an adjustment of `0.5` chases whole-inch rounding spikes, whereas `2.0` oversmooths and depresses the central mode around 69 inches.
+
+### Exercise 5
+
+Verify that probabilities correspond to areas under a smooth density curve rather than individual y-axis heights. Replace the code in that chunk so that it filters `heights` to `"Male"` and summarizes three proportions on `[65, 68]`: the Riemann-sum area under the default kernel density curve between 65 and 68 inches (`density_area_65_68`), the sample proportion strictly above 65 and at most 68 (`sample_gt65_le68`), and the sample proportion from 65 to 68 inclusive (`sample_65_to_68_incl`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-5
+#| echo: false
+learnr2::question(
+  "Verify that probabilities correspond to areas under a smooth density curve rather than individual y-axis heights. Replace the code in that chunk so that it filters heights to \"Male\" and summarizes three proportions on [65, 68]: the Riemann-sum area under the default kernel density curve between 65 and 68 inches (density_area_65_68), the sample proportion strictly above 65 and at most 68 (sample_gt65_le68), and the sample proportion from 65 to 68 inclusive (sample_65_to_68_incl). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-5-answer
+#| echo: true
+heights |>
+  filter(sex == "Male") |>
+  summarize(
+    density_area_65_68 = sum(density(height)$y[between(density(height)$x, 65, 68)]) * diff(density(height)$x)[1],
+    sample_gt65_le68 = mean(height > 65 & height <= 68),
+    sample_65_to_68_incl = mean(between(height, 65, 68))
+  )
+```
+
+###
+
+The area under the smooth density curve between 65 and 68 inches (`0.244`) closely tracks the continuous interval proportion `F(68) - F(65) = 0.266`, while the closed interval `[65, 68]` reaches `0.304` because whole-inch rounding piles extra observations right on both endpoints 65 and 68.
+
+### Exercise 6
+
+Inspect skewness and base-10 logarithmic rescaling on US jurisdiction populations in `murders`, matching Exercises 9 and 10 of the chapter. Replace the code in that chunk so that it computes `pop_millions` (`population` divided by one million) and `log10_pop` (base-10 logarithm of `pop_millions`) across all 51 rows in `murders` and summarizes `median_pop_m`, `mean_pop_m`, `prop_gt_10m` (proportion strictly above 10 million), `median_log10`, and `mean_log10`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-6
+#| echo: false
+learnr2::question(
+  "Inspect skewness and base-10 logarithmic rescaling on US jurisdiction populations in murders, matching Exercises 9 and 10 of the chapter. Replace the code in that chunk so that it computes pop_millions (population divided by one million) and log10_pop (base-10 logarithm of pop_millions) across all 51 rows in murders and summarizes median_pop_m, mean_pop_m, prop_gt_10m (proportion strictly above 10 million), median_log10, and mean_log10. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-6-answer
+#| echo: true
+murders |>
+  mutate(
+    pop_millions = population / 1e6,
+    log10_pop = log10(pop_millions)
+  ) |>
+  summarize(
+    median_pop_m = median(pop_millions),
+    mean_pop_m = mean(pop_millions),
+    prop_gt_10m = mean(pop_millions > 10),
+    median_log10 = median(log10_pop),
+    mean_log10 = mean(log10_pop)
+  )
+```
+
+###
+
+Strong right skew pulls the raw mean population (`6.08` million) well above the median (`4.34` million), only `13.7%` of jurisdictions (`7 / 51`, near `0.15` in Exercise 9) exceed 10 million residents, and a base-10 log transformation brings the mean (`0.565`) and median (`0.637`) close together.
+
+### Exercise 7
+
+Replace the code in that chunk with a gray-filled smooth density plot of `population` in millions in `murders` on a base-10 logarithmic horizontal axis, adding a dashed vertical line at `10` million. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a gray-filled smooth density plot of population in millions in murders on a base-10 logarithmic horizontal axis, adding a dashed vertical line at 10 million. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-7-answer
+#| echo: true
+#| fig-alt: "Gray smooth density curve of US state and DC populations in millions on a base-10 logarithmic horizontal axis, with a dashed vertical line at 10 million. On the logarithmic scale the curve is roughly symmetric around 3 to 5 million, with about 14% of the total area lying to the right of 10 million."
+murders |>
+  ggplot(aes(x = population / 1e6)) +
+  geom_density(fill = "grey80", alpha = 0.7) +
+  geom_vline(xintercept = 10, linetype = "dashed") +
+  scale_x_log10() +
+  labs(x = "Population in millions (log scale)")
+```
+
+###
+
+As Exercise 10 of the chapter highlights, plotting the very same dataset on a linear versus a base-10 logarithmic axis—or changing the kernel bandwidth—dramatically alters visual appearance without any coding error, turning a sharp right-skewed spike into a roughly symmetric curve where about `0.15` of the area lies past 10 million.
+
+### Exercise 8
+
+Simulate the chapter's four canonical distribution shapes (`"Bell-shaped"`, `"Bimodal"`, `"Right-skewed"`, and `"Left-skewed"`) to see how modes and tails affect numerical centers. Replace the code in that chunk so that, with random seed `42`, it builds a 4,000-row tibble of 1,000 draws per `shape` (normal with mean `0` and standard deviation `0.75` for `"Bell-shaped"`, `800` normal draws at mean `-1` and `200` at mean `2` with standard deviation `0.5` for `"Bimodal"`, rate-`1` exponential minus `1` for `"Right-skewed"`, and `1` minus rate-`1` exponential for `"Left-skewed"`) and summarizes `mean_val`, `median_val`, `mean_minus_median`, `min_val`, and `max_val` by `shape`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-8
+#| echo: false
+learnr2::question(
+  "Simulate the chapter's four canonical distribution shapes (\"Bell-shaped\", \"Bimodal\", \"Right-skewed\", and \"Left-skewed\") to see how modes and tails affect numerical centers. Replace the code in that chunk so that, with random seed 42, it builds a 4,000-row tibble of 1,000 draws per shape (normal with mean 0 and standard deviation 0.75 for \"Bell-shaped\", 800 normal draws at mean -1 and 200 at mean 2 with standard deviation 0.5 for \"Bimodal\", rate-1 exponential minus 1 for \"Right-skewed\", and 1 minus rate-1 exponential for \"Left-skewed\") and summarizes mean_val, median_val, mean_minus_median, min_val, and max_val by shape. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-8-answer
+#| echo: true
+set.seed(42)
+tibble(
+  shape = factor(
+    rep(c("Bell-shaped", "Bimodal", "Right-skewed", "Left-skewed"), each = 1000),
+    levels = c("Bell-shaped", "Bimodal", "Right-skewed", "Left-skewed")
+  ),
+  value = c(
+    rnorm(1000, mean = 0, sd = 0.75),
+    c(rnorm(800, mean = -1, sd = 0.5), rnorm(200, mean = 2, sd = 0.5)),
+    rexp(1000, rate = 1) - 1,
+    1 - rexp(1000, rate = 1)
+  )
+) |>
+  summarize(
+    mean_val = mean(value),
+    median_val = median(value),
+    mean_minus_median = mean(value) - median(value),
+    min_val = min(value),
+    max_val = max(value),
+    .by = shape
+  )
+```
+
+###
+
+In the symmetric `"Bell-shaped"` draw the mean (`-0.019`) and median (`-0.010`) nearly match, whereas an upper tail extending to `7.19` pulls the `"Right-skewed"` mean `0.321` units above its median and a lower tail reaching `-6.43` pulls the `"Left-skewed"` mean `0.320` units below its median.
+
+### Exercise 9
+
+Replace the code in that chunk so that, with random seed `42`, it simulates the same four 1,000-draw shapes and displays a two-column faceted smooth density plot with bandwidth adjustment `1.5`, horizontal limits from `-3.5` to `3.5`, and free y-axis scales. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 42, it simulates the same four 1,000-draw shapes and displays a two-column faceted smooth density plot with bandwidth adjustment 1.5, horizontal limits from -3.5 to 3.5, and free y-axis scales. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-9-answer
+#| echo: true
+#| fig-alt: "Four-panel faceted smooth density plot showing simulated Bell-shaped, Bimodal, Right-skewed, and Left-skewed distributions across 1,000 draws each. Bell-shaped has a single symmetric peak at 0, Bimodal has a tall peak at -1 and a smaller peak at 2, Right-skewed stretches toward positive values, and Left-skewed stretches toward negative values."
+set.seed(42)
+tibble(
+  shape = factor(
+    rep(c("Bell-shaped", "Bimodal", "Right-skewed", "Left-skewed"), each = 1000),
+    levels = c("Bell-shaped", "Bimodal", "Right-skewed", "Left-skewed")
+  ),
+  value = c(
+    rnorm(1000, mean = 0, sd = 0.75),
+    c(rnorm(800, mean = -1, sd = 0.5), rnorm(200, mean = 2, sd = 0.5)),
+    rexp(1000, rate = 1) - 1,
+    1 - rexp(1000, rate = 1)
+  )
+) |>
+  ggplot(aes(x = value, fill = shape)) +
+  geom_density(alpha = 0.6, adjust = 1.5, show.legend = FALSE) +
+  facet_wrap(~ shape, ncol = 2, scales = "free_y") +
+  coord_cartesian(xlim = c(-3.5, 3.5))
+```
+
+###
+
+Multiple *modes*—such as the tall peak near `-1` and secondary peak near `2` in `"Bimodal"`—often signal distinct subgroups mixed together in one dataset, warning that a single overall mean (`-0.403`) lands in an empty valley between both groups.
+
+### Exercise 10
+
+Return to `heights` and check whether stratifying by `sex` yields symmetric, unimodal subgroups suited to a two-number summary. Replace the code in that chunk so that it summarizes `heights` by `sex`, computing `n`, `mean_height`, `sd_height`, `median_height`, and `iqr_height` (the interquartile range). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-10
+#| echo: false
+learnr2::question(
+  "Return to heights and check whether stratifying by sex yields symmetric, unimodal subgroups suited to a two-number summary. Replace the code in that chunk so that it summarizes heights by sex, computing n, mean_height, sd_height, median_height, and iqr_height (the interquartile range). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-10-answer
+#| echo: true
+heights |>
+  summarize(
+    n = n(),
+    mean_height = mean(height),
+    sd_height = sd(height),
+    median_height = median(height),
+    iqr_height = IQR(height),
+    .by = sex
+  )
+```
+
+###
+
+Within each sex the mean and median nearly coincide—`69.3` versus `69.0` inches for males (`sd = 3.61`) and `64.9` versus `65.0` inches for females (`sd = 3.76`)—previewing Chapter 2's result that average and standard deviation suffice when subgroup distributions are approximately bell-shaped.
+
+### Exercise 11
+
+Replace the code in that chunk with a polished overlapping smooth density plot comparing `"Female"` and `"Male"` heights in `heights`. Use semi-transparent fills (`0.4`), add dashed vertical lines at each sex's mean height, set x-axis breaks every 5 inches from 50 to 85, drop the y-axis title, text, and ticks (since density height has no direct unit interpretation), apply a minimal theme, and include a title, a subtitle reporting both group means and standard deviations, human-readable x-axis and legend labels, and a source caption with subgroup counts. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a polished overlapping smooth density plot comparing \"Female\" and \"Male\" heights in heights. Use semi-transparent fills (0.4), add dashed vertical lines at each sex's mean height, set x-axis breaks every 5 inches from 50 to 85, drop the y-axis title, text, and ticks (since density height has no direct unit interpretation), apply a minimal theme, and include a title, a subtitle reporting both group means and standard deviations, human-readable x-axis and legend labels, and a source caption with subgroup counts. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-11-answer
+#| echo: true
+#| fig-alt: "Polished overlapping smooth density curves of self-reported height in inches for 238 Female and 812 Male students, with dashed vertical lines at each group's mean. Both distributions form symmetric, unimodal bell-shaped curves centered at 64.9 inches for females and 69.3 inches for males with similar spreads around 3.6 to 3.8 inches."
+heights |>
+  mutate(mean_h = mean(height), .by = sex) |>
+  ggplot(aes(x = height, fill = sex, color = sex)) +
+  geom_density(alpha = 0.4, linewidth = 0.8) +
+  geom_vline(aes(xintercept = mean_h, color = sex), linetype = "dashed", linewidth = 0.7, show.legend = FALSE) +
+  scale_x_continuous(breaks = seq(50, 85, by = 5)) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Distribution of Self-Reported Student Heights by Sex",
+    subtitle = "Both sexes follow symmetric bell-shaped curves centered at 64.9 in (SD 3.8) for females and 69.3 in (SD 3.6) for males",
+    x = "Height (inches)",
+    y = NULL,
+    fill = "Sex",
+    color = "Sex",
+    caption = "Source: dslabs heights dataset (238 female and 812 male students)"
+  )
+```
+
+###
+
+Because smooth density curves normalize each group's total area to 1 regardless of sample size, the 238 female heights and 812 male heights can be compared directly on equal footing, clearly showing two bell-shaped curves separated by 4.4 inches.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare histograms, smooth densities, and distribution shapes
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: histograms-smooth-densities-and-distribution-shapes-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare histograms, smooth densities, and distribution shapes In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c94e18b (HEAD -> main, origin/main) Compare histograms, smooth densities, and distribution shapes
+a41c92e Summarize relative frequencies and cumulative distributions
+3b08d14 Initial commit
+```
+
+###
+
+Visualizing distributions before computing summary numbers prevents misleading two-number summaries when data are strongly skewed like US state populations or split across subgroups like student heights.
+
+## Summary
+
+This tutorial covered [Chapter 1: Distributions](https://rafalab.dfci.harvard.edu/dsbook-part-2/summaries/distributions.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to distinguish categorical, discrete, and continuous variables, construct relative frequency tables and empirical cumulative distribution functions, balance detail and smoothness through histogram bin widths and kernel density bandwidths, and diagnose modes, symmetry, and skewness before turning to numerical summaries.
+
+For deeper guidance on visualizing empirical distributions, read [Chapter 7: Visualizing distributions: Histograms and density plots](https://clauswilke.com/dataviz/histograms-density-plots.html) and [Chapter 8: Visualizing distributions: Empirical cumulative distribution functions and q-q plots](https://clauswilke.com/dataviz/ecdf-qq.html) of *Fundamentals of Data Visualization* by Claus O. Wilke, along with the **[ggplot2](https://ggplot2.tidyverse.org/)** documentation for [histograms](https://ggplot2.tidyverse.org/reference/geom_histogram.html) and [smoothed density estimates](https://ggplot2.tidyverse.org/reference/geom_density.html).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/distributions/blob/main/analysis.qmd`.
+
+###
+
+Your finished `analysis.qmd` pairs an empirical cumulative distribution comparison of student heights with an overlapping smooth density chart that justifies two-number normal summaries within each sex.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/distributions/`.
+
+###
+
+In Chapter 2, the visual diagnostics you practiced here—checking whether a distribution is bell-shaped and unimodal or skewed with heavy tails—will determine when the mean and standard deviation capture nearly all the information in a dataset and when median and MAD are needed instead.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "distributions")
+```

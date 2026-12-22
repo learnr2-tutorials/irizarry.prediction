@@ -1,0 +1,1188 @@
+---
+title: "Supervised Learning Methods"
+subtitle: "Logistic regression, k-nearest neighbors, Naive Bayes, LDA, QDA, decision trees, and random forests for prediction."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 30
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(caret)
+library(rpart)
+library(randomForest)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 30: Supervised Learning Methods](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/algorithms.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how discriminative classifiers such as logistic regression and k-nearest neighbors compare with generative models such as Naive Bayes, quadratic discriminant analysis, and linear discriminant analysis, and how classification and regression trees and random forests partition high-dimensional predictor spaces.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `supervised-learning`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Supervised Learning Methods"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named supervised-learning. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Supervised Learning Methods\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Supervised learning algorithms all aim to approximate the conditional expectation $\mathrm{E}[Y \mid \mathbf{X} = \mathbf{x}]$ or conditional class probabilities $\Pr(Y = k \mid \mathbf{X} = \mathbf{x})$, differing in how much structure they impose on that function and on the predictor distribution.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[caret](https://topepo.github.io/caret/)**, **[rpart](https://cran.r-project.org/package=rpart)**, and **[randomForest](https://cran.r-project.org/package=randomForest)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, caret, rpart, and randomForest, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(caret)
+library(rpart)
+library(randomForest)
+```
+
+###
+
+**dslabs** supplies every case-study dataset in Chapter 30: handwritten digits `mnist_27` and `mnist_127`, student `heights`, Italian `olive` oils, presidential `polls_2008`, and 500-gene `tissue_gene_expression`.
+
+## Regression, kNN, and Generative Classifiers
+
+Discriminative classifiers such as logistic regression and k-nearest neighbors estimate $\Pr(Y = 1 \mid \mathbf{X} = \mathbf{x})$ directly without modeling how the predictors arise. Generative classifiers—Naive Bayes, quadratic discriminant analysis (QDA), and linear discriminant analysis (LDA)—apply Bayes' theorem to class-conditional predictor densities $f_{\mathbf{X} \mid Y = k}(\mathbf{x})$ and class prevalences $\pi_k$.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that fits both a binary logistic regression model of `y` on `x_1` and `x_2` and a 65-nearest-neighbor classifier on `mnist_27$train`, predicts classes on `mnist_27$test` using a `0.5` probability threshold for logistic regression, and reports test-set `accuracy` for both `model` approaches in a two-row summary table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that fits both a binary logistic regression model of y on x_1 and x_2 and a 65-nearest-neighbor classifier on mnist_27$train, predicts classes on mnist_27$test using a 0.5 probability threshold for logistic regression, and reports test-set accuracy for both model approaches in a two-row summary table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-1-answer
+#| echo: true
+fit_glm <- glm(y ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+p_hat_glm <- predict(fit_glm, newdata = mnist_27$test, type = "response")
+y_hat_glm <- factor(ifelse(p_hat_glm > 0.5, 7, 2), levels = levels(mnist_27$test$y))
+
+fit_knn <- knn3(y ~ ., data = mnist_27$train, k = 65)
+y_hat_knn <- predict(fit_knn, newdata = mnist_27$test, type = "class")
+
+tibble(
+  model = c("Logistic regression", "kNN (k = 65)"),
+  accuracy = c(
+    mean(y_hat_glm == mnist_27$test$y),
+    mean(y_hat_knn == mnist_27$test$y)
+  )
+)
+```
+
+###
+
+Logistic regression constrains the decision boundary $\log\{p(\mathbf{x}) / (1 - p(\mathbf{x}))\} = 0$ to a straight line in $(x_1, x_2)$ space and reaches only `0.775` accuracy, whereas `kNN (k = 65)` adapts locally to reach `0.825`.
+
+### Exercise 2
+
+Replace the code in that chunk so that, with random seed `1995`, it creates a 50% training partition of `heights` stratified on `height` using **caret** (`train_set` at the selected indices and `test_set` at the remaining indices), then summarizes `train_set` by `sex` with sample count `n`, sample proportion `prevalence`, mean height `m`, and standard deviation `s`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1995, it creates a 50% training partition of heights stratified on height using caret (train_set at the selected indices and test_set at the remaining indices), then summarizes train_set by sex with sample count n, sample proportion prevalence, mean height m, and standard deviation s. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-2-answer
+#| echo: true
+set.seed(1995)
+train_index <- createDataPartition(heights$height, times = 1, p = 0.5, list = FALSE)
+train_set <- heights[train_index, ]
+test_set <- heights[-train_index, ]
+
+train_set |>
+  summarize(
+    n = n(),
+    m = mean(height),
+    s = sd(height),
+    .by = sex
+  ) |>
+  mutate(prevalence = n / sum(n)) |>
+  arrange(sex)
+```
+
+###
+
+Because height within each sex follows an approximately normal distribution (`m = 65.1, s = 3.41` inches for `127` females and `m = 69.4, s = 3.66` inches for `399` males), just four Gaussian parameters plus the female prevalence $\hat{\pi} = 0.241$ fully specify a one-predictor Naive Bayes rule.
+
+### Exercise 3
+
+Replace the code in that chunk so that, using the same random seed `1995` partition of `heights`, it evaluates normal densities $f_1(x)$ (female) and $f_0(x)$ (male) at `test_set$height`, computes Naive Bayes posterior probabilities of `"Female"` under both the empirical training prevalence $\hat{\pi}$ and an unbiased prior of `0.50`, predicts `"Female"` above `0.50`, and compares test `accuracy`, `sensitivity`, and `specificity` across the two priors. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, using the same random seed 1995 partition of heights, it evaluates normal densities f_1(x) (female) and f_0(x) (male) at test_set$height, computes Naive Bayes posterior probabilities of \"Female\" under both the empirical training prevalence and an unbiased prior of 0.50, predicts \"Female\" above 0.50, and compares test accuracy, sensitivity, and specificity across the two priors. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-3-answer
+#| echo: true
+set.seed(1995)
+train_index <- createDataPartition(heights$height, times = 1, p = 0.5, list = FALSE)
+train_set <- heights[train_index, ]
+test_set <- heights[-train_index, ]
+
+param <- train_set |>
+  summarize(m = mean(height), s = sd(height), .by = sex)
+pi_hat <- mean(train_set$sex == "Female")
+
+x <- test_set$height
+f1 <- dnorm(x, param$m[param$sex == "Female"], param$s[param$sex == "Female"])
+f0 <- dnorm(x, param$m[param$sex == "Male"], param$s[param$sex == "Male"])
+
+p_hat_sample <- f1 * pi_hat / (f1 * pi_hat + f0 * (1 - pi_hat))
+p_hat_balanced <- f1 * 0.5 / (f1 * 0.5 + f0 * 0.5)
+
+ref_sex <- factor(test_set$sex, levels = c("Female", "Male"))
+y_hat_sample <- factor(ifelse(p_hat_sample > 0.5, "Female", "Male"), levels = c("Female", "Male"))
+y_hat_balanced <- factor(ifelse(p_hat_balanced > 0.5, "Female", "Male"), levels = c("Female", "Male"))
+
+tibble(
+  prior = c("Sample prevalence (0.241)", "Balanced prior (0.500)"),
+  accuracy = c(mean(y_hat_sample == ref_sex), mean(y_hat_balanced == ref_sex)),
+  sensitivity = c(sensitivity(y_hat_sample, ref_sex), sensitivity(y_hat_balanced, ref_sex)),
+  specificity = c(specificity(y_hat_sample, ref_sex), specificity(y_hat_balanced, ref_sex))
+)
+```
+
+###
+
+Using the skewed classroom prevalence (`0.241`) maximizes sample accuracy (`0.815`) and male specificity (`0.947`) at the cost of `0.324` female sensitivity, whereas plugging $\hat{\pi} = 0.50$ directly into Bayes' rule lifts sensitivity to `0.775` and balances specificity at `0.717` without refitting the class densities.
+
+### Exercise 4
+
+Quadratic discriminant analysis (QDA) and linear discriminant analysis (LDA) in **[MASS](https://cran.r-project.org/package=MASS)** model each class with a multivariate normal distribution. Replace the code in that chunk so that it summarizes `mnist_27$train` by digit class `y`, computing count `n`, means `avg_1` and `avg_2`, standard deviations `sd_1` and `sd_2`, and correlation `r` between `x_1` and `x_2`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-4
+#| echo: false
+learnr2::question(
+  "Quadratic discriminant analysis (QDA) and linear discriminant analysis (LDA) in MASS model each class with a multivariate normal distribution. Replace the code in that chunk so that it summarizes mnist_27$train by digit class y, computing count n, means avg_1 and avg_2, standard deviations sd_1 and sd_2, and correlation r between x_1 and x_2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-4-answer
+#| echo: true
+mnist_27$train |>
+  summarize(
+    n = n(),
+    avg_1 = mean(x_1),
+    avg_2 = mean(x_2),
+    sd_1 = sd(x_1),
+    sd_2 = sd(x_2),
+    r = cor(x_1, x_2),
+    .by = y
+  )
+```
+
+###
+
+Digit `7` (`n = 399`) sits higher on upper-left dark pixels (`avg_1 = 0.238` vs `0.136` for `2`) and has nearly twice the spread on lower-right pixels (`sd_2 = 0.104` vs `0.0600`), a covariance difference that QDA retains and LDA averages away.
+
+### Exercise 5
+
+Replace the code in that chunk so that it plots `x_2` against `x_1` colored by `y` in `mnist_27$train`, adds 95% normal data ellipses, and facets by `y` to inspect how well bivariate normality describes `2`s and `7`s. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots x_2 against x_1 colored by y in mnist_27$train, adds 95% normal data ellipses, and facets by y to inspect how well bivariate normality describes 2s and 7s. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-5-answer
+#| echo: true
+#| fig-alt: "Two-panel scatterplot of x_2 versus x_1 faceted by digit class 2 and 7 in mnist_27$train, each overlaid with a 95% bivariate normal ellipse. Points for digit 2 cluster tightly inside an oval centered near (0.14, 0.29), whereas points for digit 7 form a wider curved banana shape that bends outside its elliptical contour."
+mnist_27$train |>
+  ggplot(aes(x = x_1, y = x_2, color = y)) +
+  geom_point(alpha = 0.6, show.legend = FALSE) +
+  stat_ellipse(type = "norm", linewidth = 1, show.legend = FALSE) +
+  facet_wrap(~y)
+```
+
+###
+
+While a bivariate normal ellipse fits the `2` cloud reasonably well, the `7` cloud curves across `(x_1, x_2)` space, explaining why even QDA's class-specific ellipses only approximate the true generative distribution.
+
+### Exercise 6
+
+Replace the code in that chunk so that it fits LDA, binary logistic regression, QDA, and 65-nearest neighbors on `mnist_27$train` and compares their test-set `accuracy` on `mnist_27$test` sorted from lowest to highest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits LDA, binary logistic regression, QDA, and 65-nearest neighbors on mnist_27$train and compares their test-set accuracy on mnist_27$test sorted from lowest to highest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-6-answer
+#| echo: true
+fit_lda <- MASS::lda(y ~ ., data = mnist_27$train)
+fit_qda <- MASS::qda(y ~ ., data = mnist_27$train)
+fit_glm <- glm(y ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+fit_knn <- knn3(y ~ ., data = mnist_27$train, k = 65)
+
+y_hat_glm <- factor(
+  ifelse(predict(fit_glm, mnist_27$test, type = "response") > 0.5, 7, 2),
+  levels = levels(mnist_27$test$y)
+)
+
+tibble(
+  model = c("LDA", "Logistic regression", "QDA", "kNN (k = 65)"),
+  accuracy = c(
+    mean(predict(fit_lda, mnist_27$test)$class == mnist_27$test$y),
+    mean(y_hat_glm == mnist_27$test$y),
+    mean(predict(fit_qda, mnist_27$test)$class == mnist_27$test$y),
+    mean(predict(fit_knn, mnist_27$test, type = "class") == mnist_27$test$y)
+  )
+) |>
+  arrange(accuracy)
+```
+
+###
+
+Forcing equal covariance matrices in LDA produces a linear Mahalanobis boundary that ties logistic regression at `0.775`, while QDA's class-specific covariances yield a quadratic boundary at `0.815`, just behind nonparametric `kNN (k = 65)` at `0.825`.
+
+### Exercise 7
+
+QDA struggles in high dimensions because estimating a separate $p \times p$ covariance matrix for each of $K$ classes requires $p(p - 1) / 2$ pairwise correlations per class. Replace the code in that chunk so that for predictor counts `p` in `2, 5, 10, 50, 784` and `K = 2` classes, it computes `correlations_per_class = p * (p - 1) / 2`, total mean-and-covariance parameters `lda_params = K * p + p * (p + 1) / 2`, and `qda_params = K * p + K * p * (p + 1) / 2`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-7
+#| echo: false
+learnr2::question(
+  "QDA struggles in high dimensions because estimating a separate p x p covariance matrix for each of K classes requires p(p - 1) / 2 pairwise correlations per class. Replace the code in that chunk so that for predictor counts p in 2, 5, 10, 50, 784 and K = 2 classes, it computes correlations_per_class = p * (p - 1) / 2, total mean-and-covariance parameters lda_params = K * p + p * (p + 1) / 2, and qda_params = K * p + K * p * (p + 1) / 2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-7-answer
+#| echo: true
+tibble(p = c(2, 5, 10, 50, 784), K = 2) |>
+  mutate(
+    correlations_per_class = p * (p - 1) / 2,
+    lda_params = K * p + p * (p + 1) / 2,
+    qda_params = K * p + K * p * (p + 1) / 2
+  )
+```
+
+###
+
+Moving from `p = 2` (`10` QDA parameters) to `p = 10` jumps to `45` correlations per class (`130` QDA parameters), and on full $28 \times 28$ digit images (`p = 784`) even two-class LDA needs `309,288` parameters and QDA needs `617,008`, guaranteeing severe overfitting without dimension reduction.
+
+### Exercise 8
+
+Generative classifiers extend naturally to $K > 2$ classes by assigning each observation to $\arg\max_k \hat{f}_{\mathbf{X} \mid Y = k}(\mathbf{x}) \hat{\pi}_k$. Replace the code in that chunk so that it fits QDA on the three-digit dataset `mnist_127$train` (`1`, `2`, and `7`), evaluates predictions against `mnist_127$test$y` with **caret**'s confusion matrix, and extracts a three-row table of per-class `Sensitivity` and `Specificity`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-8
+#| echo: false
+learnr2::question(
+  "Generative classifiers extend naturally to K > 2 classes by assigning each observation to the class with the largest posterior probability. Replace the code in that chunk so that it fits QDA on the three-digit dataset mnist_127$train (1, 2, and 7), evaluates predictions against mnist_127$test$y with caret's confusion matrix, and extracts a three-row table of per-class Sensitivity and Specificity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-8-answer
+#| echo: true
+fit_qda_127 <- MASS::qda(y ~ ., data = mnist_127$train)
+cm_qda_127 <- confusionMatrix(
+  predict(fit_qda_127, mnist_127$test)$class,
+  mnist_127$test$y
+)
+
+as_tibble(cm_qda_127$byClass, rownames = "digit_class") |>
+  dplyr::select(digit_class, Sensitivity, Specificity)
+```
+
+###
+
+In one-versus-rest evaluation on `mnist_127$test`, digit `1` achieves the highest sensitivity (`0.782`) and specificity (`0.922`), whereas digit `2` has the lowest sensitivity (`0.699`) because `2`s sit between `1`s and `7`s in `(x_1, x_2)` space and are most often misclassified as `7`.
+
+### Exercise 9
+
+Replace the code in that chunk so that it fits LDA, QDA, and 31-nearest neighbors on `mnist_127$train` and compares their three-class test `accuracy` on `mnist_127$test`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits LDA, QDA, and 31-nearest neighbors on mnist_127$train and compares their three-class test accuracy on mnist_127$test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-9-answer
+#| echo: true
+fit_lda_127 <- MASS::lda(y ~ ., data = mnist_127$train)
+fit_qda_127 <- MASS::qda(y ~ ., data = mnist_127$train)
+fit_knn_127 <- knn3(y ~ ., data = mnist_127$train, k = 31)
+
+tibble(
+  model = c("LDA", "QDA", "kNN (k = 31)"),
+  accuracy = c(
+    mean(predict(fit_lda_127, mnist_127$test)$class == mnist_127$test$y),
+    mean(predict(fit_qda_127, mnist_127$test)$class == mnist_127$test$y),
+    mean(predict(fit_knn_127, mnist_127$test, type = "class") == mnist_127$test$y)
+  )
+)
+```
+
+###
+
+Across three digit classes, LDA's linear boundaries drop accuracy to `0.629`, whereas QDA (`0.749`) nearly matches `kNN (k = 31)` (`0.752`) using only `15` Gaussian parameters plus class prevalences.
+
+### Exercise 10
+
+Replace the code in that chunk so that it evaluates class-`7` probabilities across the `mnist_27$true_p` grid for `True Bayes`, `LDA`, `QDA`, and `kNN (k = 65)` (fit on `mnist_27$train`), stacks all four surfaces into long format, and plots a faceted raster of `x_2` versus `x_1` filled by probability with a black contour at `0.50`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it evaluates class-7 probabilities across the mnist_27$true_p grid for True Bayes, LDA, QDA, and kNN (k = 65) (fit on mnist_27$train), stacks all four surfaces into long format, and plots a faceted raster of x_2 versus x_1 filled by probability with a black contour at 0.50. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-10-answer
+#| echo: true
+#| fig-alt: "Four-panel raster heatmap of conditional probability Pr(Y = 7 | x_1, x_2) across the mnist_27$true_p grid for True Bayes, LDA, QDA, and kNN (k = 65), each marked with a black p = 0.50 decision contour. LDA draws a straight diagonal line, QDA draws a smooth curve, and kNN closely follows the S-shaped True Bayes contour."
+fit_lda <- MASS::lda(y ~ ., data = mnist_27$train)
+fit_qda <- MASS::qda(y ~ ., data = mnist_27$train)
+fit_knn <- knn3(y ~ ., data = mnist_27$train, k = 65)
+
+mnist_27$true_p |>
+  mutate(
+    `True Bayes` = p,
+    LDA = predict(fit_lda, newdata = mnist_27$true_p)$posterior[, "7"],
+    QDA = predict(fit_qda, newdata = mnist_27$true_p)$posterior[, "7"],
+    `kNN (k = 65)` = predict(fit_knn, newdata = mnist_27$true_p, type = "prob")[, "7"]
+  ) |>
+  pivot_longer(
+    c(`True Bayes`, LDA, QDA, `kNN (k = 65)`),
+    names_to = "method",
+    values_to = "prob_7"
+  ) |>
+  ggplot(aes(x = x_1, y = x_2, z = prob_7)) +
+  geom_raster(aes(fill = prob_7)) +
+  stat_contour(breaks = 0.5, color = "black") +
+  facet_wrap(~method)
+```
+
+###
+
+Comparing the `0.50` contours side by side reveals the geometric progression of Chapter 30: LDA cuts the plane with a line, QDA bends into a quadratic curve, and `kNN (k = 65)` recovers the S-shaped inflection of the true Bayes boundary.
+
+### Exercise 11
+
+Improve the four-panel conditional probability surface plot using **[scales](https://scales.r-lib.org/)**. Order the facets as `"True Bayes"`, `"LDA (77.5% acc.)"`, `"QDA (81.5% acc.)"`, and `"kNN, k = 65 (82.5% acc.)"`, apply a diverging coral-white-teal fill gradient (`#F8766D`, `white`, `#00BFC4`) formatted as percentages from `0%` to `100%`, draw a crisp `p = 0.50` decision boundary, and add a title, a subtitle connecting boundary geometry to test accuracy, informative axis and legend labels, and a source caption. Use a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-11
+#| echo: false
+learnr2::question(
+  "Improve the four-panel conditional probability surface plot using scales. Order the facets as \"True Bayes\", \"LDA (77.5% acc.)\", \"QDA (81.5% acc.)\", and \"kNN, k = 65 (82.5% acc.)\", apply a diverging coral-white-teal fill gradient (#F8766D, white, #00BFC4) formatted as percentages from 0% to 100%, draw a crisp p = 0.50 decision boundary, and add a title, a subtitle connecting boundary geometry to test accuracy, informative axis and legend labels, and a source caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-11-answer
+#| echo: true
+#| fig-alt: "Polished 2x2 faceted raster map comparing True Bayes Pr(Y = 7 | x_1, x_2) on mnist_27 against LDA (77.5% accuracy), QDA (81.5% accuracy), and kNN with k = 65 (82.5% accuracy), shaded coral near 0% through white at 50% to teal near 100% with black 50% contours. Test accuracy rises monotonically as the decision boundary gains flexibility from LDA's straight line to QDA's parabola and kNN's S-curve."
+fit_lda <- MASS::lda(y ~ ., data = mnist_27$train)
+fit_qda <- MASS::qda(y ~ ., data = mnist_27$train)
+fit_knn <- knn3(y ~ ., data = mnist_27$train, k = 65)
+
+panel_levels <- c(
+  "True Bayes",
+  "LDA (77.5% acc.)",
+  "QDA (81.5% acc.)",
+  "kNN, k = 65 (82.5% acc.)"
+)
+
+mnist_27$true_p |>
+  mutate(
+    `True Bayes` = p,
+    `LDA (77.5% acc.)` = predict(fit_lda, newdata = mnist_27$true_p)$posterior[, "7"],
+    `QDA (81.5% acc.)` = predict(fit_qda, newdata = mnist_27$true_p)$posterior[, "7"],
+    `kNN, k = 65 (82.5% acc.)` = predict(fit_knn, newdata = mnist_27$true_p, type = "prob")[, "7"]
+  ) |>
+  pivot_longer(all_of(panel_levels), names_to = "method", values_to = "prob_7") |>
+  mutate(method = factor(method, levels = panel_levels)) |>
+  ggplot(aes(x = x_1, y = x_2, z = prob_7)) +
+  geom_raster(aes(fill = prob_7)) +
+  stat_contour(breaks = 0.5, color = "black", linewidth = 0.7) +
+  scale_fill_gradientn(
+    colors = c("#F8766D", "white", "#00BFC4"),
+    limits = c(0, 1),
+    labels = scales::label_percent()
+  ) +
+  facet_wrap(~method, ncol = 2) +
+  theme_minimal() +
+  labs(
+    title = "Estimated Conditional Probability Surfaces and Decision Boundaries",
+    subtitle = "Curved QDA (81.5%) and local kNN (82.5%) boundaries outperform rigid linear LDA (77.5%) on handwritten 2s vs. 7s",
+    x = "Proportion of Dark Pixels in Upper-Left Quadrant (x_1)",
+    y = "Proportion of Dark Pixels in Lower-Right Quadrant (x_2)",
+    fill = "Pr(Digit = 7)",
+    caption = "Source: dslabs::mnist_27 (800 training digits, 200 test digits, black contour at p = 0.50)"
+  )
+```
+
+###
+
+In two dimensions, local smoothing with `kNN` captures the non-linear Bayes boundary easily, but as predictor count $p$ grows, both covariance estimation in QDA/LDA and Euclidean neighborhoods in `kNN` break down.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare regression, kNN, and generative classifiers
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: regression-knn-and-generative-classifiers-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare regression, kNN, and generative classifiers In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+84b2c19 (HEAD -> main, origin/main) Compare regression, kNN, and generative classifiers
+31a7f04 Initial commit
+```
+
+###
+
+To overcome both parametric explosion and the curse of dimensionality, tree-based methods abandon global densities and Euclidean balls in favor of recursive axis-aligned splits.
+
+## Decision Trees and Random Forests
+
+Classification and regression trees (CART) recursively split the predictor space into non-overlapping rectangular regions $R_1, \dots, R_J$, predicting the training mean in each leaf for continuous outcomes or the majority class for categorical outcomes. Random forests stabilize and smooth high-variance trees by averaging many trees grown on bootstrap samples with random feature subsets.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that illustrates the curse of dimensionality: for predictor dimensions `p` equal to `1, 2, 3, 5, 10, 50, 100`, compute `side_length = 0.10^(1 / p)`, the edge length of a hypercube on $[0, 1]^p$ needed to enclose 10% of uniformly distributed observations. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that illustrates the curse of dimensionality: for predictor dimensions p equal to 1, 2, 3, 5, 10, 50, 100, compute side_length = 0.10^(1 / p), the edge length of a hypercube on [0, 1]^p needed to enclose 10% of uniformly distributed observations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-1-answer
+#| echo: true
+tibble(p = c(1, 2, 3, 5, 10, 50, 100)) |>
+  mutate(side_length = 0.10^(1 / p))
+```
+
+###
+
+Capturing 10% of the data requires a window covering `10.0%` of the range in 1D, `31.6%` in 2D, `46.4%` in 3D, `79.4%` in 10D, and `97.7%` of every predictor's entire range by `p = 100`, so high-dimensional "local" neighborhoods cease to be local at all.
+
+### Exercise 2
+
+Replace the code in that chunk so that it removes `area` from `olive` and summarizes each Italian `region` by sample count `n` and the minimum and maximum values of `eicosenoic` and `linoleic` fatty-acid percentages. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it removes area from olive and summarizes each Italian region by sample count n and the minimum and maximum values of eicosenoic and linoleic fatty-acid percentages. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-2-answer
+#| echo: true
+olive |>
+  dplyr::select(-area) |>
+  summarize(
+    n = n(),
+    min_eicosenoic = min(eicosenoic),
+    max_eicosenoic = max(eicosenoic),
+    min_linoleic = min(linoleic),
+    max_linoleic = max(linoleic),
+    .by = region
+  )
+```
+
+###
+
+Across `572` Italian olive oils, `eicosenoic` ranges from `0.10` to `0.58` in `Southern Italy` (`n = 323`) and never exceeds `0.03` elsewhere, while `linoleic` cleanly separates `Sardinia` (`10.57` to `14.70`, `n = 98`) from `Northern Italy` (`5.10` to `10.50`, `n = 151`).
+
+### Exercise 3
+
+Replace the code in that chunk so that it plots `linoleic` versus `eicosenoic` colored by `region` in `olive`, adding a dashed vertical line at `eicosenoic = 0.065` and a dashed horizontal segment at `linoleic = 10.535` running from `eicosenoic = 0` to `0.065`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: decision-trees-and-random-forests-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots linoleic versus eicosenoic colored by region in olive, adding a dashed vertical line at eicosenoic = 0.065 and a dashed horizontal segment at linoleic = 10.535 running from eicosenoic = 0 to 0.065. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-3-answer
+#| echo: true
+#| fig-alt: "Scatterplot of linoleic percentage against eicosenoic percentage for 572 olive oils colored by Northern Italy, Sardinia, and Southern Italy, partitioned by a vertical dashed line at eicosenoic = 0.065 and a horizontal dashed segment at linoleic = 10.535 to the left of 0.065. Every Southern Italy oil falls right of 0.065, every Sardinia oil falls in the upper-left rectangle, and every Northern Italy oil falls in the lower-left rectangle."
+olive |>
+  ggplot(aes(x = eicosenoic, y = linoleic, color = region)) +
+  geom_point() +
+  geom_vline(xintercept = 0.065, linetype = "dashed") +
+  geom_segment(
+    x = 0, y = 10.535, xend = 0.065, yend = 10.535,
+    color = "black", linetype = "dashed"
+  )
+```
+
+###
+
+Two threshold questions—first `eicosenoic >= 0.065`, then `linoleic >= 10.535`—carve the eight-dimensional fatty-acid space into three completely pure regions while ignoring six uninformative predictors.
+
+### Exercise 4
+
+Replace the code in that chunk so that it fits a classification tree predicting `region` from all eight fatty acids in `olive` (after dropping `area`) using **rpart** and displays the fitted tree's node table (`node_var`, `n`, misclassified count `dev`, and `predicted_region`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a classification tree predicting region from all eight fatty acids in olive (after dropping area) using rpart and displays the fitted tree's node table (node_var, n, misclassified count dev, and predicted_region). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-4-answer
+#| echo: true
+olive_clean <- dplyr::select(olive, -area)
+fit_olive <- rpart(region ~ ., data = olive_clean, method = "class")
+
+tibble(
+  node_var = fit_olive$frame$var,
+  n = fit_olive$frame$n,
+  dev = fit_olive$frame$dev,
+  predicted_region = levels(olive_clean$region)[fit_olive$frame$yval]
+)
+```
+
+###
+
+Greedy recursive partitioning automatically discovers `eicosenoic` at the root (`n = 572`) and `linoleic` at the left branch (`n = 249`), ending in three `<leaf>` nodes (`151` Northern Italy, `98` Sardinia, and `323` Southern Italy) with `dev = 0` misclassifications (`100%` accuracy).
+
+### Exercise 5
+
+Classification trees choose splits that minimize node impurity rather than residual sum of squares, using either the Gini index $\sum_k \hat{p}_{j,k}(1 - \hat{p}_{j,k})$ or entropy $-\sum_k \hat{p}_{j,k} \log(\hat{p}_{j,k})$. Replace the code in that chunk so that for two-class proportions `p_1` in `0.00, 0.10, 0.25, 0.50, 0.75, 0.90, 1.00`, it computes `gini = 2 * p_1 * (1 - p_1)` and natural-log `entropy` (with $0 \log 0 = 0$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-5
+#| echo: false
+learnr2::question(
+  "Classification trees choose splits that minimize node impurity rather than residual sum of squares, using either the Gini index or entropy. Replace the code in that chunk so that for two-class proportions p_1 in 0.00, 0.10, 0.25, 0.50, 0.75, 0.90, 1.00, it computes gini = 2 * p_1 * (1 - p_1) and natural-log entropy (with 0 log 0 = 0). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-5-answer
+#| echo: true
+tibble(p_1 = c(0.00, 0.10, 0.25, 0.50, 0.75, 0.90, 1.00)) |>
+  mutate(
+    gini = 2 * p_1 * (1 - p_1),
+    entropy = if_else(
+      p_1 %in% c(0, 1),
+      0,
+      -(p_1 * log(p_1) + (1 - p_1) * log(1 - p_1))
+    )
+  )
+```
+
+###
+
+Both impurity measures equal `0` at completely pure leaves (`p_1 = 0` or `1`, as in our three `olive` leaves) and peak symmetrically at `p_1 = 0.50` (`gini = 0.500`, `entropy = 0.693`), rewarding splits that push child nodes toward either extreme.
+
+### Exercise 6
+
+In regression trees, the complexity parameter `cp` and minimum split size `minsplit` prevent overfitting by requiring each split to reduce training RSS by at least a factor of `cp`. Replace the code in that chunk so that on `polls_2008` (`margin` on `day`), it fits a default tree (`cp = 0.01`, `minsplit = 20`), an unconstrained tree (`cp = 0`, `minsplit = 2`), and that unconstrained tree pruned back to `cp = 0.01`, reporting terminal node count `leaves` and training `rmse` for each. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-6
+#| echo: false
+learnr2::question(
+  "In regression trees, the complexity parameter cp and minimum split size minsplit prevent overfitting by requiring each split to reduce training RSS by at least a factor of cp. Replace the code in that chunk so that on polls_2008 (margin on day), it fits a default tree (cp = 0.01, minsplit = 20), an unconstrained tree (cp = 0, minsplit = 2), and that unconstrained tree pruned back to cp = 0.01, reporting terminal node count leaves and training rmse for each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-6-answer
+#| echo: true
+fit_default <- rpart(margin ~ day, data = polls_2008)
+fit_overfit <- rpart(
+  margin ~ day,
+  data = polls_2008,
+  control = rpart.control(cp = 0, minsplit = 2)
+)
+fit_pruned <- prune(fit_overfit, cp = 0.01)
+
+tibble(
+  tree_model = c(
+    "Default (cp = 0.01, minsplit = 20)",
+    "Unconstrained (cp = 0, minsplit = 2)",
+    "Pruned to cp = 0.01"
+  ),
+  leaves = c(
+    sum(fit_default$frame$var == "<leaf>"),
+    sum(fit_overfit$frame$var == "<leaf>"),
+    sum(fit_pruned$frame$var == "<leaf>")
+  ),
+  rmse = c(
+    sqrt(mean((predict(fit_default) - polls_2008$margin)^2)),
+    sqrt(mean((predict(fit_overfit) - polls_2008$margin)^2)),
+    sqrt(mean((predict(fit_pruned) - polls_2008$margin)^2))
+  )
+)
+```
+
+###
+
+Setting `cp = 0` and `minsplit = 2` memorizes `polls_2008` with `128` leaves across `131` distinct poll days (`rmse` near `0`), whereas default `rpart` stops at `8` leaves (`rmse = 0.0176`, first splitting at `day = -39.5`) and pruning snips low-gain branches back to `15` leaves (`rmse = 0.0140`).
+
+### Exercise 7
+
+Random forests reduce tree instability through bootstrap aggregation (bagging). Replace the code in that chunk so that, with random seed `1`, it fits a 500-tree random forest of `margin` on `day` in `polls_2008` and reports out-of-bag `oob_rmse` (the square root of the model's `mse` vector) after `1`, `50`, `300`, and `500` `trees`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-7
+#| echo: false
+learnr2::question(
+  "Random forests reduce tree instability through bootstrap aggregation (bagging). Replace the code in that chunk so that, with random seed 1, it fits a 500-tree random forest of margin on day in polls_2008 and reports out-of-bag oob_rmse (the square root of the model's mse vector) after 1, 50, 300, and 500 trees. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-7-answer
+#| echo: true
+set.seed(1)
+fit_rf_polls <- randomForest(margin ~ day, data = polls_2008)
+
+tibble(
+  trees = c(1, 50, 300, 500),
+  oob_rmse = sqrt(fit_rf_polls$mse[c(1, 50, 300, 500)])
+)
+```
+
+###
+
+Out-of-bag RMSE drops from `0.0222` with a single bootstrap tree to `0.0215` by `50` trees and stabilizes at `0.0213` from `300` through `500` trees as averaging cancels out individual split jitter.
+
+### Exercise 8
+
+Replace the code in that chunk so that on `mnist_27$train` it fits a single classification tree (`rpart`), a default 500-tree random forest (with random seed `1`), and a smoother random forest with `nodesize = 65` (also with random seed `1`), and compares their `test_accuracy` on `mnist_27$test`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that on mnist_27$train it fits a single classification tree (rpart), a default 500-tree random forest (with random seed 1), and a smoother random forest with nodesize = 65 (also with random seed 1), and compares their test_accuracy on mnist_27$test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-8-answer
+#| echo: true
+fit_rpart_27 <- rpart(y ~ ., data = mnist_27$train, method = "class")
+set.seed(1)
+fit_rf_27_def <- randomForest(y ~ ., data = mnist_27$train)
+set.seed(1)
+fit_rf_27_smooth <- randomForest(y ~ ., data = mnist_27$train, nodesize = 65)
+
+tibble(
+  model = c(
+    "Classification tree (rpart)",
+    "Random forest (default)",
+    "Random forest (nodesize = 65)"
+  ),
+  test_accuracy = c(
+    mean(predict(fit_rpart_27, mnist_27$test, type = "class") == mnist_27$test$y),
+    mean(predict(fit_rf_27_def, mnist_27$test) == mnist_27$test$y),
+    mean(predict(fit_rf_27_smooth, mnist_27$test) == mnist_27$test$y)
+  )
+)
+```
+
+###
+
+A single classification tree already beats linear models on `mnist_27` (`0.810` vs `0.775`), and bagging `500` trees lifts test accuracy to `0.825`—tying tuned `kNN`—while increasing `nodesize` to `65` trades a slight dip (`0.810`) for a much smoother probability surface.
+
+### Exercise 9
+
+Although averaging hundreds of trees sacrifices single-tree interpretability, variable importance recovers which predictors drive splits across the forest. Replace the code in that chunk so that, with random seed `1`, it fits a 100-tree random forest predicting the seven tissue types `tissue_gene_expression$y` from the `189 x 500` matrix `tissue_gene_expression$x` and displays the top 10 genes ranked by `MeanDecreaseGini`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-9
+#| echo: false
+learnr2::question(
+  "Although averaging hundreds of trees sacrifices single-tree interpretability, variable importance recovers which predictors drive splits across the forest. Replace the code in that chunk so that, with random seed 1, it fits a 100-tree random forest predicting the seven tissue types tissue_gene_expression$y from the 189 x 500 matrix tissue_gene_expression$x and displays the top 10 genes ranked by MeanDecreaseGini. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-9-answer
+#| echo: true
+set.seed(1)
+fit_rf_tge <- randomForest(
+  x = tissue_gene_expression$x,
+  y = tissue_gene_expression$y,
+  ntree = 100
+)
+
+as_tibble(importance(fit_rf_tge), rownames = "gene") |>
+  arrange(desc(MeanDecreaseGini)) |>
+  slice_head(n = 10)
+```
+
+###
+
+Even with `500` predictors and only `189` samples—where QDA and LDA cannot even invert a sample covariance matrix—random feature subsampling isolates tissue-defining markers led by `KIF2C` (`3.32`), `CLIP3` (`3.09`), `DOCK4` (`3.00`), `H2AFY` (`2.97`), and `BIN1` (`2.92`).
+
+### Exercise 10
+
+Replace the code in that chunk so that, with random seed `1`, it fits both a default regression tree (`rpart`) and a 500-tree random forest (`randomForest`) of `margin` on `day` in `polls_2008`, then plots daily `margin` points overlaid with a step curve for the regression tree and a line for the random forest. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: decision-trees-and-random-forests-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it fits both a default regression tree (rpart) and a 500-tree random forest (randomForest) of margin on day in polls_2008, then plots daily margin points overlaid with a step curve for the regression tree and a line for the random forest. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of daily Obama-minus-McCain poll margin against days before the 2008 election from -155 to -1, overlaid with a jagged 8-step regression tree curve and a smoother random forest trajectory. Both fits dip below zero around day -60 and climb near +0.07 in the final 40 days, with the random forest smoothing across the tree's abrupt step jumps."
+fit_tree <- rpart(margin ~ day, data = polls_2008)
+set.seed(1)
+fit_rf <- randomForest(margin ~ day, data = polls_2008)
+
+polls_2008 |>
+  mutate(
+    tree_pred = predict(fit_tree),
+    rf_pred = predict(fit_rf, newdata = polls_2008)
+  ) |>
+  ggplot(aes(x = day, y = margin)) +
+  geom_point(alpha = 0.5) +
+  geom_step(aes(y = tree_pred, color = "Regression Tree")) +
+  geom_line(aes(y = rf_pred, color = "Random Forest"))
+```
+
+###
+
+Because each bootstrap resample shifts split locations slightly across `day`, averaging `500` step functions replaces the `8` discontinuous jumps of a single tree with a continuous trajectory.
+
+### Exercise 11
+
+Improve the `polls_2008` tree-versus-forest plot. Add a dashed horizontal reference line at `0` (a tied race), plot daily poll averages in muted gray, overlay `"Regression Tree (8 leaves)"` and `"Random Forest (500 trees)"` with clear colors and line widths, format the y-axis as signed percentages (such as `+4%` and `-2%`), and add a title, a subtitle explaining how bootstrap aggregation smooths recursive partitioning, human-readable axis and legend titles, and a source caption. Use a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: decision-trees-and-random-forests-11
+#| echo: false
+learnr2::question(
+  "Improve the polls_2008 tree-versus-forest plot. Add a dashed horizontal reference line at 0 (a tied race), plot daily poll averages in muted gray, overlay \"Regression Tree (8 leaves)\" and \"Random Forest (500 trees)\" with clear colors and line widths, format the y-axis as signed percentages (such as +4% and -2%), and add a title, a subtitle explaining how bootstrap aggregation smooths recursive partitioning, human-readable axis and legend titles, and a source caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-trees-and-random-forests-11-answer
+#| echo: true
+#| fig-alt: "Polished scatterplot of 131 daily 2008 presidential poll margins from -155 to -1 days before Election Day with a dashed 0% tie line, comparing an orange 8-leaf Regression Tree step function against a dark blue 500-tree Random Forest curve. The single tree jumps sharply from +1.2% to +6.9% at day -39.5, whereas the random forest tracks the late-September surge and +6% to +7% October lead smoothly."
+fit_tree <- rpart(margin ~ day, data = polls_2008)
+set.seed(1)
+fit_rf <- randomForest(margin ~ day, data = polls_2008)
+
+polls_2008 |>
+  mutate(
+    `Regression Tree (8 leaves)` = predict(fit_tree),
+    `Random Forest (500 trees)` = predict(fit_rf, newdata = polls_2008)
+  ) |>
+  ggplot(aes(x = day, y = margin)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray55") +
+  geom_point(color = "gray45", alpha = 0.65, size = 1.8) +
+  geom_step(
+    aes(y = `Regression Tree (8 leaves)`, color = "Regression Tree (8 leaves)"),
+    linewidth = 0.9
+  ) +
+  geom_line(
+    aes(y = `Random Forest (500 trees)`, color = "Random Forest (500 trees)"),
+    linewidth = 1.0
+  ) +
+  scale_color_manual(
+    values = c(
+      "Regression Tree (8 leaves)" = "#D95F02",
+      "Random Forest (500 trees)" = "#1B4F72"
+    )
+  ) +
+  scale_y_continuous(
+    labels = scales::label_percent(accuracy = 1, style_positive = "plus")
+  ) +
+  theme_minimal() +
+  labs(
+    title = "2008 Presidential Poll Margin: Single Tree vs. Random Forest",
+    subtitle = "Averaging 500 bootstrap trees turns an 8-leaf step function into a smooth curve tracking Obama's autumn surge",
+    x = "Days Until Election Day (November 4, 2008)",
+    y = "Poll Margin (Obama Minus McCain)",
+    color = "Model",
+    caption = "Source: dslabs::polls_2008 (131 daily poll averages, random seed 1)"
+  )
+```
+
+###
+
+Single decision trees excel at transparent human-readable flowcharts, while random forests trade direct visual simplicity for substantially lower variance and smoother predictions.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Fit decision trees and random forests across case studies
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: decision-trees-and-random-forests-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Fit decision trees and random forests across case studies In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c92d4e1 (HEAD -> main, origin/main) Fit decision trees and random forests across case studies
+84b2c19 Compare regression, kNN, and generative classifiers
+31a7f04 Initial commit
+```
+
+###
+
+Together, logistic regression, kNN, generative discriminant models, CART, and random forests span the core trade-offs of supervised learning: parametric rigidity versus local flexibility, and single-model interpretability versus ensemble stability.
+
+## Summary
+
+This tutorial covered [Chapter 30: Supervised Learning Methods](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/algorithms.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how logistic regression, k-nearest neighbors, Naive Bayes, LDA, and QDA estimate conditional class probabilities under linear, quadratic, and local neighborhood assumptions, and how CART decision trees and random forests overcome high-dimensional scaling limits through recursive partitioning, complexity pruning, bootstrap aggregation, and variable importance.
+
+For the mathematical derivations connecting Naive Bayes, LDA, QDA, logistic regression, CART, and random forests, read Trevor Hastie, Robert Tibshirani, and Jerome Friedman's [*The Elements of Statistical Learning*](https://hastie.su.domains/ElemStatLearn/) (2nd edition, freely available online). For unified resampling, hyperparameter tuning, and variable-importance workflows in R, consult Max Kuhn's [*The caret Package*](https://topepo.github.io/caret/) online book.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/supervised-learning/blob/main/analysis.qmd`.
+
+###
+
+Your repository now documents probability-surface comparisons across four classifiers on `mnist_27` alongside tree-and-forest benchmarks on `olive`, `polls_2008`, and 500-gene tissue expression profiles.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/supervised-learning/`.
+
+###
+
+In the next chapter, you will combine these supervised algorithms with systematic cross-validation tuning grids, preprocessing, and ensemble predictions to tackle full-scale machine learning workflows in practice.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "supervised-learning")
+```

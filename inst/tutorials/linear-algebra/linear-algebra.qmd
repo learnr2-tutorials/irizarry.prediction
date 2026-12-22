@@ -1,0 +1,1143 @@
+---
+title: "Applied Linear Algebra"
+subtitle: "Matrix multiplication, linear systems, matrix inverses, vector norms, Euclidean distance, and predictor spaces."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 22
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 22: Applied Linear Algebra](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/linear-algebra.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to multiply conformable matrices, solve systems of linear equations with matrix inverses and QR decomposition, compute vector norms and high-dimensional Euclidean distances, and evaluate spherical neighborhoods in predictor space.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `linear-algebra`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Applied Linear Algebra"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named linear-algebra. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Applied Linear Algebra\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Linear algebra originated from systematic algorithms for solving systems of linear equations and now provides the mathematical language behind regression, dimension reduction, clustering, and machine learning.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+**dslabs** includes high-dimensional feature matrices such as `brca` (`569` breast mass biopsies across `30` nuclear measurements), `tissue_gene_expression` (`189` samples across `500` genes), and `mnist_27` (`800` training digits in a two-feature predictor space).
+
+## Matrix Multiplication and Linear Systems
+
+The matrix product $\mathbf{C} = \mathbf{A}\mathbf{B}$ is defined when the column count of $\mathbf{A}$ matches the row count of $\mathbf{B}$, setting each entry $c_{ij}$ to the sum of component-wise products between row $i$ of $\mathbf{A}$ and column $j$ of $\mathbf{B}$. This section verifies matrix multiplication, solves systems of linear equations $\mathbf{A}\mathbf{x} = \mathbf{b}$ via matrix inverses and QR decomposition, and applies linear projections and normal equations to `brca`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that builds the two conformable integer matrices from Section 22.1—a `4` by `3` matrix `A` filled column-wise with `1` through `12` and a `3` by `6` matrix `B` filled column-wise with `1` through `18`—computes their matrix product `AB` with `%*%`, and returns a one-row summary of the dimensions of `A`, `B`, and `AB` along with entries `(1, 1)` and `(4, 6)` of `AB` paired with the matching row-by-column dot products. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that builds the two conformable integer matrices from Section 22.1—a 4 by 3 matrix A filled column-wise with 1 through 12 and a 3 by 6 matrix B filled column-wise with 1 through 18—computes their matrix product AB with %*%, and returns a one-row summary of the dimensions of A, B, and AB along with entries (1, 1) and (4, 6) of AB paired with the matching row-by-column dot products. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-1-answer
+#| echo: true
+A <- matrix(1:12, nrow = 4, ncol = 3)
+B <- matrix(1:18, nrow = 3, ncol = 6)
+AB <- A %*% B
+
+tibble(
+  dim_A = paste(dim(A), collapse = "x"),
+  dim_B = paste(dim(B), collapse = "x"),
+  dim_AB = paste(dim(AB), collapse = "x"),
+  entry_1_1 = AB[1, 1],
+  dot_1_1 = sum(A[1, ] * B[, 1]),
+  entry_4_6 = AB[4, 6],
+  dot_4_6 = sum(A[4, ] * B[, 6])
+)
+```
+
+###
+
+Multiplying a `4x3` matrix by a conformable `3x6` matrix produces a `4x6` product whose `(1, 1)` entry is `1*1 + 5*2 + 9*3 = 38` and whose `(4, 6)` entry is `4*16 + 8*17 + 12*18 = 416`.
+
+### Exercise 2
+
+Replace the code in that chunk to work through Exercise 1 of the chapter: with random seed `1`, generate a `4` by `3` matrix `A` and a `3` by `6` matrix `B` of standard normal draws, compute `C` via `%*%` and `AB` via nested loops over rows `1:4` and columns `1:6`, and summarize `entry_1_1`, `entry_4_6`, the maximum absolute discrepancy `max_abs_diff`, and whether `C` and `AB` are numerically equal (`is_equal`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to work through Exercise 1 of the chapter: with random seed 1, generate a 4 by 3 matrix A and a 3 by 6 matrix B of standard normal draws, compute C via %*% and AB via nested loops over rows 1:4 and columns 1:6, and summarize entry_1_1, entry_4_6, the maximum absolute discrepancy max_abs_diff, and whether C and AB are numerically equal (is_equal). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-2-answer
+#| echo: true
+set.seed(1)
+A <- matrix(rnorm(12), nrow = 4, ncol = 3)
+B <- matrix(rnorm(18), nrow = 3, ncol = 6)
+C <- A %*% B
+
+AB <- matrix(0, nrow = nrow(A), ncol = ncol(B))
+for (i in seq_len(nrow(A))) {
+  for (j in seq_len(ncol(B))) {
+    AB[i, j] <- sum(A[i, ] * B[, j])
+  }
+}
+
+tibble(
+  entry_1_1 = C[1, 1],
+  entry_4_6 = C[4, 6],
+  max_abs_diff = max(abs(C - AB)),
+  is_equal = isTRUE(all.equal(C, AB))
+)
+```
+
+###
+
+Across all `24` entries—from `0.307` at `(1, 1)` to `-2.54` at `(4, 6)`—the `%*%` operator and explicit row-by-column inner products agree to within `2.22e-16` (double-precision machine epsilon), while `%*%` delegates the loops to fast compiled BLAS routines.
+
+### Exercise 3
+
+Replace the code in that chunk to solve the three-equation linear system from Section 22.1 ($x + 3y - 2z = 5$, $3x + 5y + 6z = 7$, and $2x + 4y + 3z = 8$): construct the `3` by `3` row-filled coefficient matrix `A` and right-hand vector `b` (`5`, `7`, `8`), solve $\mathbf{A}\mathbf{x} = \mathbf{b}$ for unknowns `"x"`, `"y"`, and `"z"`, and compare the reconstructed product `A %*% sol` against `target_b`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to solve the three-equation linear system from Section 22.1 (x + 3y - 2z = 5, 3x + 5y + 6z = 7, and 2x + 4y + 3z = 8): construct the 3 by 3 row-filled coefficient matrix A and right-hand vector b (5, 7, 8), solve Ax = b for unknowns \"x\", \"y\", and \"z\", and compare the reconstructed product A %*% sol against target_b. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-3-answer
+#| echo: true
+A <- matrix(c(1, 3, -2, 3, 5, 6, 2, 4, 3), nrow = 3, ncol = 3, byrow = TRUE)
+b <- matrix(c(5, 7, 8))
+sol <- solve(A, b)
+
+tibble(
+  unknown = c("x", "y", "z"),
+  solution = as.numeric(sol),
+  reconstructed_b = as.numeric(A %*% sol),
+  target_b = as.numeric(b)
+)
+```
+
+###
+
+Writing the three simultaneous equations as $\mathbf{A}\mathbf{x} = \mathbf{b}$ yields the exact solution `x = -15`, `y = 8`, and `z = 2`, which reproduces `(5, 7, 8)` when multiplied back by `A`.
+
+### Exercise 4
+
+Replace the code in that chunk to check the identity matrix $\mathbf{I}_3$ and matrix inverse $\mathbf{A}^{-1}$ from Section 22.2 on that same `3` by `3` matrix `A` and vector `b`: compute the inverse matrix `A_inv`, inspect its first row (`inv_1_1`, `inv_1_2`, `inv_1_3`), report the largest absolute deviation between $\mathbf{A}^{-1}\mathbf{A}$ and the `3` by `3` identity matrix (`max_identity_error`), and check `max_sol_diff` between $\mathbf{A}^{-1}\mathbf{b}$ and the direct linear solution. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to check the identity matrix I_3 and matrix inverse A^-1 from Section 22.2 on that same 3 by 3 matrix A and vector b: compute the inverse matrix A_inv, inspect its first row (inv_1_1, inv_1_2, inv_1_3), report the largest absolute deviation between A^-1 A and the 3 by 3 identity matrix (max_identity_error), and check max_sol_diff between A^-1 b and the direct linear solution. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-4-answer
+#| echo: true
+A <- matrix(c(1, 3, -2, 3, 5, 6, 2, 4, 3), nrow = 3, ncol = 3, byrow = TRUE)
+b <- matrix(c(5, 7, 8))
+A_inv <- solve(A)
+prod_I <- A_inv %*% A
+sol_via_inv <- A_inv %*% b
+
+tibble(
+  inv_1_1 = A_inv[1, 1],
+  inv_1_2 = A_inv[1, 2],
+  inv_1_3 = A_inv[1, 3],
+  max_identity_error = max(abs(prod_I - diag(3))),
+  max_sol_diff = max(abs(sol_via_inv - solve(A, b)))
+)
+```
+
+###
+
+Omitting the second argument substitutes the `3` by `3` identity matrix $\mathbf{I}_3$ (`1`s on the diagonal and `0`s elsewhere), returning $\mathbf{A}^{-1}$ with first row `(2.25, 4.25, -7)` such that $\mathbf{A}^{-1}\mathbf{A}$ matches $\mathbf{I}_3$ within `3.55e-15` and $\mathbf{A}^{-1}\mathbf{b}$ reproduces `(-15, 8, 2)` within `7.11e-15`.
+
+### Exercise 5
+
+Replace the code in that chunk to solve the four-variable linear system from Exercise 2 of the chapter ($x + y + z + w = 10$, $2x + 3y - z - w = 5$, $3x - y + 4z - 2w = 15$, and $2x + 2y - 2z - 2w = 20$), returning a four-row tibble of `unknown`, `solution`, `reconstructed_b`, and `target_b`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to solve the four-variable linear system from Exercise 2 of the chapter (x + y + z + w = 10, 2x + 3y - z - w = 5, 3x - y + 4z - 2w = 15, and 2x + 2y - 2z - 2w = 20), returning a four-row tibble of unknown, solution, reconstructed_b, and target_b. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-5-answer
+#| echo: true
+A <- matrix(
+  c(
+    1,  1,  1,  1,
+    2,  3, -1, -1,
+    3, -1,  4, -2,
+    2,  2, -2, -2
+  ),
+  nrow = 4,
+  ncol = 4,
+  byrow = TRUE
+)
+b <- c(10, 5, 15, 20)
+sol <- solve(A, b)
+
+tibble(
+  unknown = c("x", "y", "z", "w"),
+  solution = sol,
+  reconstructed_b = as.numeric(A %*% sol),
+  target_b = b
+)
+```
+
+###
+
+The unique four-dimensional solution is `x = 25`, `y = -15`, `z = -12.5`, and `w = 12.5`, satisfying all four equations `(10, 5, 15, 20)` simultaneously.
+
+### Exercise 6
+
+Matrix multiplication also computes multiple weighted feature summaries across hundreds of observations in one step. Replace the code in that chunk so that it standardizes the `569` by `30` breast biopsy matrix `brca$x` (centering each column and dividing by its standard deviation), multiplies it by a `30` by `2` weight matrix `W` that averages `"radius_mean"`, `"perimeter_mean"`, and `"area_mean"` into `size_score` and averages `"concavity_mean"`, `"concave_pts_mean"`, and `"compactness_mean"` into `irregularity_score`, and summarizes `n`, `mean_size`, `sd_size`, `mean_irreg`, and `sd_irreg` by `diagnosis` (`brca$y`, where `"B"` is benign and `"M"` is malignant). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-6
+#| echo: false
+learnr2::question(
+  "Matrix multiplication also computes multiple weighted feature summaries across hundreds of observations in one step. Replace the code in that chunk so that it standardizes the 569 by 30 breast biopsy matrix brca$x (centering each column and dividing by its standard deviation), multiplies it by a 30 by 2 weight matrix W that averages \"radius_mean\", \"perimeter_mean\", and \"area_mean\" into size_score and averages \"concavity_mean\", \"concave_pts_mean\", and \"compactness_mean\" into irregularity_score, and summarizes n, mean_size, sd_size, mean_irreg, and sd_irreg by diagnosis (brca$y, where \"B\" is benign and \"M\" is malignant). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-6-answer
+#| echo: true
+X_scaled <- scale(brca$x)
+W <- matrix(
+  0,
+  nrow = ncol(X_scaled),
+  ncol = 2,
+  dimnames = list(colnames(X_scaled), c("size_score", "irregularity_score"))
+)
+W[c("radius_mean", "perimeter_mean", "area_mean"), "size_score"] <- 1 / 3
+W[c("concavity_mean", "concave_pts_mean", "compactness_mean"), "irregularity_score"] <- 1 / 3
+
+as_tibble(X_scaled %*% W) |>
+  mutate(diagnosis = brca$y) |>
+  summarize(
+    n = n(),
+    mean_size = mean(size_score),
+    sd_size = sd(size_score),
+    mean_irreg = mean(irregularity_score),
+    sd_irreg = sd(irregularity_score),
+    .by = diagnosis
+  )
+```
+
+###
+
+Multiplying the `569x30` standardized feature matrix by `W` (`30x2`) projects all biopsies into two domain scores at once: `357` benign masses average `-0.560` on size and `-0.531` on irregularity, whereas `212` malignant masses average `0.943` and `0.894` with roughly twice the spread (`SD = 0.948` and `0.893`).
+
+### Exercise 7
+
+Section 22.1 notes that QR-based linear solvers handle differently scaled columns more reliably than direct inversion. Replace the code in that chunk so that it builds a `569` by `6` design matrix `X5` with an `intercept` column of `1`s and the first five raw columns of `brca$x` (`radius_mean` in millimeters through `area_mean` in square micrometers and `smoothness_mean`), solves the least-squares normal equations `(X^T X) beta = X^T y` for binary malignancy `y_bin` (`1` for `"M"`, `0` for `"B"`), and compares `beta_normal` against the QR solver `beta_qr` via `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-7
+#| echo: false
+learnr2::question(
+  "Section 22.1 notes that QR-based linear solvers handle differently scaled columns more reliably than direct inversion. Replace the code in that chunk so that it builds a 569 by 6 design matrix X5 with an intercept column of 1s and the first five raw columns of brca$x (radius_mean in millimeters through area_mean in square micrometers and smoothness_mean), solves the least-squares normal equations (X^T X) beta = X^T y for binary malignancy y_bin (1 for \"M\", 0 for \"B\"), and compares beta_normal against the QR solver beta_qr via abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-7-answer
+#| echo: true
+X5 <- cbind(intercept = 1, brca$x[, 1:5])
+y_bin <- as.numeric(brca$y == "M")
+beta_normal <- solve(crossprod(X5), crossprod(X5, y_bin))
+beta_qr <- qr.solve(X5, y_bin)
+
+tibble(
+  term = rownames(beta_normal),
+  beta_normal = as.numeric(beta_normal),
+  beta_qr = as.numeric(beta_qr),
+  abs_diff = abs(as.numeric(beta_normal) - as.numeric(beta_qr))
+)
+```
+
+###
+
+Both methods recover the same coefficients—from `-0.000856` per unit of `area_mean` to `7.31` on `smoothness_mean`—with discrepancies up to `1.01e-12` already appearing on `smoothness_mean` because squaring disparate feature scales in $\mathbf{X}^\top \mathbf{X}$ amplifies floating-point rounding relative to QR decomposition.
+
+### Exercise 8
+
+Replace the code in that chunk so that it forms the full `569` by `31` design matrix `X30` (`intercept = 1` plus all `30` standardized columns of `brca$x`), solves for the `31` least-squares weights `beta30` using QR decomposition on `y_bin`, computes the linear-algebra score vector $\hat{\mathbf{y}} = \mathbf{X}_{30}\hat{\boldsymbol{\beta}}_{30}$ via `%*%`, and summarizes `n`, `mean_score`, `median_score`, `iqr_score`, and classification accuracy at a `0.5` cutoff (`accuracy_at_05`) grouped by `diagnosis`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it forms the full 569 by 31 design matrix X30 (intercept = 1 plus all 30 standardized columns of brca$x), solves for the 31 least-squares weights beta30 using QR decomposition on y_bin, computes the linear-algebra score vector yhat = X30 %*% beta30, and summarizes n, mean_score, median_score, iqr_score, and classification accuracy at a 0.5 cutoff (accuracy_at_05) grouped by diagnosis. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-8-answer
+#| echo: true
+X30 <- cbind(intercept = 1, scale(brca$x))
+y_bin <- as.numeric(brca$y == "M")
+beta30 <- qr.solve(X30, y_bin)
+yhat30 <- as.numeric(X30 %*% beta30)
+
+tibble(diagnosis = brca$y, y_bin = y_bin, score = yhat30) |>
+  summarize(
+    n = n(),
+    mean_score = mean(score),
+    median_score = median(score),
+    iqr_score = IQR(score),
+    accuracy_at_05 = mean((score >= 0.5) == (y_bin == 1)),
+    .by = diagnosis
+  )
+```
+
+###
+
+A single `30`-feature linear projection separates benign biopsies (`mean_score = 0.0841`, `IQR = 0.221`) from malignant biopsies (`mean_score = 0.858`, `IQR = 0.373`), classifying `99.4%` of benign masses and `91.5%` of malignant masses (`96.5%` overall) on the correct side of `0.5`.
+
+### Exercise 9
+
+Replace the code in that chunk to create an exploratory scatter plot of the `569` biopsies in `brca` using the two matrix-multiplied summary features from Exercise 6 (`size_score` on the x-axis and `irregularity_score` on the y-axis), colored by `diagnosis`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to create an exploratory scatter plot of the 569 biopsies in brca using the two matrix-multiplied summary features from Exercise 6 (size_score on the x-axis and irregularity_score on the y-axis), colored by diagnosis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-9-answer
+#| echo: true
+#| fig-alt: "Scatter plot of 569 breast mass biopsies showing standardized nuclear size score on the horizontal axis versus shape irregularity score on the vertical axis, colored by benign (B) and malignant (M) diagnosis. Benign biopsies cluster tightly in the lower-left quadrant around (-0.56, -0.53), while malignant biopsies fan upward and rightward across positive values of both linear combinations."
+X_scaled <- scale(brca$x)
+W <- matrix(
+  0,
+  nrow = ncol(X_scaled),
+  ncol = 2,
+  dimnames = list(colnames(X_scaled), c("size_score", "irregularity_score"))
+)
+W[c("radius_mean", "perimeter_mean", "area_mean"), "size_score"] <- 1 / 3
+W[c("concavity_mean", "concave_pts_mean", "compactness_mean"), "irregularity_score"] <- 1 / 3
+
+as_tibble(X_scaled %*% W) |>
+  mutate(diagnosis = brca$y) |>
+  ggplot(aes(x = size_score, y = irregularity_score, color = diagnosis)) +
+  geom_point(alpha = 0.7)
+```
+
+###
+
+Benign biopsies (`B`) pack into a compact lower-left cloud below zero on both linear combinations, whereas malignant biopsies (`M`) extend far into positive size and irregularity values with only a narrow overlap zone near `(0, 0)`.
+
+### Exercise 10
+
+Replace the code in that chunk to plot overlapping density distributions of the `30`-feature QR linear-system score `score` (`X30 %*% beta30`) filled by `diagnosis`, adding a dashed vertical reference line at `0.5`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to plot overlapping density distributions of the 30-feature QR linear-system score (X30 %*% beta30) filled by diagnosis, adding a dashed vertical reference line at 0.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-10-answer
+#| echo: true
+#| fig-alt: "Overlapping density curves of the 30-feature linear-system malignancy score for 357 benign (B) and 212 malignant (M) breast biopsies, separated by a dashed vertical threshold at 0.5. Benign scores peak sharply near 0.09 while malignant scores peak near 0.86, with minimal tail overlap across the 0.5 threshold."
+X30 <- cbind(intercept = 1, scale(brca$x))
+y_bin <- as.numeric(brca$y == "M")
+beta30 <- qr.solve(X30, y_bin)
+
+tibble(
+  diagnosis = brca$y,
+  score = as.numeric(X30 %*% beta30)
+) |>
+  ggplot(aes(x = score, fill = diagnosis)) +
+  geom_density(alpha = 0.4) +
+  geom_vline(xintercept = 0.5, linetype = "dashed")
+```
+
+###
+
+Because a linear model does not constrain fitted values to `[0, 1]`, scores run from slightly below `-0.4` to above `1.6`, yet the two density modes near `0.09` and `0.86` straddle `0.5` cleanly.
+
+### Exercise 11
+
+Polish the `30`-feature linear-system score plot for publication: relabel `"B"` as `"Benign (n = 357)"` and `"M"` as `"Malignant (n = 212)"`, keep semi-transparent density curves with a dashed vertical threshold at `0.5`, apply a minimal theme, and add a descriptive title, a subtitle reporting the `96.5%` overall classification accuracy and group means (`0.084` vs. `0.858`), clear axis and legend labels, and a source caption crediting `dslabs::brca`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-11
+#| echo: false
+learnr2::question(
+  "Polish the 30-feature linear-system score plot for publication: relabel \"B\" as \"Benign (n = 357)\" and \"M\" as \"Malignant (n = 212)\", keep semi-transparent density curves with a dashed vertical threshold at 0.5, apply a minimal theme, and add a descriptive title, a subtitle reporting the 96.5% overall classification accuracy and group means (0.084 vs. 0.858), clear axis and legend labels, and a source caption crediting dslabs::brca. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-11-answer
+#| echo: true
+#| fig-alt: "Polished density plot comparing 30-feature QR least-squares linear projection scores for 357 benign and 212 malignant breast biopsies in dslabs::brca, with a dashed decision threshold at 0.5. Benign scores center tightly around a mean of 0.084 (99.4% below 0.5) while malignant scores center around 0.858 (91.5% at or above 0.5), achieving 96.5% overall accuracy."
+X30 <- cbind(intercept = 1, scale(brca$x))
+y_bin <- as.numeric(brca$y == "M")
+beta30 <- qr.solve(X30, y_bin)
+
+tibble(
+  diagnosis = if_else(brca$y == "B", "Benign (n = 357)", "Malignant (n = 212)"),
+  score = as.numeric(X30 %*% beta30)
+) |>
+  ggplot(aes(x = score, fill = diagnosis, color = diagnosis)) +
+  geom_density(alpha = 0.4, linewidth = 0.7) +
+  geom_vline(xintercept = 0.5, linetype = "dashed", color = "grey25", linewidth = 0.6) +
+  theme_minimal() +
+  labs(
+    title = "Linear-System Projection Scores Separate Benign and Malignant Biopsies",
+    subtitle = "30-feature QR least-squares scores average 0.084 vs. 0.858, reaching 96.5% accuracy at the 0.5 threshold",
+    x = "Fitted Linear Combination Score (X %*% beta)",
+    y = "Density",
+    fill = "Biopsy Diagnosis",
+    color = "Biopsy Diagnosis",
+    caption = "Source: Wisconsin Diagnostic Breast Cancer dataset, dslabs::brca (569 biopsies, 30 nuclear features)"
+  )
+```
+
+###
+
+Solving $\mathbf{X}\hat{\boldsymbol{\beta}} \approx \mathbf{y}$ via QR decomposition and projecting new observations with `%*%` illustrates why matrix multiplication and linear solvers sit at the core of high-dimensional prediction.
+
+### Exercise 12
+
+Commit and push `analysis.qmd` with a clear message such as:
+
+```default
+Solve linear systems and apply matrix projections to brca
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: matrix-multiplication-and-linear-systems-12
+#| echo: false
+learnr2::question(
+  "Commit and push analysis.qmd with a clear message such as: Solve linear systems and apply matrix projections to brca In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a1b2c3d Solve linear systems and apply matrix projections to brca
+e4f5g6h Load tidyverse, dslabs, and scales
+i7j8k9l Initial setup of analysis.qmd and .gitignore
+```
+
+###
+
+Checkpointing after finishing a major section keeps your git history clean before moving on to vector norms, Euclidean distance matrices, and predictor neighborhoods.
+
+## Norms, Euclidean Distance, and Predictor Space
+
+The Euclidean norm $\|\mathbf{x}\| = \sqrt{\mathbf{x}^\top \mathbf{x}}$ generalizes vector length to $p$ dimensions, and the Euclidean distance $\|\mathbf{x}_1 - \mathbf{x}_2\|$ measures dissimilarity between any two observations or features. This section applies `500`-dimensional gene-expression distances on `tissue_gene_expression`, feature-to-feature distances on `brca`, and spherical neighborhoods $\|\mathbf{x} - \mathbf{x}_0\| \le r$ on `mnist_27`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that extracts rows `1`, `2`, and `85` of `tissue_gene_expression$x` (`189` samples across `500` gene expression features), checks their tissue labels in `tissue_gene_expression$y` (`cerebellum`, `cerebellum`, and `endometrium`), and builds a three-row tibble comparing the three pairwise Euclidean distances $\|\mathbf{x}_i - \mathbf{x}_j\|$ computed both from summed squared differences (`dist_sum_sq`) and from the square root of the matrix cross-product (`dist_crossprod`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that extracts rows 1, 2, and 85 of tissue_gene_expression$x (189 samples across 500 gene expression features), checks their tissue labels in tissue_gene_expression$y (cerebellum, cerebellum, and endometrium), and builds a three-row tibble comparing the three pairwise Euclidean distances computed both from summed squared differences (dist_sum_sq) and from the square root of the matrix cross-product (dist_crossprod). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-1-answer
+#| echo: true
+x_1 <- tissue_gene_expression$x[1, ]
+x_2 <- tissue_gene_expression$x[2, ]
+x_3 <- tissue_gene_expression$x[85, ]
+
+tibble(
+  pair = c(
+    paste(tissue_gene_expression$y[1], "vs", tissue_gene_expression$y[2], "(rows 1, 2)"),
+    paste(tissue_gene_expression$y[1], "vs", tissue_gene_expression$y[85], "(rows 1, 85)"),
+    paste(tissue_gene_expression$y[2], "vs", tissue_gene_expression$y[85], "(rows 2, 85)")
+  ),
+  dist_sum_sq = c(
+    sqrt(sum((x_1 - x_2)^2)),
+    sqrt(sum((x_1 - x_3)^2)),
+    sqrt(sum((x_2 - x_3)^2))
+  ),
+  dist_crossprod = c(
+    as.numeric(sqrt(crossprod(x_1 - x_2))),
+    as.numeric(sqrt(crossprod(x_1 - x_3))),
+    as.numeric(sqrt(crossprod(x_2 - x_3)))
+  )
+)
+```
+
+###
+
+Across all `500` gene features, both formulas yield identical Euclidean distances: the two `cerebellum` samples sit just `7.01` units apart, whereas `endometrium` (row `85`) sits `21.8` and `21.1` units away from them.
+
+### Exercise 2
+
+Replace the code in that chunk so that it computes the pairwise Euclidean distance object `d` on rows `1`, `2`, and `85` of `tissue_gene_expression$x`, converts `d` into a `3` by `3` matrix, and returns a tibble with `sample_id`, `tissue`, `object_class`, and the three distance columns. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes the pairwise Euclidean distance object d on rows 1, 2, and 85 of tissue_gene_expression$x, converts d into a 3 by 3 matrix, and returns a tibble with sample_id, tissue, object_class, and the three distance columns. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-2-answer
+#| echo: true
+idx <- c(1, 2, 85)
+d <- dist(tissue_gene_expression$x[idx, ])
+d_mat <- as.matrix(d)
+
+as_tibble(d_mat) |>
+  mutate(
+    sample_id = rownames(d_mat),
+    tissue = as.character(tissue_gene_expression$y[idx]),
+    object_class = class(d),
+    .before = 1
+  )
+```
+
+###
+
+An object of class `"dist"` stores only the lower triangle because self-distances on the diagonal are `0` and Euclidean distance is symmetric (`7.01`, `21.8`, and `21.1` match above and below the diagonal once coerced to a matrix).
+
+### Exercise 3
+
+Replace the code in that chunk so that it computes the full `189` by `189` Euclidean distance matrix across all samples in `tissue_gene_expression$x`, extracts all `17,766` unique sample pairs from the upper triangle, and summarizes `n_pairs`, `mean_dist`, `median_dist`, and `iqr_dist` grouped by `same_tissue` (whether both samples share the same tissue label in `tissue_gene_expression$y`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes the full 189 by 189 Euclidean distance matrix across all samples in tissue_gene_expression$x, extracts all 17,766 unique sample pairs from the upper triangle, and summarizes n_pairs, mean_dist, median_dist, and iqr_dist grouped by same_tissue (whether both samples share the same tissue label in tissue_gene_expression$y). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-3-answer
+#| echo: true
+d_all <- as.matrix(dist(tissue_gene_expression$x))
+pair_idx <- which(upper.tri(d_all), arr.ind = TRUE)
+
+tibble(
+  same_tissue = tissue_gene_expression$y[pair_idx[, 1]] == tissue_gene_expression$y[pair_idx[, 2]],
+  distance = d_all[pair_idx]
+) |>
+  summarize(
+    n_pairs = n(),
+    mean_dist = mean(distance),
+    median_dist = median(distance),
+    iqr_dist = IQR(distance),
+    .by = same_tissue
+  )
+```
+
+###
+
+Across all `17,766` distinct pairs, the `2,915` within-tissue pairs have nearly half the median `500`-gene Euclidean distance of the `14,851` between-tissue pairs (`12.3` vs. `23.0`, with means of `12.5` vs. `22.7`).
+
+### Exercise 4
+
+Replace the code in that chunk to adapt Exercise 3 of the chapter to `tissue_gene_expression`: extract row `2` of the `189` by `189` Euclidean distance matrix, drop observation `2` itself (whose self-distance is `0`), and summarize `n`, `median_dist`, `iqr_dist`, and `min_dist` stratified by `tissue` sorted from smallest `median_dist` to largest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to adapt Exercise 3 of the chapter to tissue_gene_expression: extract row 2 of the 189 by 189 Euclidean distance matrix, drop observation 2 itself (whose self-distance is 0), and summarize n, median_dist, iqr_dist, and min_dist stratified by tissue sorted from smallest median_dist to largest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-4-answer
+#| echo: true
+d_all <- as.matrix(dist(tissue_gene_expression$x))
+
+tibble(
+  idx = seq_along(tissue_gene_expression$y),
+  tissue = tissue_gene_expression$y,
+  distance = d_all[2, ]
+) |>
+  filter(idx != 2) |>
+  summarize(
+    n = n(),
+    median_dist = median(distance),
+    iqr_dist = IQR(distance),
+    min_dist = min(distance),
+    .by = tissue
+  ) |>
+  arrange(median_dist)
+```
+
+###
+
+The `37` remaining `cerebellum` samples have a median distance of `7.01` (`min_dist = 5.41`) to observation `2`, less than half that of fellow brain region `hippocampus` (`15.6`) and roughly a quarter of `liver` (`27.9`), cleanly predicting `cerebellum`.
+
+### Exercise 5
+
+Replace the code in that chunk to adapt Exercise 4 of the chapter: compute the Euclidean distance between observation `100` of `tissue_gene_expression$x` and every row of `tissue_gene_expression$x` by applying the square-root cross-product norm row by row to $\mathbf{x}_i - \mathbf{x}_{100}$, drop index `100`, and summarize `n`, `median_dist`, and `min_dist` stratified by `tissue` sorted by `median_dist` along with `true_tissue` (`tissue_gene_expression$y[100]`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to adapt Exercise 4 of the chapter: compute the Euclidean distance between observation 100 of tissue_gene_expression$x and every row of tissue_gene_expression$x by applying the square-root cross-product norm row by row to x_i - x_100, drop index 100, and summarize n, median_dist, and min_dist stratified by tissue sorted by median_dist along with true_tissue (tissue_gene_expression$y[100]). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-5-answer
+#| echo: true
+x_100 <- tissue_gene_expression$x[100, ]
+d_100 <- apply(
+  tissue_gene_expression$x,
+  1,
+  function(row_vec) sqrt(as.numeric(crossprod(row_vec - x_100)))
+)
+
+tibble(
+  idx = seq_along(tissue_gene_expression$y),
+  tissue = tissue_gene_expression$y,
+  distance = d_100
+) |>
+  filter(idx != 100) |>
+  summarize(
+    n = n(),
+    median_dist = median(distance),
+    min_dist = min(distance),
+    true_tissue = as.character(tissue_gene_expression$y[100]),
+    .by = tissue
+  ) |>
+  arrange(median_dist)
+```
+
+###
+
+Row-wise matrix cross-products place `hippocampus` (`n = 30`) closest to observation `100` at `median_dist = 10.3` (`min_dist = 6.19`), ahead of `cerebellum` (`15.0`) and all five non-brain tissues (`24.0` to `29.7`), matching its true `hippocampus` label.
+
+### Exercise 6
+
+Exercise 5 of the chapter shifts from distances between observations (rows of $\mathbf{X}$) to distances *between features* (rows of $\mathbf{X}^\top$). Replace the code in that chunk so that it standardizes `brca$x`, transposes it into a `30` by `569` matrix of standardized features, computes the Euclidean distance from `"radius_mean"` to the other `29` features across all `569` biopsies, and returns a combined tibble of the `5` closest and `3` farthest features sorted by `distance`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-6
+#| echo: false
+learnr2::question(
+  "Exercise 5 of the chapter shifts from distances between observations (rows of X) to distances between features (rows of X^T). Replace the code in that chunk so that it standardizes brca$x, transposes it into a 30 by 569 matrix of standardized features, computes the Euclidean distance from \"radius_mean\" to the other 29 features across all 569 biopsies, and returns a combined tibble of the 5 closest and 3 farthest features sorted by distance. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-6-answer
+#| echo: true
+feat_dist <- as.matrix(dist(t(scale(brca$x))))["radius_mean", ]
+feat_tbl <- tibble(
+  feature = names(feat_dist),
+  distance = as.numeric(feat_dist)
+) |>
+  filter(feature != "radius_mean") |>
+  arrange(distance)
+
+bind_rows(head(feat_tbl, 5), tail(feat_tbl, 3))
+```
+
+###
+
+In `569`-dimensional biopsy space, `"perimeter_mean"` (`1.56`) and `"area_mean"` (`3.79`) sit almost on top of `"radius_mean"`, followed by `"radius_worst"` (`5.88`) and `"perimeter_worst"` (`6.29`), whereas `"fractal_dim_mean"` (`38.6`) and `"smoothness_se"` (`37.3`) capture nearly orthogonal variation.
+
+### Exercise 7
+
+Section 22.4 defines a spherical neighborhood in predictor space as all points satisfying $\|\mathbf{x} - \mathbf{x}_0\| \le r$ around a center $\mathbf{x}_0$. Replace the code in that chunk so that it computes the two-dimensional Euclidean distance from every training digit in `mnist_27$train` (`x_1`, `x_2`) to center $\mathbf{x}_0 = (0.20, 0.30)$ and evaluates radii `0.04`, `0.08`, `0.12`, and `0.20`, reporting `n_neighbors` and the local fraction of `"7"`s (`prop_seven`) inside each sphere. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-7
+#| echo: false
+learnr2::question(
+  "Section 22.4 defines a spherical neighborhood in predictor space as all points satisfying ||x - x_0|| <= r around a center x_0. Replace the code in that chunk so that it computes the two-dimensional Euclidean distance from every training digit in mnist_27$train (x_1, x_2) to center x_0 = (0.20, 0.30) and evaluates radii 0.04, 0.08, 0.12, and 0.20, reporting n_neighbors and the local fraction of \"7\"s (prop_seven) inside each sphere. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-7-answer
+#| echo: true
+train_mat <- as.matrix(mnist_27$train[, c("x_1", "x_2")])
+d_x0 <- sqrt(rowSums(sweep(train_mat, 2, c(0.20, 0.30), "-")^2))
+
+tibble(radius = c(0.04, 0.08, 0.12, 0.20)) |>
+  rowwise() |>
+  mutate(
+    n_neighbors = sum(d_x0 <= radius),
+    prop_seven = mean(mnist_27$train$y[d_x0 <= radius] == "7")
+  ) |>
+  ungroup()
+```
+
+###
+
+Expanding the neighborhood radius around `(0.20, 0.30)` grows the local sample from `66` digits (`28.8%` sevens, strongly favoring `"2"`) at `radius = 0.04` to `255` digits (`36.1%`) at `radius = 0.08` and `747` of the `800` training digits (`49.1%`, nearly the global average) at `radius = 0.20`.
+
+### Exercise 8
+
+Replace the code in that chunk to recreate the ordered distance-matrix visualization from Section 22.3 on `tissue_gene_expression`: order the `189` rows of `tissue_gene_expression$x` by tissue label `tissue_gene_expression$y`, compute the `189` by `189` Euclidean distance matrix, reshape it into `(row_id, col_id, distance)` grid coordinates, and plot a raster heatmap with a fixed 1:1 aspect ratio and a continuous viridis fill scale. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to recreate the ordered distance-matrix visualization from Section 22.3 on tissue_gene_expression: order the 189 rows of tissue_gene_expression$x by tissue label tissue_gene_expression$y, compute the 189 by 189 Euclidean distance matrix, reshape it into (row_id, col_id, distance) grid coordinates, and plot a raster heatmap with a fixed 1:1 aspect ratio and a continuous viridis fill scale. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-8-answer
+#| echo: true
+#| fig-alt: "Square 189 by 189 raster heatmap of pairwise 500-gene Euclidean distances in dslabs::tissue_gene_expression ordered by the 7 tissue labels, colored from dark purple (distance 0) to bright yellow (distance above 30). Distinct dark low-distance square blocks appear along the main diagonal for samples belonging to the same tissue, while off-diagonal blocks between different tissues show much larger distances around 20 to 30."
+ord <- order(tissue_gene_expression$y)
+d_ord <- as.matrix(dist(tissue_gene_expression$x[ord, ]))
+
+expand_grid(col_id = seq_len(nrow(d_ord)), row_id = seq_len(nrow(d_ord))) |>
+  mutate(distance = as.vector(d_ord)) |>
+  ggplot(aes(x = col_id, y = row_id, fill = distance)) +
+  geom_raster() +
+  scale_fill_viridis_c() +
+  coord_fixed()
+```
+
+###
+
+Ordering the `189` samples by tissue reveals seven dark, low-distance blocks along the diagonal—plus a subtler secondary block between brain tissues `cerebellum` and `hippocampus`—visually confirming why within-tissue pairs average `12.5` units versus `22.7` between tissues.
+
+### Exercise 9
+
+Replace the code in that chunk to create the stratified boxplot from Exercise 3 of the chapter on `tissue_gene_expression`: plot Euclidean `distance` from observation `2` to the other `188` samples on the y-axis against `tissue` (reordered by median distance) on the x-axis. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to create the stratified boxplot from Exercise 3 of the chapter on tissue_gene_expression: plot Euclidean distance from observation 2 to the other 188 samples on the y-axis against tissue (reordered by median distance) on the x-axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-9-answer
+#| echo: true
+#| fig-alt: "Boxplots of 500-gene Euclidean distances from observation 2 to the remaining 188 samples in dslabs::tissue_gene_expression across 7 tissues ordered by median distance. Cerebellum sits isolated at the bottom with a median distance of 7.01, well below hippocampus at 15.6 and the five non-brain tissues ranging from 21.4 (endometrium) to 27.9 (liver)."
+d_all <- as.matrix(dist(tissue_gene_expression$x))
+
+tibble(
+  idx = seq_along(tissue_gene_expression$y),
+  tissue = fct_reorder(tissue_gene_expression$y, d_all[2, ], .fun = median),
+  distance = d_all[2, ]
+) |>
+  filter(idx != 2) |>
+  ggplot(aes(x = tissue, y = distance)) +
+  geom_boxplot()
+```
+
+###
+
+Zero overlap separates the `cerebellum` distance distribution (`median = 7.01`) from second-closest `hippocampus` (`min = 12.9`, `median = 15.6`), making nearest-neighbor tissue identification unambiguous in `500`-dimensional gene space.
+
+### Exercise 10
+
+Polish the observation-`2` Euclidean distance plot for publication: with random seed `1`, layer semi-transparent boxplots (`outlier.shape = NA`) with horizontally jittered individual sample points colored by `tissue` (hiding the redundant legend), apply a minimal theme, and add an informative title, a subtitle citing the `7.01` `cerebellum` median distance versus `15.6` for `hippocampus` and `27.9` for `liver`, clear axis labels, and a source caption crediting `dslabs::tissue_gene_expression`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-10
+#| echo: false
+learnr2::question(
+  "Polish the observation-2 Euclidean distance plot for publication: with random seed 1, layer semi-transparent boxplots (outlier.shape = NA) with horizontally jittered individual sample points colored by tissue (hiding the redundant legend), apply a minimal theme, and add an informative title, a subtitle citing the 7.01 cerebellum median distance versus 15.6 for hippocampus and 27.9 for liver, clear axis labels, and a source caption crediting dslabs::tissue_gene_expression. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-10-answer
+#| echo: true
+#| fig-alt: "Polished boxplot and jittered point chart of 500-gene Euclidean distances from sample 2 to the 188 other tissue samples in dslabs::tissue_gene_expression across 7 tissue types. All 37 other cerebellum samples cluster between 5.4 and 13.5 (median 7.01), distinctly closer than brain neighbor hippocampus (median 15.6) and peripheral tissues from endometrium (21.4) to liver (27.9)."
+set.seed(1)
+d_all <- as.matrix(dist(tissue_gene_expression$x))
+
+tibble(
+  idx = seq_along(tissue_gene_expression$y),
+  tissue = fct_reorder(tissue_gene_expression$y, d_all[2, ], .fun = median),
+  distance = d_all[2, ]
+) |>
+  filter(idx != 2) |>
+  ggplot(aes(x = tissue, y = distance, fill = tissue, color = tissue)) +
+  geom_boxplot(width = 0.5, outlier.shape = NA, alpha = 0.3) +
+  geom_jitter(width = 0.14, alpha = 0.75, size = 1.8) +
+  guides(fill = "none", color = "none") +
+  theme_minimal() +
+  labs(
+    title = "High-Dimensional Euclidean Distance Pinpoints Sample 2 as Cerebellum",
+    subtitle = "Median 500-gene distance is 7.01 to cerebellum vs. 15.6 to hippocampus and 27.9 to liver",
+    x = "Comparison Tissue Type (Ordered by Median Euclidean Distance)",
+    y = "Euclidean Distance ||x_i - x_2|| Across 500 Genes",
+    caption = "Source: Gene expression profiles, dslabs::tissue_gene_expression (188 comparison samples, self-distance excluded)"
+  )
+```
+
+###
+
+Overlaying the `188` individual samples on the boxplots reveals both sample-size differences (`n = 6` in `placenta` versus `n = 39` in `kidney`) and a small subgroup of `cerebellum` profiles around distance `12` that still remain closer than every non-cerebellar tissue.
+
+### Exercise 11
+
+Commit and push `analysis.qmd` with a clear message such as:
+
+```default
+Add high-dimensional Euclidean distances and predictor neighborhoods
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: norms-euclidean-distance-and-predictor-space-11
+#| echo: false
+learnr2::question(
+  "Commit and push analysis.qmd with a clear message such as: Add high-dimensional Euclidean distances and predictor neighborhoods In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+d4e5f6g Add high-dimensional Euclidean distances and predictor neighborhoods
+a1b2c3d Solve linear systems and apply matrix projections to brca
+e4f5g6h Load tidyverse, dslabs, and scales
+```
+
+###
+
+Your repository now documents linear systems, matrix projections, high-dimensional Euclidean distances, and spherical predictor neighborhoods in one reproducible Quarto workflow.
+
+## Summary
+
+This tutorial covered [Chapter 22: Applied Linear Algebra](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/linear-algebra.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to multiply conformable matrices, solve systems of linear equations and least-squares normal equations with matrix inverses and QR decomposition, compute vector norms and pairwise Euclidean distances across observations and features, and evaluate local spherical neighborhoods in predictor space.
+
+For a deeper mathematical treatment of matrix factorizations, subspaces, and orthogonality, read Gilbert Strang's [*Introduction to Linear Algebra*](https://math.mit.edu/~gs/linearalgebra/). To see how QR decomposition, singular value decompositions, and nearest-neighbor metrics power statistical learning algorithms, consult Hastie, Tibshirani, and Friedman's [*The Elements of Statistical Learning*](https://hastie.su.domains/ElemStatLearn/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/linear-algebra/blob/main/analysis.qmd`.
+
+###
+
+Your completed `analysis.qmd` pairs linear-system projections on `569` breast biopsies with `500`-gene Euclidean distance classification across `7` human tissues.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/linear-algebra/`.
+
+###
+
+Matrix products, linear solvers, and Euclidean norms form the foundation for the dimension-reduction, regularization, latent-factor, and clustering chapters that follow.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "linear-algebra")
+```

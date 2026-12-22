@@ -1,0 +1,1225 @@
+---
+title: "Estimates and Confidence Intervals"
+subtitle: "Estimating population proportions and spreads from polls, standard errors, Central Limit Theorem approximations, margins of error, and 95% confidence interval coverage."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 9
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 9: Estimates and Confidence Intervals](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/estimates-confidence-intervals.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to model opinion polls as random draws from a population, quantify estimator uncertainty with standard errors and the Central Limit Theorem, verify confidence interval coverage through Monte Carlo simulation, and evaluate margins of error and pollster bias in the 2016 US presidential election polls.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `confidence-intervals`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Estimates and Confidence Intervals"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named confidence-intervals. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Estimates and Confidence Intervals\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+In statistical inference, an unknown population quantity such as the proportion of Democratic voters $p$ is called a *parameter*, and a data summary such as the sample proportion $\bar{X}$ from a random poll of $N$ voters is an *estimate* of that parameter.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+**dslabs** provides both the urn polling simulation tools and `polls_us_election_2016`, a collection of 4,208 national and state presidential polls compiled prior to the November 2016 US election.
+
+## Parameters, Standard Errors, and Monte Carlo Simulation
+
+Suppose an urn represents voters in a two-candidate race where blue beads (`1`) denote proportion $p$ and red beads (`0`) denote proportion $1 - p$, making the two-party spread $\theta = 2p - 1$. Because the sample average $\bar{X} = \frac{1}{N}\sum_{i=1}^N X_i$ of $N$ independent draws has expected value $\mathrm{E}[\bar{X}] = p$ and standard error $\mathrm{SE}[\bar{X}] = \sqrt{p(1 - p)/N}$, the Central Limit Theorem lets us approximate sampling probabilities and construct confidence intervals around $\bar{X}$.
+
+### Exercise 1
+
+Consider the chapter's motivating \$25 polling competition draw of `n = 25` beads at \$0.10 per bead, which yielded `blue = 12` blue beads and `red = 13` red beads. Add a chunk to `analysis.qmd` that builds a one-row summary with `n`, `blue`, `red`, the sample proportion `x_hat`, the estimated two-party spread `spread_hat` ($2\bar{X} - 1$), the plug-in standard error `se_hat` ($\sqrt{\bar{X}(1 - \bar{X})/n}$), and the normal Central Limit Theorem approximation `prob_within_2pct` for the probability that $|\bar{X} - p| \le 0.02$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-1
+#| echo: false
+learnr2::question(
+  "Consider the chapter's motivating 25-dollar polling competition draw of n = 25 beads at 10 cents per bead, which yielded blue = 12 blue beads and red = 13 red beads. Add a chunk to analysis.qmd that builds a one-row summary with n, blue, red, the sample proportion x_hat, the estimated two-party spread spread_hat, the plug-in standard error se_hat, and the normal Central Limit Theorem approximation prob_within_2pct for the probability that x_hat lies within 0.02 of p. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-1-answer
+#| echo: true
+tibble(
+  n = 25,
+  blue = 12,
+  red = 13
+) |>
+  mutate(
+    x_hat = blue / n,
+    spread_hat = 2 * x_hat - 1,
+    se_hat = sqrt(x_hat * (1 - x_hat) / n),
+    prob_within_2pct = pnorm(0.02 / se_hat) - pnorm(-0.02 / se_hat)
+  )
+```
+
+###
+
+With only 25 sampled beads, $\bar{X} = 0.48$ (`spread_hat = -0.04`) carries a plug-in standard error of `0.0999` (10.0 percentage points), leaving just a `15.9%` chance (`0.159`) that the sample proportion sits within 2 percentage points of the true $p$.
+
+### Exercise 2
+
+When $p = 0.45$, Republicans lead by 10 percentage points ($\theta = 2p - 1 = -0.10$), and scaling $\bar{X}$ by 2 makes the standard error of the spread estimator $\hat{\theta} = 2\bar{X} - 1$ equal to $2\sqrt{p(1 - p)/n}$. Replace the code in that chunk so that it creates a four-row table for sample sizes `25`, `100`, `1000`, and `2500` with `p = 0.45`, computing `theta`, `se_x_bar`, `se_spread`, and the 95% spread margin of error `moe_95_spread` using the 0.975 standard normal quantile. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-2
+#| echo: false
+learnr2::question(
+  "When p = 0.45, Republicans lead by 10 percentage points (theta = -0.10), and scaling x_bar by 2 makes the standard error of the spread estimator equal to twice the standard error of x_bar. Replace the code in that chunk so that it creates a four-row table for sample sizes 25, 100, 1000, and 2500 with p = 0.45, computing theta, se_x_bar, se_spread, and the 95% spread margin of error moe_95_spread using the 0.975 standard normal quantile. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-2-answer
+#| echo: true
+tibble(
+  n = c(25, 100, 1000, 2500),
+  p = 0.45
+) |>
+  mutate(
+    theta = 2 * p - 1,
+    se_x_bar = sqrt(p * (1 - p) / n),
+    se_spread = 2 * se_x_bar,
+    moe_95_spread = qnorm(0.975) * se_spread
+  )
+```
+
+###
+
+At `n = 25`, `se_spread = 0.199` is nearly double the true 10-point deficit (`theta = -0.10`), whereas `n = 2,500` cuts $\mathrm{SE}[\bar{X}]$ to `0.00995` (1.0 percentage point) and shrinks the spread's 95% margin of error to `0.0390`.
+
+### Exercise 3
+
+Evaluate two Central Limit Theorem probability questions from the chapter for sample size `n = 100`: first, when the true $p = 0.45$ is known, the probability that $\bar{X} > 0.50$, and second, when $p$ is unknown and a pollster observes $\bar{X} = 0.51$, the plug-in probability that the absolute error $|\bar{X} - p|$ is at least `0.01`. Replace the code in that chunk so that it builds a two-row table reporting `scenario`, `n`, `prop_used`, `threshold`, `se`, and `probability`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-3
+#| echo: false
+learnr2::question(
+  "Evaluate two Central Limit Theorem probability questions from the chapter for sample size n = 100: first, when the true p = 0.45 is known, the probability that X_bar exceeds 0.50, and second, when p is unknown and a pollster observes X_bar = 0.51, the plug-in probability that the absolute error is at least 0.01. Replace the code in that chunk so that it builds a two-row table reporting scenario, n, prop_used, threshold, se, and probability. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-3-answer
+#| echo: true
+tibble(
+  scenario = c(
+    "Known p = 0.45: Pr(X_bar > 0.50)",
+    "Observed X_bar = 0.51: Pr(|error| >= 0.01)"
+  ),
+  n = c(100, 100),
+  prop_used = c(0.45, 0.51),
+  threshold = c(0.05, 0.01)
+) |>
+  mutate(
+    se = sqrt(prop_used * (1 - prop_used) / n),
+    probability = if_else(
+      row_number() == 1,
+      1 - pnorm(threshold / se),
+      2 * (1 - pnorm(threshold / se))
+    )
+  )
+```
+
+###
+
+Even when a candidate trails by 10 points (`p = 0.45`), a 100-voter poll still has a `15.7%` probability (`0.157`) of showing $\bar{X} > 0.50$, and an observed $\bar{X} = 0.51$ at `n = 100` has an `84.1%` chance (`0.841`) of erring by 1 percentage point or more.
+
+### Exercise 4
+
+Test the theoretical standard error formula directly via Monte Carlo simulation. Replace the code in that chunk so that, with random seed `1`, it simulates `10,000` independent polls of size `n = 100` from an urn with `p = 0.45` (sampling `0` and `1` with replacement), stores the vector of estimation errors $\bar{X} - p$, and summarizes `mean_error`, `mean_abs_error`, the Monte Carlo standard deviation `mc_sd_error`, and `theoretical_se` ($\sqrt{p(1 - p)/n}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-4
+#| echo: false
+learnr2::question(
+  "Test the theoretical standard error formula directly via Monte Carlo simulation. Replace the code in that chunk so that, with random seed 1, it simulates 10,000 independent polls of size n = 100 from an urn with p = 0.45 (sampling 0 and 1 with replacement), stores the vector of estimation errors X_bar - p, and summarizes mean_error, mean_abs_error, the Monte Carlo standard deviation mc_sd_error, and theoretical_se. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-4-answer
+#| echo: true
+set.seed(1)
+p <- 0.45
+n <- 100
+errors <- replicate(10000, {
+  x <- sample(c(0, 1), size = n, replace = TRUE, prob = c(1 - p, p))
+  mean(x) - p
+})
+
+tibble(
+  mean_error = mean(errors),
+  mean_abs_error = mean(abs(errors)),
+  mc_sd_error = sd(errors),
+  theoretical_se = sqrt(p * (1 - p) / n)
+)
+```
+
+###
+
+Across 10,000 simulated polls, the average error is `0.000049` (confirming $\bar{X}$ is unbiased), the mean absolute error is `0.0393`, and the empirical standard deviation of the errors (`0.0495`) matches the theoretical $\sqrt{p(1 - p)/100} = 0.0497$ to within `0.0002`.
+
+### Exercise 5
+
+Corroborate that those simulated errors follow a normal distribution as predicted by the Central Limit Theorem. Replace the code in that chunk so that, with random seed `1`, it generates the same `10,000` errors for `p = 0.45` and `n = 100` and draws a normal quantile-quantile plot with a theoretical reference line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-5
+#| echo: false
+learnr2::question(
+  "Corroborate that those simulated errors follow a normal distribution as predicted by the Central Limit Theorem. Replace the code in that chunk so that, with random seed 1, it generates the same 10,000 errors for p = 0.45 and n = 100 and draws a normal quantile-quantile plot with a theoretical reference line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-5-answer
+#| echo: true
+#| fig-alt: "Normal quantile-quantile plot of 10,000 simulated polling errors X_bar minus p for sample size 100 and p equal to 0.45. Sample quantiles from minus 0.17 to 0.19 track the diagonal normal reference line closely across plus or minus 3.5 standard normal quantiles, with small horizontal steps of 0.01 caused by integer counts out of 100."
+set.seed(1)
+p <- 0.45
+n <- 100
+errors <- replicate(10000, {
+  x <- sample(c(0, 1), size = n, replace = TRUE, prob = c(1 - p, p))
+  mean(x) - p
+})
+
+tibble(error = errors) |>
+  ggplot(aes(sample = error)) +
+  stat_qq(alpha = 0.25) +
+  stat_qq_line(color = "steelblue", linewidth = 0.8)
+```
+
+###
+
+The simulated errors from `-0.17` to `0.19` hug the normal reference line across more than three standard deviations, with subtle `0.01` stair-steps reflecting integer counts out of `100` sampled beads.
+
+### Exercise 6
+
+Explore how $\mathrm{SE}[\bar{X}] = \sqrt{p(1 - p)/N}$ varies across every possible value of $p$ and sample size $N$. Replace the code in that chunk so that it creates a grid of 100 evenly spaced values of `p` from `0` to `1` across sample sizes `25`, `100`, and `1000`, computes `se`, and plots `se` against `p` with a separate curve or facet for each sample size. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-6
+#| echo: false
+learnr2::question(
+  "Explore how the standard error of X_bar varies across every possible value of p and sample size N. Replace the code in that chunk so that it creates a grid of 100 evenly spaced values of p from 0 to 1 across sample sizes 25, 100, and 1000, computes se, and plots se against p with a separate curve or facet for each sample size. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-6-answer
+#| echo: true
+#| fig-alt: "Line chart of the theoretical standard error of X_bar across population proportions p from 0 to 1 for sample sizes N equal to 25, 100, and 1,000. All three arches peak at p equal to 0.50 with maximum standard errors of 0.100, 0.050, and 0.0158, and drop to zero at p equal to 0 and 1."
+expand_grid(
+  n = c(25, 100, 1000),
+  p = seq(0, 1, length.out = 100)
+) |>
+  mutate(
+    se = sqrt(p * (1 - p) / n),
+    sample_size = factor(
+      paste("N =", n),
+      levels = c("N = 25", "N = 100", "N = 1000")
+    )
+  ) |>
+  ggplot(aes(x = p, y = se, color = sample_size)) +
+  geom_line(linewidth = 0.9)
+```
+
+###
+
+Every curve peaks symmetrically at $p = 0.50$ (`0.100` for $N = 25$, `0.050` for $N = 100$, and `0.0158` for $N = 1,000$) and stays nearly flat between $p = 0.35$ and $p = 0.65$, which is why plugging $\bar{X}$ in for $p$ barely changes $\mathrm{SE}[\bar{X}]$ in competitive elections.
+
+### Exercise 7
+
+Draw a single random poll of `n = 1000` voters from an urn with `p = 0.45` using random seed `1` (`0` and `1` sampled with replacement) and compare 95% and 99% confidence intervals. Replace the code in that chunk so that it computes `x_hat` and `se_hat` from that draw and displays a two-row table for `confidence_level` equal to `0.95` and `0.99` with the normal multiplier `z`, `x_hat`, `se_hat`, margin of error `moe`, `lower`, and `upper`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-7
+#| echo: false
+learnr2::question(
+  "Draw a single random poll of n = 1000 voters from an urn with p = 0.45 using random seed 1 (0 and 1 sampled with replacement) and compare 95% and 99% confidence intervals. Replace the code in that chunk so that it computes x_hat and se_hat from that draw and displays a two-row table for confidence_level equal to 0.95 and 0.99 with the normal multiplier z, x_hat, se_hat, margin of error moe, lower, and upper. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-7-answer
+#| echo: true
+set.seed(1)
+x <- sample(c(0, 1), size = 1000, replace = TRUE, prob = c(0.55, 0.45))
+x_hat <- mean(x)
+se_hat <- sqrt(x_hat * (1 - x_hat) / 1000)
+
+tibble(confidence_level = c(0.95, 0.99)) |>
+  mutate(
+    z = qnorm(1 - (1 - confidence_level) / 2),
+    x_hat = x_hat,
+    se_hat = se_hat,
+    moe = z * se_hat,
+    lower = x_hat - moe,
+    upper = x_hat + moe
+  )
+```
+
+###
+
+For this single draw (`x_hat = 0.432`, `se_hat = 0.0157`), both `[0.401, 0.463]` at 95% (`z = 1.96`, `moe = 0.0307`) and `[0.392, 0.472]` at 99% (`z = 2.58`, `moe = 0.0403`) cover `p = 0.45`, at the cost of widening the margin of error by nearly a full percentage point.
+
+### Exercise 8
+
+Verify via Monte Carlo simulation that 95% and 99% confidence intervals capture $p = 0.45$ at their advertised rates over repeated sampling. Replace the code in that chunk so that, with random seed `1`, it simulates `2,000` polls of size `1,000` with `p = 0.45`, builds plug-in 95% and 99% confidence intervals for each poll, and reports their empirical coverage proportions `coverage_95` and `coverage_99`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-8
+#| echo: false
+learnr2::question(
+  "Verify via Monte Carlo simulation that 95% and 99% confidence intervals capture p = 0.45 at their advertised rates over repeated sampling. Replace the code in that chunk so that, with random seed 1, it simulates 2,000 polls of size 1,000 with p = 0.45, builds plug-in 95% and 99% confidence intervals for each poll, and reports their empirical coverage proportions coverage_95 and coverage_99. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-8-answer
+#| echo: true
+set.seed(1)
+mc_coverage <- replicate(2000, {
+  x <- sample(c(0, 1), size = 1000, replace = TRUE, prob = c(0.55, 0.45))
+  x_hat <- mean(x)
+  se_hat <- sqrt(x_hat * (1 - x_hat) / 1000)
+  c(
+    hit_95 = 0.45 >= x_hat - qnorm(0.975) * se_hat &
+      0.45 <= x_hat + qnorm(0.975) * se_hat,
+    hit_99 = 0.45 >= x_hat - qnorm(0.995) * se_hat &
+      0.45 <= x_hat + qnorm(0.995) * se_hat
+  )
+})
+
+tibble(
+  coverage_95 = mean(mc_coverage["hit_95", ]),
+  coverage_99 = mean(mc_coverage["hit_99", ])
+)
+```
+
+###
+
+Across 2,000 independent polls of `N = 1,000`, the 95% confidence intervals capture $p = 0.45$ `95.1%` of the time (`0.951`) and the 99% intervals capture it `99.2%` of the time (`0.992`).
+
+### Exercise 9
+
+Prepare a 100-poll simulation dataset matching the chapter's confidence-interval coverage graphic. Replace the code in that chunk so that, with random seed `1`, it simulates `100` polls of `1,000` draws from `p = 0.45`, records `poll` (`1` through `100`), `x_hat`, `lower`, `upper`, and `p_inside` (`"Yes"` if `0.45` lies inside `[lower, upper]` and `"No"` otherwise), and counts `p_inside` alongside its proportion `prop`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-9
+#| echo: false
+learnr2::question(
+  "Prepare a 100-poll simulation dataset matching the chapter's confidence-interval coverage graphic. Replace the code in that chunk so that, with random seed 1, it simulates 100 polls of 1,000 draws from p = 0.45, records poll (1 through 100), x_hat, lower, upper, and p_inside (\"Yes\" if 0.45 lies inside the 95% interval and \"No\" otherwise), and counts p_inside alongside its proportion prop. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-9-answer
+#| echo: true
+set.seed(1)
+ci_100 <- map_dfr(1:100, \(poll_id) {
+  x <- sample(c(0, 1), size = 1000, replace = TRUE, prob = c(0.55, 0.45))
+  x_hat <- mean(x)
+  se_hat <- sqrt(x_hat * (1 - x_hat) / 1000)
+  lower <- x_hat - qnorm(0.975) * se_hat
+  upper <- x_hat + qnorm(0.975) * se_hat
+  tibble(
+    poll = poll_id,
+    x_hat = x_hat,
+    lower = lower,
+    upper = upper,
+    p_inside = if_else(0.45 >= lower & 0.45 <= upper, "Yes", "No")
+  )
+})
+
+ci_100 |>
+  count(p_inside) |>
+  mutate(prop = n / sum(n))
+```
+
+###
+
+Exactly `95` of the `100` random 95% intervals (`0.95`) include $p = 0.45$ and `5` (`0.05`) miss it, underscoring that the confidence level describes the long-run hit rate of the random intervals rather than any randomness in the fixed parameter $p$.
+
+### Exercise 10
+
+Plot those 100 simulated 95% confidence intervals horizontally as in the chapter. Replace the code in that chunk so that, with random seed `1`, it builds `ci_100` and plots horizontal intervals (`lower` to `upper`) and point estimates (`x_hat`) across `poll` from `1` to `100`, colored by `p_inside`, with a vertical line marking the true proportion `0.45`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-10
+#| echo: false
+learnr2::question(
+  "Plot those 100 simulated 95% confidence intervals horizontally as in the chapter. Replace the code in that chunk so that, with random seed 1, it builds ci_100 and plots horizontal intervals (lower to upper) and point estimates (x_hat) across poll from 1 to 100, colored by p_inside, with a vertical line marking the true proportion 0.45. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-10-answer
+#| echo: true
+#| fig-alt: "Horizontal error-bar plot of 100 simulated 95% confidence intervals for p equal to 0.45 from polls of size N equal to 1,000. Ninety-five intervals cross the vertical black line at 0.45, while five intervals highlighted in coral miss 0.45 entirely to the left or right."
+set.seed(1)
+ci_100 <- map_dfr(1:100, \(poll_id) {
+  x <- sample(c(0, 1), size = 1000, replace = TRUE, prob = c(0.55, 0.45))
+  x_hat <- mean(x)
+  se_hat <- sqrt(x_hat * (1 - x_hat) / 1000)
+  lower <- x_hat - qnorm(0.975) * se_hat
+  upper <- x_hat + qnorm(0.975) * se_hat
+  tibble(
+    poll = poll_id,
+    x_hat = x_hat,
+    lower = lower,
+    upper = upper,
+    p_inside = if_else(0.45 >= lower & 0.45 <= upper, "Yes", "No")
+  )
+})
+
+ci_100 |>
+  ggplot(aes(x = x_hat, y = poll, xmin = lower, xmax = upper, color = p_inside)) +
+  geom_errorbarh(height = 0) +
+  geom_point(size = 1.2) +
+  geom_vline(xintercept = 0.45)
+```
+
+###
+
+Each horizontal segment shifts randomly left or right from sample to sample, and the 5 intervals labeled `"No"` fail to cross the fixed vertical line at `0.45` purely from normal sampling variation.
+
+### Exercise 11
+
+Polish that 100-poll confidence-interval visualization into a publication-quality figure. Format the x-axis as percentages, use distinct high-contrast colors so the 5 missed intervals stand out clearly against the 95 hits, mark `p = 45%` with a dashed vertical reference line, apply a minimal theme, and add a clear title, a subtitle reporting that 95 of 100 intervals cover `p = 0.45` (`N = 1,000`), axis and legend titles, and a source caption noting the Monte Carlo urn model. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-11
+#| echo: false
+learnr2::question(
+  "Polish that 100-poll confidence-interval visualization into a publication-quality figure. Format the x-axis as percentages, use distinct high-contrast colors so the 5 missed intervals stand out clearly against the 95 hits, mark p = 45% with a dashed vertical reference line, apply a minimal theme, and add a clear title, a subtitle reporting that 95 of 100 intervals cover p = 0.45 (N = 1,000), axis and legend titles, and a source caption noting the Monte Carlo urn model. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-11-answer
+#| echo: true
+#| fig-alt: "Polished horizontal interval chart of 100 simulated 95% confidence intervals from polls of N equal to 1,000 voters when the true population proportion is 45%. Ninety-five steel-blue intervals cross the dashed vertical line at 45%, while five crimson intervals miss it completely, visually demonstrating 95% frequentist coverage."
+set.seed(1)
+ci_100 <- map_dfr(1:100, \(poll_id) {
+  x <- sample(c(0, 1), size = 1000, replace = TRUE, prob = c(0.55, 0.45))
+  x_hat <- mean(x)
+  se_hat <- sqrt(x_hat * (1 - x_hat) / 1000)
+  lower <- x_hat - qnorm(0.975) * se_hat
+  upper <- x_hat + qnorm(0.975) * se_hat
+  tibble(
+    poll = poll_id,
+    x_hat = x_hat,
+    lower = lower,
+    upper = upper,
+    p_inside = if_else(0.45 >= lower & 0.45 <= upper, "Yes", "No")
+  )
+})
+
+ci_100 |>
+  ggplot(aes(x = x_hat, y = poll, xmin = lower, xmax = upper, color = p_inside)) +
+  geom_vline(xintercept = 0.45, linetype = "dashed", linewidth = 0.7, color = "gray25") +
+  geom_errorbarh(height = 0, linewidth = 0.45, alpha = 0.85) +
+  geom_point(size = 1.3) +
+  scale_x_continuous(labels = scales::label_percent(accuracy = 1)) +
+  scale_color_manual(values = c("No" = "#d95f02", "Yes" = "#2b6cb0")) +
+  theme_minimal() +
+  labs(
+    title = "Frequentist Coverage Across 100 Simulated Opinion Polls",
+    subtitle = "95 of 100 plug-in 95% confidence intervals capture the true support p = 45% (N = 1,000)",
+    x = "Estimated Support and 95% Confidence Interval",
+    y = "Simulated Poll Index (1 to 100)",
+    color = "Covers p = 45%?",
+    caption = "Source: Monte Carlo urn simulation (seed = 1, 100 polls of N = 1,000 independent draws)"
+  )
+```
+
+###
+
+In an idealized urn where every voter is equally likely to be sampled and answers truthfully, plug-in normal intervals deliver exact 95% coverage—setting a clean baseline for testing real-world presidential polls in the next section.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Simulate polling standard errors and confidence interval coverage
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: parameters-standard-errors-and-monte-carlo-simulation-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Simulate polling standard errors and confidence interval coverage In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+84a2c19 (HEAD -> main, origin/main) Simulate polling standard errors and confidence interval coverage
+2f91e04 Initial commit
+```
+
+###
+
+Real-world election polls depart from urn sampling in two crucial ways: undecided and third-party respondents pull raw candidate shares below final two-party tallies, and pollster methodology introduces systematic *house effects* that do not vanish as $N$ grows.
+
+## Confidence Intervals in the 2016 US Presidential Polls
+
+On Election Day in November 2016, Hillary Clinton won `48.2%` of the national popular vote (`p = 0.482`) and Donald Trump won `46.1%`, producing a national popular-vote spread of $\theta = 0.482 - 0.461 = 0.021$ (`2.1` percentage points). This section tests how well 95% confidence intervals from national polls conducted in the final week (`enddate >= "2016-10-31"` and `state == "U.S."` in `polls_us_election_2016`) covered both `p = 0.482` and $\theta = 0.021$.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `polls_us_election_2016` to national polls (`state == "U.S."`) ending on or after `"2016-10-31"` and summarizes the number of polls `n_polls`, minimum, median, and maximum `samplesize`, and median raw percentages `median_clinton` (`rawpoll_clinton`) and `median_trump` (`rawpoll_trump`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that filters polls_us_election_2016 to national polls (state == \"U.S.\") ending on or after \"2016-10-31\" and summarizes the number of polls n_polls, minimum, median, and maximum samplesize, and median raw percentages median_clinton and median_trump. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-1-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  summarize(
+    n_polls = n(),
+    min_n = min(samplesize, na.rm = TRUE),
+    median_n = median(samplesize, na.rm = TRUE),
+    max_n = max(samplesize, na.rm = TRUE),
+    median_clinton = median(rawpoll_clinton),
+    median_trump = median(rawpoll_trump)
+  )
+```
+
+###
+
+Across the `70` late national polls, sample sizes span from `748` to `84,292` (median `1,536`), while median raw support (`44.65%` Clinton, `43.4%` Trump) sums to just `88.05%` because roughly `12%` of respondents were undecided or favored third-party candidates.
+
+### Exercise 2
+
+Take the first poll in that filtered national dataset and construct a 95% confidence interval for Clinton's election-night proportion $p$. Replace the code in that chunk so that it selects row `1` of the late national polls and displays `pollster`, `enddate`, `samplesize`, `x_hat` (`rawpoll_clinton / 100`), `se_hat`, margin of error `moe`, `lower`, and `upper`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-2
+#| echo: false
+learnr2::question(
+  "Take the first poll in that filtered national dataset and construct a 95% confidence interval for Clinton's election-night proportion p. Replace the code in that chunk so that it selects row 1 of the late national polls and displays pollster, enddate, samplesize, x_hat (rawpoll_clinton / 100), se_hat, margin of error moe, lower, and upper. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-2-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  slice(1) |>
+  transmute(
+    pollster,
+    enddate,
+    samplesize,
+    x_hat = rawpoll_clinton / 100,
+    se_hat = sqrt(x_hat * (1 - x_hat) / samplesize),
+    moe = qnorm(0.975) * se_hat,
+    lower = x_hat - moe,
+    upper = x_hat + moe
+  )
+```
+
+###
+
+The ABC News/Washington Post poll ending `2016-11-06` (`samplesize = 2,220`) estimates `x_hat = 0.470` with `se_hat = 0.0106` and `moe = 0.0208`, producing a 95% confidence interval of `[0.449, 0.491]` that includes Clinton's `0.482` popular-vote share.
+
+### Exercise 3
+
+Extend that 95% confidence interval calculation across all 70 late national polls and check which ones cover Clinton's actual popular-vote proportion `0.482`. Replace the code in that chunk so that it computes `x_hat`, `se_hat`, `lower`, `upper`, and logical `hit` (`0.482` inside `[lower, upper]`) and prints the first 10 rows of `pollster`, `enddate`, `samplesize`, `x_hat`, `lower`, `upper`, and `hit`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-3
+#| echo: false
+learnr2::question(
+  "Extend that 95% confidence interval calculation across all 70 late national polls and check which ones cover Clinton's actual popular-vote proportion 0.482. Replace the code in that chunk so that it computes x_hat, se_hat, lower, upper, and logical hit (0.482 inside the interval) and prints the first 10 rows of pollster, enddate, samplesize, x_hat, lower, upper, and hit. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-3-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    x_hat = rawpoll_clinton / 100,
+    se_hat = sqrt(x_hat * (1 - x_hat) / samplesize),
+    lower = x_hat - qnorm(0.975) * se_hat,
+    upper = x_hat + qnorm(0.975) * se_hat,
+    hit = 0.482 >= lower & 0.482 <= upper
+  ) |>
+  select(pollster, enddate, samplesize, x_hat, lower, upper, hit) |>
+  slice_head(n = 10)
+```
+
+###
+
+Only 2 of the first 10 polls (`ABC News/Washington Post` and `Fox News`) capture `0.482`, while massive online surveys like `Google Consumer Surveys` (`n = 26,574`, `[0.374, 0.386]`) have tiny margins of error centered far below `0.482`.
+
+### Exercise 4
+
+Quantify how often all 70 intervals captured `0.482` and which direction the misses went. Replace the code in that chunk so that it summarizes `n_polls`, `hits`, `coverage` (the proportion of `hit`), `missed_low` (`upper < 0.482`), and `missed_high` (`lower > 0.482`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-4
+#| echo: false
+learnr2::question(
+  "Quantify how often all 70 intervals captured 0.482 and which direction the misses went. Replace the code in that chunk so that it summarizes n_polls, hits, coverage (the proportion of hit), missed_low (upper < 0.482), and missed_high (lower > 0.482). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-4-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    x_hat = rawpoll_clinton / 100,
+    se_hat = sqrt(x_hat * (1 - x_hat) / samplesize),
+    lower = x_hat - qnorm(0.975) * se_hat,
+    upper = x_hat + qnorm(0.975) * se_hat,
+    hit = 0.482 >= lower & 0.482 <= upper
+  ) |>
+  summarize(
+    n_polls = n(),
+    hits = sum(hit),
+    coverage = mean(hit),
+    missed_low = sum(upper < 0.482),
+    missed_high = sum(lower > 0.482)
+  )
+```
+
+###
+
+Only `22` of `70` intervals (`31.4%`, far below `95%`) captured `0.482`, and every single one of the `48` misses underestimated Clinton's final share (`missed_low = 48`, `missed_high = 0`) because undecided voters had not yet broken between the candidates.
+
+### Exercise 5
+
+Because undecided voters historically split roughly evenly on Election Day, estimating the spread $\theta = p_{\text{Clinton}} - p_{\text{Trump}}$ (`0.482 - 0.461 = 0.021`) cancels out much of that undecided shortfall. Under the chapter's two-party approximation $\theta = 2p - 1$, define `theta_hat = rawpoll_clinton / 100 - rawpoll_trump / 100`, implied `p_hat = (theta_hat + 1) / 2`, and `se_hat` equal to $2\sqrt{\hat{p}(1 - \hat{p})/\text{samplesize}}$. Replace the code in that chunk so that it computes 95% confidence intervals (`lower`, `upper`) and `hit` for `0.021`, displaying the first 10 rows of `pollster`, `enddate`, `theta_hat`, `lower`, `upper`, and `hit`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-5
+#| echo: false
+learnr2::question(
+  "Because undecided voters historically split roughly evenly on Election Day, estimating the spread theta = 0.482 - 0.461 = 0.021 cancels out much of that undecided shortfall. Under the chapter's two-party approximation theta = 2p - 1, define theta_hat = rawpoll_clinton / 100 - rawpoll_trump / 100, implied p_hat = (theta_hat + 1) / 2, and se_hat equal to twice the square root of p_hat * (1 - p_hat) / samplesize. Replace the code in that chunk so that it computes 95% confidence intervals (lower, upper) and hit for 0.021, displaying the first 10 rows of pollster, enddate, theta_hat, lower, upper, and hit. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-5-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    theta_hat = rawpoll_clinton / 100 - rawpoll_trump / 100,
+    p_hat = (theta_hat + 1) / 2,
+    se_hat = 2 * sqrt(p_hat * (1 - p_hat) / samplesize),
+    lower = theta_hat - qnorm(0.975) * se_hat,
+    upper = theta_hat + qnorm(0.975) * se_hat,
+    hit = 0.021 >= lower & 0.021 <= upper
+  ) |>
+  select(pollster, enddate, theta_hat, lower, upper, hit) |>
+  slice_head(n = 10)
+```
+
+###
+
+Switching from raw candidate share to the difference `theta_hat` immediately raises coverage among the first 10 polls from 2 hits to 9 hits, including `Google Consumer Surveys` (`theta_hat = 0.0234`, `[0.0114, 0.0354]`).
+
+### Exercise 6
+
+Compare overall 95% confidence-interval performance for Clinton's raw proportion (`0.482`) versus the two-candidate spread (`0.021`) across all 70 late national polls. Replace the code in that chunk so that it produces a two-row comparison table with `target`, `hits`, `coverage`, `mean_error`, `missed_low`, and `missed_high`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-6
+#| echo: false
+learnr2::question(
+  "Compare overall 95% confidence-interval performance for Clinton's raw proportion (0.482) versus the two-candidate spread (0.021) across all 70 late national polls. Replace the code in that chunk so that it produces a two-row comparison table with target, hits, coverage, mean_error, missed_low, and missed_high. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-6-answer
+#| echo: true
+late_polls <- polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.")
+
+bind_rows(
+  late_polls |>
+    mutate(
+      est = rawpoll_clinton / 100,
+      se = sqrt(est * (1 - est) / samplesize),
+      lower = est - qnorm(0.975) * se,
+      upper = est + qnorm(0.975) * se,
+      truth = 0.482,
+      target = "Clinton proportion (p = 0.482)"
+    ),
+  late_polls |>
+    mutate(
+      est = rawpoll_clinton / 100 - rawpoll_trump / 100,
+      p_hat = (est + 1) / 2,
+      se = 2 * sqrt(p_hat * (1 - p_hat) / samplesize),
+      lower = est - qnorm(0.975) * se,
+      upper = est + qnorm(0.975) * se,
+      truth = 0.021,
+      target = "Clinton-Trump spread (theta = 0.021)"
+    )
+) |>
+  summarize(
+    hits = sum(truth >= lower & truth <= upper),
+    coverage = mean(truth >= lower & truth <= upper),
+    mean_error = mean(est - truth),
+    missed_low = sum(upper < truth),
+    missed_high = sum(lower > truth),
+    .by = target
+  )
+```
+
+###
+
+Estimating the spread eliminates the downward bias (`mean_error` improves from `-0.0414` to `-0.0012` and misses balance out to `9` low and `7` high) and more than doubles coverage from `31.4%` (`22/70`) to `77.1%` (`54/70`), yet `77.1%` still sits well short of `95%`.
+
+### Exercise 7
+
+Investigate why spread interval coverage remains below 95% by examining estimation error `error = theta_hat - 0.021` within each polling organization. Replace the code in that chunk so that it groups the 70 late national polls by `pollster`, summarizes `n_polls`, `mean_theta_hat`, `mean_error`, `sd_error`, and 95% spread `coverage`, and sorts by `n_polls` descending. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-7
+#| echo: false
+learnr2::question(
+  "Investigate why spread interval coverage remains below 95% by examining estimation error error = theta_hat - 0.021 within each polling organization. Replace the code in that chunk so that it groups the 70 late national polls by pollster, summarizes n_polls, mean_theta_hat, mean_error, sd_error, and 95% spread coverage, and sorts by n_polls descending. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-7-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    theta_hat = rawpoll_clinton / 100 - rawpoll_trump / 100,
+    p_hat = (theta_hat + 1) / 2,
+    se_hat = 2 * sqrt(p_hat * (1 - p_hat) / samplesize),
+    hit = 0.021 >= theta_hat - qnorm(0.975) * se_hat &
+      0.021 <= theta_hat + qnorm(0.975) * se_hat,
+    error = theta_hat - 0.021
+  ) |>
+  summarize(
+    n_polls = n(),
+    mean_theta_hat = mean(theta_hat),
+    mean_error = mean(error),
+    sd_error = sd(error),
+    coverage = mean(hit),
+    .by = pollster
+  ) |>
+  arrange(desc(n_polls))
+```
+
+###
+
+Across the 22 polling organizations, individual pollsters exhibit persistent directional offsets—most dramatically `USC Dornsife/LA Times`, whose 8 daily tracking polls average `mean_theta_hat = -0.0457` (`mean_error = -0.0667`) with `0%` coverage of `0.021`.
+
+### Exercise 8
+
+Focus on the frequent pollsters that conducted 5 or more national polls during the final week (matching the chapter's final exercise filter) and order them from most Trump-leaning (`mean_error` most negative) to most Clinton-leaning. Replace the code in that chunk so that it keeps pollsters with `n_polls >= 5` and displays `pollster`, `n_polls`, `mean_theta_hat`, `mean_error`, `sd_error`, and `coverage` sorted by `mean_error`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-8
+#| echo: false
+learnr2::question(
+  "Focus on the frequent pollsters that conducted 5 or more national polls during the final week (matching the chapter's final exercise filter) and order them from most Trump-leaning (mean_error most negative) to most Clinton-leaning. Replace the code in that chunk so that it keeps pollsters with n_polls >= 5 and displays pollster, n_polls, mean_theta_hat, mean_error, sd_error, and coverage sorted by mean_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-8-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    theta_hat = rawpoll_clinton / 100 - rawpoll_trump / 100,
+    p_hat = (theta_hat + 1) / 2,
+    se_hat = 2 * sqrt(p_hat * (1 - p_hat) / samplesize),
+    hit = 0.021 >= theta_hat - qnorm(0.975) * se_hat &
+      0.021 <= theta_hat + qnorm(0.975) * se_hat,
+    error = theta_hat - 0.021
+  ) |>
+  summarize(
+    n_polls = n(),
+    mean_theta_hat = mean(theta_hat),
+    mean_error = mean(error),
+    sd_error = sd(error),
+    coverage = mean(hit),
+    .by = pollster
+  ) |>
+  filter(n_polls >= 5) |>
+  arrange(mean_error)
+```
+
+###
+
+Those 7 organizations account for `48` of the `70` late polls, and their within-pollster standard deviations (`0.0096` to `0.0204`) are much smaller than the `10.3`-point gap separating `USC Dornsife/LA Times` (`mean_error = -0.0667`) from `Ipsos` (`mean_error = +0.0360`).
+
+### Exercise 9
+
+Visualize the spread estimation error (`theta_hat - 0.021`) across all 22 pollsters in the late national dataset. Replace the code in that chunk so that it plots `error` on the x-axis against `pollster` ordered by mean error on the y-axis, with a vertical reference line at `0`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-9
+#| echo: false
+learnr2::question(
+  "Visualize the spread estimation error (theta_hat - 0.021) across all 22 pollsters in the late national dataset. Replace the code in that chunk so that it plots error on the x-axis against pollster ordered by mean error on the y-axis, with a vertical reference line at 0. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-9-answer
+#| echo: true
+#| fig-alt: "Dot plot of 2016 national poll spread errors theta_hat minus 0.021 across all 22 pollsters in the final week before the election, ordered from lowest to highest mean error. Dots for multi-poll organizations cluster tightly on one side of zero, ranging from minus 0.079 for USC Dornsife/LA Times to plus 0.070 for RAND."
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    error = (rawpoll_clinton / 100 - rawpoll_trump / 100) - 0.021,
+    pollster = fct_reorder(pollster, error, .fun = mean)
+  ) |>
+  ggplot(aes(x = error, y = pollster)) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  geom_point(alpha = 0.7)
+```
+
+###
+
+Rather than scattering randomly on both sides of `0` within each row, repeated polls by the same organization cluster tightly around that pollster's own offset from `-0.079` (`USC Dornsife/LA Times`) up to `+0.070` (`RAND`).
+
+### Exercise 10
+
+Plot all 70 late national 95% confidence intervals for the spread $\theta$ sorted from lowest to highest `theta_hat` to see which polls missed `0.021`. Replace the code in that chunk so that it computes `theta_hat`, `lower`, `upper`, and `hit` (`"Covers 0.021"` versus `"Misses 0.021"`), orders the 70 polls by `theta_hat`, and plots horizontal intervals and point estimates against a vertical line at `0.021`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-10
+#| echo: false
+learnr2::question(
+  "Plot all 70 late national 95% confidence intervals for the spread theta sorted from lowest to highest theta_hat to see which polls missed 0.021. Replace the code in that chunk so that it computes theta_hat, lower, upper, and hit (\"Covers 0.021\" versus \"Misses 0.021\"), orders the 70 polls by theta_hat, and plots horizontal intervals and point estimates against a vertical line at 0.021. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-10-answer
+#| echo: true
+#| fig-alt: "Horizontal confidence-interval plot for all 70 final-week national 2016 US presidential polls ordered from lowest to highest estimated Clinton-Trump spread. Fifty-four intervals cross the vertical reference line at 0.021, while 9 intervals at the bottom miss completely below 0.021 and 7 narrow or high intervals at the top miss above 0.021."
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    theta_hat = rawpoll_clinton / 100 - rawpoll_trump / 100,
+    p_hat = (theta_hat + 1) / 2,
+    se_hat = 2 * sqrt(p_hat * (1 - p_hat) / samplesize),
+    lower = theta_hat - qnorm(0.975) * se_hat,
+    upper = theta_hat + qnorm(0.975) * se_hat,
+    status = if_else(0.021 >= lower & 0.021 <= upper, "Covers 0.021", "Misses 0.021")
+  ) |>
+  arrange(theta_hat) |>
+  mutate(poll_rank = row_number()) |>
+  ggplot(aes(x = theta_hat, y = poll_rank, xmin = lower, xmax = upper, color = status)) +
+  geom_vline(xintercept = 0.021, linetype = "dashed") +
+  geom_errorbarh(height = 0) +
+  geom_point(size = 1.3)
+```
+
+###
+
+Several of the 16 missed intervals come from very large online panels (`n > 15,000`) whose tiny sampling margins of error give false precision around biased samples—showing why running a single huge poll cannot defeat systematic survey bias.
+
+### Exercise 11
+
+Create a polished, publication-quality plot of spread estimation errors (`theta_hat - 0.021`) for the 7 pollsters with 5 or more final-week national polls. Order `pollster` by mean error, plot both the individual poll errors and each pollster's mean error as a larger diamond or point, add a dashed vertical line at zero error, format the x-axis as percentage points, use a minimal theme, and include an informative title, a subtitle explaining how pollster house effects keep 95% confidence-interval coverage below 95%, clear axis labels, and a source caption citing `dslabs::polls_us_election_2016`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-11
+#| echo: false
+learnr2::question(
+  "Create a polished, publication-quality plot of spread estimation errors (theta_hat - 0.021) for the 7 pollsters with 5 or more final-week national polls. Order pollster by mean error, plot both the individual poll errors and each pollster's mean error as a larger diamond or point, add a dashed vertical line at zero error, format the x-axis as percentage points, use a minimal theme, and include an informative title, a subtitle explaining how pollster house effects keep 95% confidence-interval coverage below 95%, clear axis labels, and a source caption citing dslabs::polls_us_election_2016. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-11-answer
+#| echo: true
+#| fig-alt: "Dot-and-mean chart of Clinton-Trump spread errors across 48 final-week national polls from the 7 pollsters with at least 5 polls in 2016. Pollster mean diamonds span from minus 6.7 percentage points at USC Dornsife/LA Times to plus 3.6 percentage points at Ipsos, with tight within-pollster clustering around each organization's house offset."
+polls_us_election_2016 |>
+  filter(enddate >= "2016-10-31" & state == "U.S.") |>
+  mutate(
+    theta_hat = rawpoll_clinton / 100 - rawpoll_trump / 100,
+    error = theta_hat - 0.021
+  ) |>
+  filter(n() >= 5, .by = pollster) |>
+  mutate(pollster = fct_reorder(pollster, error, .fun = mean)) |>
+  ggplot(aes(x = error, y = pollster, color = pollster)) +
+  geom_vline(xintercept = 0, linetype = "dashed", linewidth = 0.7, color = "gray25") +
+  geom_point(size = 2.4, alpha = 0.65) +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 4.5, color = "black") +
+  scale_x_continuous(labels = scales::label_percent(accuracy = 1)) +
+  theme_minimal() +
+  theme(legend.position = "none") +
+  labs(
+    title = "Systematic Pollster Bias in Final-Week 2016 National Polls",
+    subtitle = "Persistent house effects from -6.7% to +3.6% explain why single-poll 95% intervals hit only 77.1% coverage",
+    x = "Spread Estimation Error (Estimated Spread Minus Actual +2.1% Clinton Margin)",
+    y = "Polling Organization (5+ Late National Polls)",
+    caption = "Source: dslabs::polls_us_election_2016 (48 national polls ending Oct 31–Nov 7, 2016; black diamonds = pollster means)"
+  )
+```
+
+###
+
+Because each organization's polls cluster tightly around its own methodological offset (`-6.7%` at `USC Dornsife/LA Times` to `+3.6%` at `Ipsos`), accurate election forecasting requires aggregating across many pollsters and explicitly modeling pollster-to-pollster variability.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Evaluate 2016 presidential poll confidence intervals and house effects
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: confidence-intervals-in-the-2016-us-presidential-polls-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Evaluate 2016 presidential poll confidence intervals and house effects In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c71b08e (HEAD -> main, origin/main) Evaluate 2016 presidential poll confidence intervals and house effects
+84a2c19 Simulate polling standard errors and confidence interval coverage
+2f91e04 Initial commit
+```
+
+###
+
+Recognizing that real poll errors combine random sampling error $\sqrt{p(1 - p)/N}$ with non-sampling biases motivates the hierarchical data-driven polling models developed in the next chapters.
+
+## Summary
+
+This tutorial covered [Chapter 9: Estimates and Confidence Intervals](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/estimates-confidence-intervals.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to connect urn sampling models to sample proportions and candidate spreads, derive and estimate standard errors, apply the Central Limit Theorem to compute margins of error and confidence intervals, verify frequentist coverage with Monte Carlo simulations, and diagnose undecided-voter and pollster biases in the 2016 US presidential election polls.
+
+For a rigorous comparison of binomial confidence intervals beyond the standard Wald plug-in interval, read Lawrence D. Brown, T. Tony Cai, and Anirban DasGupta's landmark paper "[Interval Estimation for a Binomial Proportion](https://projecteuclid.org/journals/statistical-science/volume-16/issue-2/Interval-Estimation-for-a-Binomial-Proportion/10.1214/ss/1009213286.full)" (*Statistical Science*, 2001). For an empirical post-mortem of survey nonresponse and house effects in the 2016 US election, see the American Association for Public Opinion Research report "[An Evaluation of 2016 Election Polls in the U.S.](https://aapor.org/wp-content/uploads/2022/11/AAPOR-2016-Election-Polling-Report.pdf)".
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/confidence-intervals/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto analysis pairs a 100-poll Monte Carlo demonstration of 95% confidence-interval coverage with an empirical audit of 70 final-week national polls from the 2016 US presidential race.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/confidence-intervals/`.
+
+###
+
+Margins of error quantify random sampling variability, while comparing multiple pollsters reveals the systematic survey biases that multi-poll aggregation models are built to address.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "confidence-intervals")
+```

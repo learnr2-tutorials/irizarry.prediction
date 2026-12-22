@@ -1,0 +1,1194 @@
+---
+title: "Regularization"
+subtitle: "Penalized least squares, alternating least squares, and shrinkage for movie recommendation systems and small-sample rankings."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 24
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(data.table)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 24: Regularization](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/regularization.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how user and movie bias models power recommendation systems, why ordinary least squares overfits categories with small sample sizes, and how penalized least squares shrinks noisy estimates toward zero to reduce test-set prediction error.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `regularization`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Regularization"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named regularization. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Regularization\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+When a model estimates thousands of parameters and many of them rest on only one or two observations, unpenalized least squares produces extreme values by chance. Regularization adds a penalty on parameter magnitude so estimates backed by sparse data shrink toward zero.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[data.table](https://rdatatable.gitlab.io/data.table/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, data.table, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(data.table)
+library(scales)
+```
+
+###
+
+In October 2006, Netflix offered a one-million-dollar prize for a 10% reduction in root mean squared prediction error on movie ratings, and regularized matrix and bias models formed a cornerstone of the winning 2009 BellKor's Pragmatic Chaos solution.
+
+## Recommendation Systems and Overfitting
+
+Although Netflix's contest dataset is proprietary, the GroupLens research lab assembled the MovieLens database of movie ratings, and **dslabs** provides a benchmark subset in `movielens`. Each observed rating $y_{ij}$ sits inside a vast, mostly empty matrix of $I$ users by $J$ movies, where predicting missing cells accurately requires separating genuine movie appeal from small-sample noise.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that summarizes `movielens` in a one-row table reporting total ratings `n_ratings`, unique users `n_users`, unique movies `n_movies`, matrix `sparsity` (the fraction of all `n_users * n_movies` user-movie pairs with no rating), `median_per_user` (median number of ratings per user), and `median_per_movie` (median number of ratings per movie). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that summarizes movielens in a one-row table reporting total ratings n_ratings, unique users n_users, unique movies n_movies, matrix sparsity (the fraction of all n_users * n_movies user-movie pairs with no rating), median_per_user (median number of ratings per user), and median_per_movie (median number of ratings per movie). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-1-answer
+#| echo: true
+dt_all <- as.data.table(movielens)
+tibble(
+  n_ratings = nrow(dt_all),
+  n_users = uniqueN(dt_all$userId),
+  n_movies = uniqueN(dt_all$movieId),
+  sparsity = 1 - nrow(dt_all) / (uniqueN(dt_all$userId) * uniqueN(dt_all$movieId)),
+  median_per_user = median(table(dt_all$userId)),
+  median_per_movie = median(table(dt_all$movieId))
+)
+```
+
+###
+
+Across `671` users and `9,066` movies (`6,083,286` possible pairs), only `100,004` ratings are observed, leaving `98.4%` of the rating matrix empty. While the median user rated `71` movies, the median movie has only `3` ratings, creating severe sample-size imbalance across films.
+
+### Exercise 2
+
+Following the chapter's data preparation, replace the code in that chunk so that it keeps only users with at least `100` ratings, converts `userId` and `movieId` to character strings, retains columns `userId`, `movieId`, `title`, and `rating`, and splits each user's rows with random seed `2006` so `20%` (rounded up to the next integer) go to `test_set` and the remaining `80%` go to `train_set`. Remove from `test_set` any `movieId` absent from `train_set`, then display a two-row summary comparing `"Training set"` and `"Test set"` on `rows`, `users`, and `movies`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-2
+#| echo: false
+learnr2::question(
+  "Following the chapter's data preparation, replace the code in that chunk so that it keeps only users with at least 100 ratings, converts userId and movieId to character strings, retains columns userId, movieId, title, and rating, and splits each user's rows with random seed 2006 so 20% (rounded up to the next integer) go to test_set and the remaining 80% go to train_set. Remove from test_set any movieId absent from train_set, then display a two-row summary comparing \"Training set\" and \"Test set\" on rows, users, and movies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-2-answer
+#| echo: true
+dt <- as.data.table(movielens)[, if (.N >= 100) .SD, by = userId]
+dt[, `:=`(userId = as.character(userId), movieId = as.character(movieId))]
+dt <- dt[, c("userId", "movieId", "title", "rating")]
+
+set.seed(2006)
+indexes <- split(seq_len(nrow(dt)), dt$userId)
+test_ind <- sort(unlist(lapply(indexes, function(i) sample(i, ceiling(length(i) * 0.2)))))
+test_set <- dt[test_ind, ]
+train_set <- dt[-test_ind, ]
+test_set <- test_set[movieId %in% train_set$movieId]
+
+tibble(
+  split = c("Training set", "Test set"),
+  rows = c(nrow(train_set), nrow(test_set)),
+  users = c(uniqueN(train_set$userId), uniqueN(test_set$userId)),
+  movies = c(uniqueN(train_set$movieId), uniqueN(test_set$movieId))
+)
+```
+
+###
+
+Filtering to users with at least `100` ratings retains `263` active users across `64,692` training ratings (`8,129` movies) and `15,534` test ratings (`3,981` movies). Notice that movie titles are not unique—*King Kong* appears under three separate `movieId` values—so `movieId` serves as the key while `title` stays for readable tables.
+
+### Exercise 3
+
+Keep the `train_set` and `test_set` preparation in that chunk, and update the summary to evaluate the simplest baseline model $Y_{ij} = \mu + \varepsilon_{ij}$. Compute the training mean rating `mu`, the root mean squared error $\sqrt{\frac{1}{N}\sum (y_{ij} - \hat{y}_{ij})^2}$ on `test_set` when predicting `mu` (`rmse_mean`), and the test-set RMSE if every rating were predicted as `3` stars (`rmse_three`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-3
+#| echo: false
+learnr2::question(
+  "Keep the train_set and test_set preparation in that chunk, and update the summary to evaluate the simplest baseline model Y_ij = mu + epsilon_ij. Compute the training mean rating mu, the root mean squared error on test_set when predicting mu (rmse_mean), and the test-set RMSE if every rating were predicted as 3 stars (rmse_three). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-3-answer
+#| echo: true
+rmse <- function(r) sqrt(mean(r^2))
+clamp <- function(x, lower = 0.5, upper = 5) pmax(pmin(x, upper), lower)
+
+mu <- mean(train_set$rating)
+rmse0 <- rmse(test_set$rating - mu)
+
+tibble(
+  mu = mu,
+  rmse_mean = rmse0,
+  rmse_three = rmse(test_set$rating - 3)
+)
+```
+
+###
+
+Predicting the training average $\hat{\mu} = 3.50$ stars yields a test RMSE of `1.040` stars—meaning typical predictions miss by just over a full star—whereas guessing `3.00` stars worsens RMSE to `1.170`. Winning the Netflix Prize required driving test RMSE down to roughly `0.857`.
+
+### Exercise 4
+
+Some raters hand out four and five stars generously while harsh critics rarely exceed three stars, motivating the user-effects model $Y_{ij} = \mu + \alpha_i + \varepsilon_{ij}$. Keep `train_set`, `test_set`, `rmse`, `clamp`, and `mu` in that chunk, and update the output to compute each user's least squares bias estimate $\hat{\alpha}_i$ (the user's mean of $y_{ij} - \hat{\mu}$ in `train_set`) and summarize `n_users`, `min`, `q25`, `median`, `q75`, `max`, and `sd` across the `263` user effects. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-4
+#| echo: false
+learnr2::question(
+  "Some raters hand out four and five stars generously while harsh critics rarely exceed three stars, motivating the user-effects model Y_ij = mu + alpha_i + epsilon_ij. Keep train_set, test_set, rmse, clamp, and mu in that chunk, and update the output to compute each user's least squares bias estimate alpha_hat_i (the user's mean of y_ij - mu_hat in train_set) and summarize n_users, min, q25, median, q75, max, and sd across the 263 user effects. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-4-answer
+#| echo: true
+user_avgs <- train_set[, .(n_user = .N, a = mean(rating - mu)), by = userId]
+a_user <- setNames(user_avgs$a, user_avgs$userId)
+
+tibble(a = a_user) |>
+  summarize(
+    n_users = n(),
+    min = min(a),
+    q25 = quantile(a, 0.25),
+    median = median(a),
+    q75 = quantile(a, 0.75),
+    max = max(a),
+    sd = sd(a)
+  )
+```
+
+###
+
+User bias estimates $\hat{\alpha}_i$ span `2.61` stars from the harshest critic (`-1.57` below $\hat{\mu}$) to the most generous fan (`+1.04` above $\hat{\mu}$), with a standard deviation of `0.425` stars. Computing these group averages directly avoids constructing a 263-column dummy design matrix for ordinary linear regression.
+
+### Exercise 5
+
+Keep the user bias vector `a_user` in that chunk, and update the output to compare three test-set RMSE values in a table: `"Just the mean"`, `"User effect (unclamped)"` using $\hat{\mu} + \hat{\alpha}_i$, and `"User effect (clamped)"` after restricting predictions to the valid `[0.5, 5]` star scale. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-5
+#| echo: false
+learnr2::question(
+  "Keep the user bias vector a_user in that chunk, and update the output to compare three test-set RMSE values in a table: \"Just the mean\", \"User effect (unclamped)\" using mu_hat + alpha_hat_i, and \"User effect (clamped)\" after restricting predictions to the valid [0.5, 5] star scale. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-5-answer
+#| echo: true
+rmse1_raw <- rmse(with(test_set, rating - (mu + a_user[userId])))
+rmse1 <- rmse(with(test_set, rating - clamp(mu + a_user[userId])))
+
+tibble(
+  model = c("Just the mean", "User effect (unclamped)", "User effect (clamped)"),
+  RMSE = c(rmse0, rmse1_raw, rmse1)
+)
+```
+
+###
+
+Accounting for user-specific rating tendencies drops test RMSE from `1.040` to `0.949`—nearly a 9% error reduction from user generosity alone. Because $\hat{\mu} + \hat{\alpha}_i$ stays between `1.93` and `4.54` for every user, clamping has no effect yet, though it matters once large movie effects are added.
+
+### Exercise 6
+
+Adding movie effects gives $Y_{ij} = \mu + \alpha_i + \beta_j + \varepsilon_{ij}$, which would require over `8,300` indicator columns in ordinary regression. Keep the earlier objects in that chunk, implement Alternating Least Squares (starting from zero user and movie effects, alternating user residual averages of $y_{ij} - \hat{\mu} - \hat{\beta}_j$ and movie residual averages of $y_{ij} - \hat{\mu} - \hat{\alpha}_i$ until the largest absolute parameter change drops below `1e-6`), and print a summary table comparing `"Just the mean"`, `"User effect"`, and `"User + movie effect"` on `RMSE` alongside the ALS convergence iteration count. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-6
+#| echo: false
+learnr2::question(
+  "Adding movie effects gives Y_ij = mu + alpha_i + beta_j + epsilon_ij, which would require over 8,300 indicator columns in ordinary regression. Keep the earlier objects in that chunk, implement Alternating Least Squares (starting from zero user and movie effects, alternating user residual averages of y_ij - mu_hat - beta_hat_j and movie residual averages of y_ij - mu_hat - alpha_hat_i until the largest absolute parameter change drops below 1e-6), and print a summary table comparing \"Just the mean\", \"User effect\", and \"User + movie effect\" on RMSE alongside the ALS convergence iteration count. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-6-answer
+#| echo: true
+fit_als <- function(lambda = 0, tol = 1e-6, max_iter = 100) {
+  N <- nrow(train_set)
+  mu_hat <- mean(train_set$rating)
+  y0 <- train_set$rating - mu_hat
+  users <- unique(train_set$userId)
+  movies <- unique(train_set$movieId)
+  u_idx <- match(train_set$userId, users)
+  m_idx <- match(train_set$movieId, movies)
+  n_u <- tabulate(u_idx, length(users))
+  n_m <- tabulate(m_idx, length(movies))
+  a <- numeric(length(users))
+  b <- numeric(length(movies))
+
+  for (iter in seq_len(max_iter)) {
+    a_new <- as.numeric(rowsum(y0 - b[m_idx], u_idx, reorder = FALSE)) / (n_u + N * lambda)
+    b_new <- as.numeric(rowsum(y0 - a_new[u_idx], m_idx, reorder = FALSE)) / (n_m + N * lambda)
+    if (max(abs(a_new - a), abs(b_new - b)) < tol) {
+      a <- a_new
+      b <- b_new
+      break
+    }
+    a <- a_new
+    b <- b_new
+  }
+  list(mu = mu_hat, iter = iter, a = setNames(a, users), b = setNames(b, movies))
+}
+
+fit0 <- fit_als(lambda = 0)
+rmse2 <- rmse(with(test_set, rating - clamp(fit0$mu + fit0$a[userId] + fit0$b[movieId])))
+
+tibble(
+  model = c("Just the mean", "User effect", "User + movie effect"),
+  iterations = c(NA_integer_, 1L, fit0$iter),
+  RMSE = c(rmse0, rmse1, rmse2)
+)
+```
+
+###
+
+Alternating Least Squares converges in `17` iterations and cuts test RMSE further from `0.949` to `0.882`. Writing the ALS helper with a general penalty parameter `lambda` (set to `0` here for ordinary least squares) prepares us to add ridge shrinkage in the next section.
+
+### Exercise 7
+
+Keep the ALS fit in that chunk, build a movie-level table combining each movie's training rating count `n`, `title`, and unpenalized effect estimate `b`, and display the 6 movies with the largest estimated effects `b`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-7
+#| echo: false
+learnr2::question(
+  "Keep the ALS fit in that chunk, build a movie-level table combining each movie's training rating count n, title, and unpenalized effect estimate b, and display the 6 movies with the largest estimated effects b. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-7-answer
+#| echo: true
+movie_effects <- as_tibble(train_set) |>
+  summarize(n = n(), title = first(title), .by = movieId) |>
+  mutate(b = fit0$b[movieId])
+
+movie_effects |>
+  arrange(desc(b)) |>
+  slice_head(n = 6)
+```
+
+###
+
+All 6 "best" movies according to unpenalized least squares—including *Prisoner of the Mountains*, *Two Ninas*, *Erik the Viking*, *Funeral in Berlin*, and *Caveman* tied at $\hat{\beta}_j = 3.20$—are obscure titles rated `n = 1` time by a harsh critic who happened to award five stars.
+
+### Exercise 8
+
+Update that chunk to examine every movie with unpenalized effect `b > 2`, reporting a one-row summary with `n_movies_gt2` (how many movies have `b > 2`), `min_train_n` and `max_train_n` (the range of their training rating counts), `n_test_ratings` (how many test-set ratings involve these movies), and `min_test_resid` and `max_test_resid` (the range of test-set residuals $y_{ij} - \hat{y}_{ij}$ on those ratings). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-8
+#| echo: false
+learnr2::question(
+  "Update that chunk to examine every movie with unpenalized effect b > 2, reporting a one-row summary with n_movies_gt2 (how many movies have b > 2), min_train_n and max_train_n (the range of their training rating counts), n_test_ratings (how many test-set ratings involve these movies), and min_test_resid and max_test_resid (the range of test-set residuals y_ij - y_hat_ij on those ratings). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-8-answer
+#| echo: true
+top_b_ids <- movie_effects |>
+  filter(b > 2) |>
+  pull(movieId)
+
+resid0 <- with(test_set, rating - clamp(fit0$mu + fit0$a[userId] + fit0$b[movieId]))
+
+tibble(
+  n_movies_gt2 = length(top_b_ids),
+  min_train_n = min(movie_effects$n[movie_effects$b > 2]),
+  max_train_n = max(movie_effects$n[movie_effects$b > 2]),
+  n_test_ratings = sum(test_set$movieId %in% top_b_ids),
+  min_test_resid = min(resid0[test_set$movieId %in% top_b_ids]),
+  max_test_resid = max(resid0[test_set$movieId %in% top_b_ids])
+)
+```
+
+###
+
+Every single one of the `15` movies with $\hat{\beta}_j > 2$ was rated only `1` or `2` times in `train_set`, and across all `6` test-set appearances their residuals sit between `-1.41` and `-0.50` stars—meaning every prediction was an overestimate.
+
+### Exercise 9
+
+Update that chunk to group `movie_effects` into four training sample-size tiers—`"1 rating"`, `"2-4 ratings"`, `"5-19 ratings"`, and `"20+ ratings"`—and report `movies`, `sd_b`, `min_b`, `max_b`, and `pct_extreme` (the percentage of movies in the tier with $|\hat{\beta}_j| > 2$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-9
+#| echo: false
+learnr2::question(
+  "Update that chunk to group movie_effects into four training sample-size tiers—\"1 rating\", \"2-4 ratings\", \"5-19 ratings\", and \"20+ ratings\"—and report movies, sd_b, min_b, max_b, and pct_extreme (the percentage of movies in the tier with |b| > 2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-9-answer
+#| echo: true
+movie_effects |>
+  mutate(
+    tier = case_when(
+      n == 1 ~ "1 rating",
+      n <= 4 ~ "2-4 ratings",
+      n <= 19 ~ "5-19 ratings",
+      TRUE ~ "20+ ratings"
+    ) |>
+      factor(levels = c("1 rating", "2-4 ratings", "5-19 ratings", "20+ ratings"))
+  ) |>
+  summarize(
+    movies = n(),
+    sd_b = sd(b),
+    min_b = min(b),
+    max_b = max(b),
+    pct_extreme = mean(abs(b) > 2) * 100,
+    .by = tier
+  ) |>
+  arrange(tier)
+```
+
+###
+
+Single-rating films (`2,883` of the `8,129` training movies) have a movie-effect standard deviation of `1.04` stars (`-3.32` to `+3.20`) and `6.35%` exceed $|\hat{\beta}_j| = 2$, whereas among the `864` movies with `20+` ratings, `sd_b` falls to `0.444` and `0%` exceed `2` in magnitude.
+
+### Exercise 10
+
+Replace the summary table at the end of that chunk with a scatter plot of unpenalized movie-effect estimates `b` on the y-axis against training rating count `n` on a base-10 logarithmic x-axis, adding a dashed horizontal reference line at `0`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-10
+#| echo: false
+learnr2::question(
+  "Replace the summary table at the end of that chunk with a scatter plot of unpenalized movie-effect estimates b on the y-axis against training rating count n on a base-10 logarithmic x-axis, adding a dashed horizontal reference line at 0. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-10-answer
+#| echo: true
+#| fig-alt: "Scatter plot of unpenalized movie-effect estimates b from -3.3 to +3.2 against training rating counts n from 1 to over 200 on a log-10 scale for 8,129 MovieLens films. Estimates form a wide funnel around 0 at n = 1 to 3 ratings and narrow sharply within -1.5 to +1.1 once a film exceeds 20 ratings."
+movie_effects |>
+  ggplot(aes(x = n, y = b)) +
+  geom_point(alpha = 0.25) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  scale_x_log10()
+```
+
+###
+
+Because the standard error of a sample mean shrinks in proportion to $1 / \sqrt{n_j}$, plotting $\hat{\beta}_j$ against $n_j$ produces a classic funnel: nearly all estimates beyond $\pm 2$ stars sit at the far left where $n_j \le 4$.
+
+### Exercise 11
+
+Polish the movie-effects funnel plot in that chunk. Color points by whether $|\hat{\beta}_j| > 2$ (`"|b| > 2 (239 movies)"` versus `"|b| <= 2"`), format the log-10 x-axis with comma labels, use a minimal theme, and add a clear title, a subtitle noting that all `15` movies with $\hat{\beta}_j > 2$ have `1`–`2` ratings and leave unpenalized ALS test RMSE at `0.882`, axis and legend titles, and a source caption naming `dslabs::movielens`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-11
+#| echo: false
+learnr2::question(
+  "Polish the movie-effects funnel plot in that chunk. Color points by whether |b| > 2 (\"|b| > 2 (239 movies)\" versus \"|b| <= 2\"), format the log-10 x-axis with comma labels, use a minimal theme, and add a clear title, a subtitle noting that all 15 movies with b > 2 have 1-2 ratings and leave unpenalized ALS test RMSE at 0.882, axis and legend titles, and a source caption naming dslabs::movielens. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: recommendation-systems-and-overfitting-11-answer
+#| echo: true
+#| fig-alt: "Polished funnel scatter plot of unpenalized ALS movie effects b versus log-scaled training rating counts n for 8,129 MovieLens films, highlighting the 239 extreme movies with |b| > 2 in orange-red against 7,890 moderate movies in slate blue. All 239 extreme estimates occur among films with fewer than 20 ratings—and all 15 films with b > 2 have only 1 or 2 ratings—while popular films with 50+ ratings cluster tightly between -1.0 and +0.95."
+movie_effects |>
+  mutate(
+    extreme = if_else(abs(b) > 2, "|b| > 2 (239 movies)", "|b| <= 2")
+  ) |>
+  ggplot(aes(x = n, y = b, color = extreme)) +
+  geom_point(alpha = 0.35, size = 1.4) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray30") +
+  scale_x_log10(labels = label_comma()) +
+  scale_color_manual(values = c("|b| <= 2" = "#3b6998", "|b| > 2 (239 movies)" = "#d95f02")) +
+  theme_minimal() +
+  labs(
+    title = "Unpenalized Movie-Effect Estimates Fan Out When Ratings Are Scarce",
+    subtitle = "All 15 films with b > 2 have 1-2 training ratings, leaving unpenalized ALS test RMSE at 0.882",
+    x = "Number of Training Ratings per Movie (log scale)",
+    y = "Estimated Movie Effect b (stars vs. mean)",
+    color = "Estimate Magnitude",
+    caption = "Source: GroupLens MovieLens subset in dslabs::movielens (8,129 movies across 263 active users)"
+  )
+```
+
+###
+
+When competing on point-prediction RMSE, we cannot report a wide confidence interval to warn users about `n = 1` uncertainty—we must commit to a single predicted rating, which makes shrinking noisy small-sample estimates essential.
+
+### Exercise 12
+
+Commit your `analysis.qmd` changes with a clear message such as:
+
+```default
+Diagnose overfitting in unpenalized MovieLens effects
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: recommendation-systems-and-overfitting-12
+#| echo: false
+learnr2::question(
+  "Commit your analysis.qmd changes with a clear message such as: Diagnose overfitting in unpenalized MovieLens effects Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4f19c2 Diagnose overfitting in unpenalized MovieLens effects
+7b20e15 Add setup chunk and load packages
+31c8d04 Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+With the unpenalized recommendation baseline and its small-sample funnel documented in version control, we are ready to penalize large parameter values directly in the objective function.
+
+## Penalized Least Squares and Shrinkage
+
+Penalized least squares (also called *ridge regression* when the penalty is quadratic) minimizes the mean squared error plus a tuning parameter $\lambda$ times the sum of squared effects:
+
+$$\frac{1}{N}\sum_{i,j} \left[y_{ij} - (\mu + \alpha_i + \beta_j)\right]^2 + \lambda\left(\sum_i \alpha_i^2 + \sum_j \beta_j^2\right)$$
+
+Holding $\mu$ and $\alpha_i$ fixed gives the closed-form update $\hat{\beta}_j(\lambda) = \frac{1}{n_j + N\lambda}\sum_{i=1}^{n_j}(y_{ij} - \mu - \alpha_i)$: adding $N\lambda$ to the denominator barely touches popular films ($n_j \gg N\lambda$) while pulling one-rating films ($n_j = 1$) strongly toward `0`.
+
+### Exercise 1
+
+Add a second chunk to `analysis.qmd` that fits penalized Alternating Least Squares at `lambda = 0.0001` (`N * lambda = 6.47`), computes its test-set RMSE, attaches the regularized movie effects `b_reg` to `movie_effects`, and displays the top 6 movies ranked by `b_reg` (`movieId`, `n`, `title`, unpenalized `b`, and penalized `b_reg`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-1
+#| echo: false
+learnr2::question(
+  "Add a second chunk to analysis.qmd that fits penalized Alternating Least Squares at lambda = 0.0001 (N * lambda = 6.47), computes its test-set RMSE, attaches the regularized movie effects b_reg to movie_effects, and displays the top 6 movies ranked by b_reg (movieId, n, title, unpenalized b, and penalized b_reg). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-1-answer
+#| echo: true
+fit_reg <- fit_als(lambda = 0.0001)
+rmse_reg1 <- rmse(with(test_set, rating - clamp(fit_reg$mu + fit_reg$a[userId] + fit_reg$b[movieId])))
+
+movie_effects <- movie_effects |>
+  mutate(b_reg = fit_reg$b[movieId])
+
+movie_effects |>
+  arrange(desc(b_reg)) |>
+  slice_head(n = 6)
+```
+
+###
+
+Instead of single-rating curiosities, the top 6 movies under $\lambda = 0.0001$ are acclaimed classics backed by `20` to `155` ratings: *The Godfather* (`b_reg = 0.940`, `n = 112`), *The Shawshank Redemption* (`0.915`, `n = 131`), *Chinatown* (`0.883`, `n = 49`), *Pulp Fiction* (`0.860`, `n = 155`), *The Usual Suspects* (`0.858`, `n = 111`), and *Sunset Blvd.* (`0.833`, `n = 20`).
+
+### Exercise 2
+
+Update that second chunk to plot penalized movie effects `b_reg` (y-axis) against unpenalized movie effects `b` (x-axis), coloring points by training rating-count bucket (`"1"`, `"2"`, `"3-7"`, and `"8+"`), adding the 45-degree identity line, and matching the y-axis range to `b` as in the chapter's shrinkage figure. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-2
+#| echo: false
+learnr2::question(
+  "Update that second chunk to plot penalized movie effects b_reg (y-axis) against unpenalized movie effects b (x-axis), coloring points by training rating-count bucket (\"1\", \"2\", \"3-7\", and \"8+\"), adding the 45-degree identity line, and matching the y-axis range to b as in the chapter's shrinkage figure. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-2-answer
+#| echo: true
+#| fig-alt: "Scatter plot of penalized movie effects b_reg at lambda = 0.0001 against unpenalized movie effects b for 8,129 movies, colored by training rating count (1, 2, 3-7, and 8+) with a 45-degree diagonal reference line. One-rating movies lie along a shallow slope near zero (shrunk from +/-3.2 down to roughly +/-0.45), whereas movies with 8+ ratings hug the 45-degree identity line closely."
+movie_effects |>
+  mutate(
+    n_bucket = case_when(
+      n == 1 ~ "1",
+      n == 2 ~ "2",
+      n <= 7 ~ "3-7",
+      TRUE ~ "8+"
+    ) |>
+      factor(levels = c("1", "2", "3-7", "8+"))
+  ) |>
+  ggplot(aes(x = b, y = b_reg, color = n_bucket)) +
+  geom_point(alpha = 0.45, size = 1.3) +
+  geom_abline(slope = 1, intercept = 0) +
+  scale_y_continuous(limits = range(movie_effects$b)) +
+  labs(color = "Ratings n_j")
+```
+
+###
+
+Because $N\lambda = 6.47$, a one-rating film gets multiplied by roughly $1 / (1 + 6.47) = 0.134$—flattening its slope dramatically toward zero—while a film with `100` ratings retains $100 / 106.47 = 93.9\%$ of its unpenalized estimate along the 45-degree line.
+
+### Exercise 3
+
+Replace the plot in that second chunk so that it evaluates penalized ALS across the 9-point grid `lambda = 0, 0.00002, ..., 0.00016`, identifies the `best_lambda` minimizing test-set RMSE, and prints the chapter's four-model progression table (`"Just the mean"`, `"User effect"`, `"User + movie effect"`, and `"Regularized"` at `best_lambda`) with `lambda`, `RMSE`, and percentage reduction relative to `"Just the mean"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-3
+#| echo: false
+learnr2::question(
+  "Replace the plot in that second chunk so that it evaluates penalized ALS across the 9-point grid lambda = 0, 0.00002, ..., 0.00016, identifies the best_lambda minimizing test-set RMSE, and prints the chapter's four-model progression table (\"Just the mean\", \"User effect\", \"User + movie effect\", and \"Regularized\" at best_lambda) with lambda, RMSE, and percentage reduction relative to \"Just the mean\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-3-answer
+#| echo: true
+lambdas <- seq(0, 0.00016, by = 0.00002)
+grid_rmses <- vapply(lambdas, function(l) {
+  f <- fit_als(lambda = l)
+  rmse(with(test_set, rating - clamp(f$mu + f$a[userId] + f$b[movieId])))
+}, numeric(1))
+
+best_lambda <- lambdas[which.min(grid_rmses)]
+rmse3 <- min(grid_rmses)
+
+tibble(
+  model = c("Just the mean", "User effect", "User + movie effect", "Regularized"),
+  lambda = c(NA_real_, NA_real_, 0, best_lambda),
+  RMSE = c(rmse0, rmse1, rmse2, rmse3)
+) |>
+  mutate(pct_improvement = (rmse0 - RMSE) / rmse0 * 100)
+```
+
+###
+
+Tuning selects $\lambda = 0.00004$ ($N\lambda = 2.59$ pseudo-ratings), pushing test RMSE down to `0.8631`—a `17.0%` total improvement over the baseline mean (`1.040`) and almost two full hundredths of a star better than unpenalized ALS (`0.8816`).
+
+### Exercise 4
+
+Chapter 24's end-of-chapter case study shows the exact same small-sample trap in education policy, where an analyst advocates for small schools after noticing many small schools among top test-score performers. Replace the code in that second chunk so that, with random seed `1986`, it simulates `1,000` schools (`id` from `"PS000"` to `"PS999"`): school `size` as `2` raised to `1,000` normal draws (mean `8`, SD `1`) rounded to the nearest integer, independent true `quality` as `80` plus `2` times `1,000` Student-$t$ draws (`df = 5`) rounded to the nearest integer, true `rank` of `-quality`, and school average `score` as the mean of `size` student test draws from a normal distribution with mean `quality` and SD `30`. Display `id`, `size`, `quality`, and `score` for the top 10 schools ranked by raw `score`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-4
+#| echo: false
+learnr2::question(
+  "Chapter 24's end-of-chapter case study shows the exact same small-sample trap in education policy, where an analyst advocates for small schools after noticing many small schools among top test-score performers. Replace the code in that second chunk so that, with random seed 1986, it simulates 1,000 schools (id from \"PS000\" to \"PS999\"): school size as 2 raised to 1,000 normal draws (mean 8, SD 1) rounded to the nearest integer, independent true quality as 80 plus 2 times 1,000 Student-t draws (df = 5) rounded to the nearest integer, true rank of -quality, and school average score as the mean of size student test draws from a normal distribution with mean quality and SD 30. Display id, size, quality, and score for the top 10 schools ranked by raw score. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-4-answer
+#| echo: true
+set.seed(1986)
+n_students <- round(2^rnorm(1000, 8, 1))
+true_mu <- round(80 + 2 * rt(1000, 5))
+schools <- tibble(
+  id = sprintf("PS%03d", 0:999),
+  size = n_students,
+  quality = true_mu,
+  rank = rank(-true_mu)
+)
+student_scores <- lapply(seq_len(nrow(schools)), function(i) {
+  rnorm(schools$size[i], schools$quality[i], 30)
+})
+schools <- schools |>
+  mutate(score = vapply(student_scores, mean, numeric(1)))
+
+schools |>
+  slice_max(score, n = 10, with_ties = FALSE) |>
+  select(id, size, quality, score)
+```
+
+###
+
+Even though true `quality` was generated completely independently of `size`, the top-scoring school `PS601` (`score = 94.1`) has only `41` students and a mediocre true `quality` of `81`—outscoring genuinely outstanding `PS040` (`size = 491`, `quality = 90`, `score = 93.0`) purely by sampling luck!
+
+### Exercise 5
+
+Keep the `schools` simulation at the top of that second chunk, and update the summary to compare three groups—`"All 1,000 schools"`, `"Top 10 by raw score"`, and `"Bottom 10 by raw score"`—reporting `median_size`, `small_le_100` (count of schools with `size <= 100`), `mean_true_quality`, and `mean_raw_score`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-5
+#| echo: false
+learnr2::question(
+  "Keep the schools simulation at the top of that second chunk, and update the summary to compare three groups—\"All 1,000 schools\", \"Top 10 by raw score\", and \"Bottom 10 by raw score\"—reporting median_size, small_le_100 (count of schools with size <= 100), mean_true_quality, and mean_raw_score. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-5-answer
+#| echo: true
+bind_rows(
+  schools |> mutate(group = "All 1,000 schools"),
+  schools |> slice_max(score, n = 10, with_ties = FALSE) |> mutate(group = "Top 10 by raw score"),
+  schools |> slice_min(score, n = 10, with_ties = FALSE) |> mutate(group = "Bottom 10 by raw score")
+) |>
+  summarize(
+    median_size = median(size),
+    small_le_100 = sum(size <= 100),
+    mean_true_quality = mean(quality),
+    mean_raw_score = mean(score),
+    .by = group
+  )
+```
+
+###
+
+While the overall median enrollment is `261` students, *both* extremes are dominated by tiny schools: the top 10 have median size `101.5` (`5` with `<= 100` students) and the bottom 10 have median size `112.5` (`4` with `<= 100` students), because a 40-student school's average has standard error $30/\sqrt{40} = 4.74$ points versus $30/\sqrt{500} = 1.34$ points at a 500-student school.
+
+### Exercise 6
+
+Keep `schools` in that second chunk, center each school's deviation around the overall average score (`theta = score - overall_mean`), apply the chapter's closed-form penalized estimate $\hat{y}_i(\lambda) = \bar{y} + \theta_i \frac{n_i}{n_i + 1000\lambda}$ with `lambda = 0.05`, and display `id`, `size`, `quality`, `score`, and `est_005` for the top 6 schools ranked by `est_005`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-6
+#| echo: false
+learnr2::question(
+  "Keep schools in that second chunk, center each school's deviation around the overall average score (theta = score - overall_mean), apply the chapter's closed-form penalized estimate y_hat_i = y_bar + theta_i * size / (size + 1000 * lambda) with lambda = 0.05, and display id, size, quality, score, and est_005 for the top 6 schools ranked by est_005. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-6-answer
+#| echo: true
+overall_mean <- mean(schools$score)
+schools <- schools |>
+  mutate(
+    theta = score - overall_mean,
+    est_005 = overall_mean + theta * size / (size + 1000 * 0.05)
+  )
+
+schools |>
+  slice_max(est_005, n = 6, with_ties = FALSE) |>
+  select(id, size, quality, score, est_005)
+```
+
+###
+
+With `1000 * 0.05 = 50` pseudo-students in the denominator, `PS601` (`size = 41`) loses more than half of its raw deviation above `79.9` and drops out of first place, allowing genuinely top-ranked `PS040` (`size = 491`, `quality = 90`, `est_005 = 91.8`) and `PS506` (`size = 201`, `quality = 88`, `est_005 = 88.9`) to take the top two spots.
+
+### Exercise 7
+
+Update that second chunk to search `lambda` from `0` to `0.50` in steps of `0.01` for the value minimizing RMSE $\sqrt{\frac{1}{1000}\sum_{i=1}^{1000}(\text{quality}_i - \hat{y}_i(\lambda))^2}$ against true school `quality`, save the optimal estimate column `est_best` on `schools`, and display a one-row summary with `rmse_raw`, `rmse_005`, `best_lambda`, and `min_rmse`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-7
+#| echo: false
+learnr2::question(
+  "Update that second chunk to search lambda from 0 to 0.50 in steps of 0.01 for the value minimizing RMSE against true school quality, save the optimal estimate column est_best on schools, and display a one-row summary with rmse_raw, rmse_005, best_lambda, and min_rmse. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-7-answer
+#| echo: true
+s_lambdas <- seq(0, 0.50, by = 0.01)
+s_rmses <- vapply(s_lambdas, function(l) {
+  est <- overall_mean + schools$theta * schools$size / (schools$size + 1000 * l)
+  sqrt(mean((schools$quality - est)^2))
+}, numeric(1))
+
+best_s_lambda <- s_lambdas[which.min(s_rmses)]
+schools <- schools |>
+  mutate(est_best = overall_mean + theta * size / (size + 1000 * best_s_lambda))
+
+tibble(
+  rmse_raw = s_rmses[1],
+  rmse_005 = s_rmses[s_lambdas == 0.05],
+  best_lambda = best_s_lambda,
+  min_rmse = min(s_rmses)
+)
+```
+
+###
+
+Optimal shrinkage occurs at $\lambda = 0.13$ (`130` pseudo-students), cutting estimation RMSE against true school quality by `28.8%` from `2.145` points (`lambda = 0`) down to `1.529` points.
+
+### Exercise 8
+
+Exercise 8 of the chapter warns against a classic regularization blunder: shrinking raw values toward `0` without centering around the overall average first (leaving the intercept penalized). Update that second chunk to compare `rmse_centered` ($\bar{y} + (y_i - \bar{y})\frac{n_i}{n_i + 1000\lambda}$) and `rmse_uncentered` ($y_i\frac{n_i}{n_i + 1000\lambda}$) across `lambda` values `0`, `0.05`, `0.13`, and `0.25`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-8
+#| echo: false
+learnr2::question(
+  "Exercise 8 of the chapter warns against a classic regularization blunder: shrinking raw values toward 0 without centering around the overall average first (leaving the intercept penalized). Update that second chunk to compare rmse_centered and rmse_uncentered across lambda values 0, 0.05, 0.13, and 0.25. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-8-answer
+#| echo: true
+tibble(lambda = c(0, 0.05, 0.13, 0.25)) |>
+  mutate(
+    rmse_centered = vapply(lambda, function(l) {
+      est <- overall_mean + schools$theta * schools$size / (schools$size + 1000 * l)
+      sqrt(mean((schools$quality - est)^2))
+    }, numeric(1)),
+    rmse_uncentered = vapply(lambda, function(l) {
+      est <- schools$score * schools$size / (schools$size + 1000 * l)
+      sqrt(mean((schools$quality - est)^2))
+    }, numeric(1))
+  )
+```
+
+###
+
+Because school scores are centered near `80` rather than `0`, multiplying uncentered scores by $n_i / (n_i + 1000\lambda)$ drags small schools down toward `0` instead of `80`, exploding RMSE from `2.15` to `29.8` at $\lambda = 0.13$—which is why ridge regression never penalizes the intercept $\beta_0$.
+
+### Exercise 9
+
+Update that second chunk to compare the top 10 ranked schools selected under `"Unpenalized (lambda = 0)"`, `"Moderate penalty (lambda = 0.05)"`, and `"Optimal penalty (lambda = 0.13)"`, reporting `median_size`, `small_le_100` (count with `size <= 100`), `mean_true_quality`, and `min_true_quality`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-9
+#| echo: false
+learnr2::question(
+  "Update that second chunk to compare the top 10 ranked schools selected under \"Unpenalized (lambda = 0)\", \"Moderate penalty (lambda = 0.05)\", and \"Optimal penalty (lambda = 0.13)\", reporting median_size, small_le_100 (count with size <= 100), mean_true_quality, and min_true_quality. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-9-answer
+#| echo: true
+bind_rows(
+  schools |> slice_max(score, n = 10, with_ties = FALSE) |> mutate(method = "Unpenalized (lambda = 0)"),
+  schools |> slice_max(est_005, n = 10, with_ties = FALSE) |> mutate(method = "Moderate penalty (lambda = 0.05)"),
+  schools |> slice_max(est_best, n = 10, with_ties = FALSE) |> mutate(method = "Optimal penalty (lambda = 0.13)")
+) |>
+  summarize(
+    median_size = median(size),
+    small_le_100 = sum(size <= 100),
+    mean_true_quality = mean(quality),
+    min_true_quality = min(quality),
+    .by = method
+  )
+```
+
+###
+
+At the optimal penalty $\lambda = 0.13$, `0` small schools (`size <= 100`) slip into the top 10 (down from `5` unpenalized), the mean true quality of the selected top 10 rises from `84.5` to `86.6`, and the worst selected school has true quality `84` instead of an average `80`.
+
+### Exercise 10
+
+Replace the summary table at the end of that second chunk with a two-panel scatter plot comparing `"Raw Average Score"` (`score`) and `"Regularized (lambda = 0.13)"` (`est_best`) on the y-axis against school `size` on a base-10 logarithmic x-axis, coloring the 10 genuinely highest-quality schools (`quality >= 87`) distinctly from the remaining `990` schools. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-10
+#| echo: false
+learnr2::question(
+  "Replace the summary table at the end of that second chunk with a two-panel scatter plot comparing \"Raw Average Score\" (score) and \"Regularized (lambda = 0.13)\" (est_best) on the y-axis against school size on a base-10 logarithmic x-axis, coloring the 10 genuinely highest-quality schools (quality >= 87) distinctly from the remaining 990 schools. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-10-answer
+#| echo: true
+#| fig-alt: "Two-panel scatter plot of school score estimates against log-scaled enrollment size for 1,000 simulated schools, comparing Raw Average Score on the left and Regularized (lambda = 0.13) on the right with the 10 true highest-quality schools (quality >= 87) highlighted. Raw averages span 65 to 94 in a wide funnel at small enrollments that buries the true top-10 schools, whereas regularized estimates pull small-school noise tightly toward 80 so the true top-10 schools stand near the top."
+schools |>
+  mutate(true_tier = if_else(quality >= 87, "True Top 10 (quality >= 87)", "Other 990 schools")) |>
+  pivot_longer(c(score, est_best), names_to = "estimator", values_to = "estimate") |>
+  mutate(
+    estimator = recode(
+      estimator,
+      score = "Raw Average Score",
+      est_best = "Regularized (lambda = 0.13)"
+    ) |>
+      factor(levels = c("Raw Average Score", "Regularized (lambda = 0.13)"))
+  ) |>
+  ggplot(aes(x = size, y = estimate, color = true_tier)) +
+  geom_point(alpha = 0.5) +
+  scale_x_log10() +
+  facet_wrap(~estimator)
+```
+
+###
+
+In the left panel, small-sample variance scatters 30- to 80-student schools from `65` to `94` and buries half of the true top-10 schools (`quality >= 87`) beneath lucky small schools, whereas the right panel pulls small-school deviations toward `79.9` so genuinely high-quality schools emerge at the top.
+
+### Exercise 11
+
+Polish the two-panel school shrinkage plot in that second chunk. Plot the `990` non-top schools first as smaller translucent gray-blue points and layer the `10` `"True Top 10 (quality >= 87)"` schools on top as larger high-contrast orange-red points, add a dashed horizontal line at `overall_mean`, format the log-10 x-axis with commas, apply a minimal theme, and include a clear title, a subtitle citing the RMSE reduction from `2.15` to `1.53` at $\lambda = 0.13$, axis and legend titles, and a caption describing the 1,000-school simulation. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-11
+#| echo: false
+learnr2::question(
+  "Polish the two-panel school shrinkage plot in that second chunk. Plot the 990 non-top schools first as smaller translucent gray-blue points and layer the 10 \"True Top 10 (quality >= 87)\" schools on top as larger high-contrast orange-red points, add a dashed horizontal line at overall_mean, format the log-10 x-axis with commas, apply a minimal theme, and include a clear title, a subtitle citing the RMSE reduction from 2.15 to 1.53 at lambda = 0.13, axis and legend titles, and a caption describing the 1,000-school simulation. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-11-answer
+#| echo: true
+#| fig-alt: "Polished two-panel scatter plot comparing Raw Average Score (left) and Regularized Estimate at lambda = 0.13 (right) across enrollment sizes from 15 to 3,600 on a log-10 axis for 1,000 simulated schools, with the 10 true top-quality schools (quality >= 87) layered in bright vermilion over 990 slate-gray schools and a dashed mean line at 79.9. Shrinkage collapses the left-hand funnel of noisy small schools toward 79.9, cutting quality RMSE from 2.15 to 1.53 and placing true top-10 schools at the top of the distribution."
+schools_long <- schools |>
+  mutate(true_tier = if_else(quality >= 87, "True Top 10 (quality >= 87)", "Other 990 schools")) |>
+  pivot_longer(c(score, est_best), names_to = "estimator", values_to = "estimate") |>
+  mutate(
+    estimator = recode(
+      estimator,
+      score = "Raw Average Score (lambda = 0)",
+      est_best = "Regularized Estimate (lambda = 0.13)"
+    ) |>
+      factor(levels = c("Raw Average Score (lambda = 0)", "Regularized Estimate (lambda = 0.13)"))
+  )
+
+ggplot(schools_long, aes(x = size, y = estimate)) +
+  geom_hline(yintercept = overall_mean, linetype = "dashed", color = "gray35") +
+  geom_point(
+    data = filter(schools_long, true_tier == "Other 990 schools"),
+    aes(color = true_tier),
+    alpha = 0.35,
+    size = 1.3
+  ) +
+  geom_point(
+    data = filter(schools_long, true_tier == "True Top 10 (quality >= 87)"),
+    aes(color = true_tier),
+    alpha = 0.95,
+    size = 2.6
+  ) +
+  scale_x_log10(labels = label_comma()) +
+  scale_color_manual(
+    values = c("Other 990 schools" = "#5c768d", "True Top 10 (quality >= 87)" = "#d95f02")
+  ) +
+  facet_wrap(~estimator) +
+  theme_minimal() +
+  labs(
+    title = "Penalized Shrinkage Eliminates the Small-School Funnel Illusion",
+    subtitle = "Shrinking centered scores at lambda = 0.13 cuts true-quality RMSE from 2.15 to 1.53 across 1,000 schools",
+    x = "School Enrollment Size (log scale)",
+    y = "Estimated School Test Score",
+    color = "True School Quality",
+    caption = "Source: Chapter 24 Monte Carlo simulation (seed = 1986, 1,000 schools, student SD = 30)"
+  )
+```
+
+###
+
+Notice the direct parallel to empirical Bayes shrinkage from hierarchical modeling: $\frac{n_i}{n_i + N\lambda}$ acts as a precision weight trading off each group's noisy sample mean against the grand mean $\bar{y}$.
+
+### Exercise 12
+
+Commit your `analysis.qmd` changes with a clear message such as:
+
+```default
+Add penalized ALS and school shrinkage analysis
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: penalized-least-squares-and-shrinkage-12
+#| echo: false
+learnr2::question(
+  "Commit your analysis.qmd changes with a clear message such as: Add penalized ALS and school shrinkage analysis Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9e31b78 Add penalized ALS and school shrinkage analysis
+a4f19c2 Diagnose overfitting in unpenalized MovieLens effects
+7b20e15 Add setup chunk and load packages
+```
+
+###
+
+Your repository now pairs regularized Alternating Least Squares on `100,004` MovieLens ratings with a controlled 1,000-school shrinkage demonstration.
+
+## Summary
+
+This tutorial covered [Chapter 24: Regularization](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/regularization.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how additive user and movie bias models decompose sparse recommendation matrices, why ordinary least squares overfits rare categories, and how penalized least squares shrinks centered deviations by $\frac{n}{n + N\lambda}$ to reduce out-of-sample RMSE.
+
+To read how regularized bias terms combine with matrix factorization in the winning Netflix Prize architecture, see Yehuda Koren's 2009 paper "[The BellKor Solution to the Netflix Grand Prize](https://www2.seas.gwu.edu/~simhaweb/champalg/cf/papers/KorenBellKor2009.pdf)". For a broader treatment of ridge regression, lasso penalties, and cross-validation in high dimensions, see Chapter 6 of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/regularization/blob/main/analysis.qmd`.
+
+###
+
+Penalized user and movie effects reduced MovieLens test RMSE from `1.040` to `0.863`, setting the baseline that Chapter 25 extends with latent user-movie interaction factors.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/regularization/`.
+
+###
+
+Whenever group sample sizes vary widely—from one-rating indie movies to 40-student schools—shrinking centered estimates toward zero trades a sliver of bias for a substantial reduction in variance and prediction error.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "regularization")
+```

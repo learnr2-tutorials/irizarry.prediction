@@ -1,0 +1,1259 @@
+---
+title: "Sampling Models and the Central Limit Theorem"
+subtitle: "Urn sampling models, Monte Carlo simulations, normal approximations for sums and averages, and the independence assumption."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 8
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 8: Sampling Models and the Central Limit Theorem](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/sampling-models-and-clt.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to represent data-generating processes as urn sampling models, approximate distributions of sums and averages with Monte Carlo simulation and the Central Limit Theorem, judge when sample sizes are large enough for skewed or rare events, and evaluate what happens when correlated shocks violate independence.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `sampling-models-and-clt`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Sampling Models and the Central Limit Theorem"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named sampling-models-and-clt. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Sampling Models and the Central Limit Theorem\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A *sampling model* represents random data generation as repeated draws from an urn, linking theoretical random variables to practical datasets from polls, clinical studies, and financial portfolios.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+Games of chance have completely known urn compositions, making casino roulette an ideal laboratory for testing Central Limit Theorem approximations before applying them to population data such as `heights` in **dslabs**.
+
+## Roulette Sampling Models and the CLT
+
+An American roulette wheel has `18` red pockets, `18` black pockets, and `2` green pockets (`38` pockets in total). When `1,000` independent players bet \$1 on black, the casino loses \$1 (`-1`) whenever black lands and wins \$1 (`+1`) on red or green, defining a total winnings random variable $S_n = X_1 + \dots + X_n$ whose distribution can be studied both by Monte Carlo simulation and by the Central Limit Theorem (CLT).
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` with random seed `1` that builds the 38-pocket roulette urn (`18` `"Black"`, `18` `"Red"`, and `2` `"Green"`), draws `1,000` spins with replacement where `"Black"` yields `-1` for the casino and any other pocket yields `1`, and summarizes `n_spins`, theoretical `expected_per_spin` ($(20 - 18) / 38$), theoretical `sd_per_spin` ($2\sqrt{90} / 19$), `casino_wins`, `sample_mean`, and `total_winnings`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd with random seed 1 that builds the 38-pocket roulette urn (18 \"Black\", 18 \"Red\", and 2 \"Green\"), draws 1,000 spins with replacement where \"Black\" yields -1 for the casino and any other pocket yields 1, and summarizes n_spins, theoretical expected_per_spin, theoretical sd_per_spin, casino_wins, sample_mean, and total_winnings. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-1-answer
+#| echo: true
+set.seed(1)
+color <- rep(c("Black", "Red", "Green"), times = c(18, 18, 2))
+spins <- sample(ifelse(color == "Black", -1, 1), size = 1000, replace = TRUE)
+
+tibble(
+  n_spins = length(spins),
+  expected_per_spin = (20 - 18) / 38,
+  sd_per_spin = 2 * sqrt(90) / 19,
+  casino_wins = sum(spins == 1),
+  sample_mean = mean(spins),
+  total_winnings = sum(spins)
+)
+```
+
+###
+
+Each spin gives the casino a slight edge of $\mathrm{E}[X] = 1/19 \approx \$0.0526$ with single-spin standard deviation $\$0.999$, yet in this single 1,000-spin batch (`548` casino wins) total winnings reach `\$96` (`\$0.096` per spin)—illustrating why one realization cannot tell us the probability of losing money.
+
+### Exercise 2
+
+Replace the code in that chunk so that, with random seed `1`, it simulates `10,000` independent batches of `n = 1,000` spins (drawing `-1` with probability `9/19` and `1` with probability `10/19`) and summarizes `mc_mean`, `clt_mean` ($1000 / 19$), `mc_sd`, `clt_se` ($\sqrt{1000} \times 2\sqrt{90}/19$), `mc_prob_loss` (the fraction of batches with $S_n < 0$), `clt_prob_loss` (the normal approximation to $\Pr(S_n \le 0)$), and `exact_binom_loss` (the exact binomial probability of at most `499` casino wins out of `1,000`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it simulates 10,000 independent batches of n = 1,000 spins (drawing -1 with probability 9/19 and 1 with probability 10/19) and summarizes mc_mean, clt_mean, mc_sd, clt_se, mc_prob_loss (the fraction of batches with S_n < 0), clt_prob_loss (the normal approximation to Pr(S_n <= 0)), and exact_binom_loss (the exact binomial probability of at most 499 casino wins out of 1,000). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-2-answer
+#| echo: true
+set.seed(1)
+n <- 1000
+s_black <- replicate(10000, {
+  x <- sample(c(-1, 1), size = n, replace = TRUE, prob = c(9 / 19, 10 / 19))
+  sum(x)
+})
+
+tibble(
+  mc_mean = mean(s_black),
+  clt_mean = n * (1 / 19),
+  mc_sd = sd(s_black),
+  clt_se = sqrt(n) * 2 * sqrt(90) / 19,
+  mc_prob_loss = mean(s_black < 0),
+  clt_prob_loss = pnorm(0, mean = n * (1 / 19), sd = sqrt(n) * 2 * sqrt(90) / 19),
+  exact_binom_loss = pbinom(n / 2 - 1, size = n, prob = 10 / 19)
+)
+```
+
+###
+
+Across `10,000` simulated 1,000-spin evenings, the Monte Carlo mean (`\$52.5`) and standard deviation (`\$31.7`) match the CLT formulas (`\$52.6` and `\$31.6`), and the CLT loss probability (`0.0478`) sits within a third of a percentage point of both the Monte Carlo estimate (`0.0444`) and the exact binomial probability (`0.0448`).
+
+### Exercise 3
+
+Replace the code in that chunk so that, with random seed `1`, it compares the empirical quantiles of those `10,000` simulated `S_n` totals at `probability` levels `0.01`, `0.05`, `0.25`, `0.50`, `0.75`, `0.95`, and `0.99` against the corresponding CLT normal quantiles (`clt_quantile`), along with `difference = mc_quantile - clt_quantile`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it compares the empirical quantiles of those 10,000 simulated S_n totals at probability levels 0.01, 0.05, 0.25, 0.50, 0.75, 0.95, and 0.99 against the corresponding CLT normal quantiles (clt_quantile), along with difference = mc_quantile - clt_quantile. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-3-answer
+#| echo: true
+set.seed(1)
+s_black <- replicate(10000, {
+  sum(sample(c(-1, 1), size = 1000, replace = TRUE, prob = c(9 / 19, 10 / 19)))
+})
+probs <- c(0.01, 0.05, 0.25, 0.50, 0.75, 0.95, 0.99)
+
+tibble(
+  probability = probs,
+  mc_quantile = as.numeric(quantile(s_black, probs = probs)),
+  clt_quantile = qnorm(probs, mean = 1000 / 19, sd = sqrt(1000) * 2 * sqrt(90) / 19),
+  difference = mc_quantile - clt_quantile
+)
+```
+
+###
+
+Every empirical quantile from the 1st percentile (`-\$22` vs `-\$20.8`) through the median (`\$52` vs `\$52.6`) and 99th percentile (`\$126` vs `\$126.1`) tracks the normal curve within about \$1.2, confirming that $S_{1000}$ is well approximated by a normal distribution across its entire support.
+
+### Exercise 4
+
+Now switch perspectives to a gambler betting \$1 on green (`2` of `38` pockets, paying `+17` dollars on green and `-1` dollar otherwise) `1,000` times. Replace the code in that chunk so that, with random seed `1`, it simulates `10,000` totals $S_{1000}$ and reports `clt_mean`, `mc_mean`, `clt_se`, `mc_sd`, `clt_prob_win` (the normal approximation to $\Pr(S_{1000} > 0)$), `mc_prob_win`, and `exact_binom_win` (the exact binomial probability of at least `56` green hits out of `1,000`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-4
+#| echo: false
+learnr2::question(
+  "Now switch perspectives to a gambler betting $1 on green (2 of 38 pockets, paying +17 dollars on green and -1 dollar otherwise) 1,000 times. Replace the code in that chunk so that, with random seed 1, it simulates 10,000 totals S_1000 and reports clt_mean, mc_mean, clt_se, mc_sd, clt_prob_win (the normal approximation to Pr(S_1000 > 0)), mc_prob_win, and exact_binom_win (the exact binomial probability of at least 56 green hits out of 1,000). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-4-answer
+#| echo: true
+set.seed(1)
+n_green <- 1000
+p_green <- 2 / 38
+mu_green <- 17 * p_green + (-1) * (1 - p_green)
+sd_green <- abs(17 - (-1)) * sqrt(p_green * (1 - p_green))
+s_green <- replicate(10000, {
+  sum(sample(c(17, -1), size = n_green, replace = TRUE, prob = c(p_green, 1 - p_green)))
+})
+
+tibble(
+  clt_mean = n_green * mu_green,
+  mc_mean = mean(s_green),
+  clt_se = sqrt(n_green) * sd_green,
+  mc_sd = sd(s_green),
+  clt_prob_win = 1 - pnorm(0, mean = n_green * mu_green, sd = sqrt(n_green) * sd_green),
+  mc_prob_win = mean(s_green > 0),
+  exact_binom_win = 1 - pbinom(55, size = n_green, prob = p_green)
+)
+```
+
+###
+
+Although the gambler's expected net return (`-\$52.6`) mirrors the casino's gain on black, the large 17-to-1 payout inflates the standard error fourfold to `\$127.1` (`mc_sd = \$127.3`), giving the gambler a `33.6%` exact chance (`33.9%` by CLT) of walking away ahead after `1,000` green bets.
+
+### Exercise 5
+
+Replace the code in that chunk so that, with random seed `1`, it studies the gambler's average winnings per bet $\bar{X}_n = S_n / n$ across `25,000` Monte Carlo simulations of `n = 1,000` green bets, reporting `clt_mean` ($-1/19$), `mc_mean`, `clt_se` ($\mathrm{SD}[X] / \sqrt{1000}$), `mc_sd`, `clt_prob_positive`, and `mc_prob_positive` ($\Pr(\bar{X}_n > 0)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it studies the gambler's average winnings per bet X_bar_n = S_n / n across 25,000 Monte Carlo simulations of n = 1,000 green bets, reporting clt_mean (-1/19), mc_mean, clt_se (SD[X] divided by the square root of 1,000), mc_sd, clt_prob_positive, and mc_prob_positive (Pr(X_bar_n > 0)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-5-answer
+#| echo: true
+set.seed(1)
+sd_green <- 18 * sqrt((1 / 19) * (18 / 19))
+xbar_green <- replicate(25000, {
+  mean(sample(c(17, -1), size = 1000, replace = TRUE, prob = c(1 / 19, 18 / 19)))
+})
+
+tibble(
+  clt_mean = -1 / 19,
+  mc_mean = mean(xbar_green),
+  clt_se = sd_green / sqrt(1000),
+  mc_sd = sd(xbar_green),
+  clt_prob_positive = 1 - pnorm(0, mean = -1 / 19, sd = sd_green / sqrt(1000)),
+  mc_prob_positive = mean(xbar_green > 0)
+)
+```
+
+###
+
+Dividing $S_n$ by `n = 1,000` rescales the mean to `-\$0.0526` and standard error to `\$0.127` while leaving $\Pr(\bar{X}_n > 0)$ identical to $\Pr(S_n > 0)$: `25,000` replications tighten the Monte Carlo estimate to `0.336`, whereas the small remaining gap against the CLT (`0.339`) reflects the skewness of `p = 1/19` at `n = 1,000` rather than simulation noise.
+
+### Exercise 6
+
+Replace the code in that chunk so that it evaluates how sample size `n` in `30`, `100`, `1,000`, and `10,000` affects CLT accuracy for both `"Casino vs Black (p = 10/19)"` (payoffs `+1` and `-1`) and `"Gambler on Green (p = 1/19)"` (payoffs `+17` and `-1`), computing `exact_prob_positive` (via the binomial distribution), `clt_prob_positive` (via the normal distribution), and `abs_gap`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it evaluates how sample size n in 30, 100, 1,000, and 10,000 affects CLT accuracy for both \"Casino vs Black (p = 10/19)\" (payoffs +1 and -1) and \"Gambler on Green (p = 1/19)\" (payoffs +17 and -1), computing exact_prob_positive (via the binomial distribution), clt_prob_positive (via the normal distribution), and abs_gap. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-6-answer
+#| echo: true
+expand_grid(
+  bet = c("Casino vs Black (p = 10/19)", "Gambler on Green (p = 1/19)"),
+  n = c(30, 100, 1000, 10000)
+) |>
+  mutate(
+    p = if_else(str_detect(bet, "Black"), 10 / 19, 1 / 19),
+    win_payoff = if_else(str_detect(bet, "Black"), 1, 17),
+    loss_payoff = -1,
+    mu = n * (win_payoff * p + loss_payoff * (1 - p)),
+    se = sqrt(n) * abs(win_payoff - loss_payoff) * sqrt(p * (1 - p)),
+    min_wins = floor(n / (win_payoff - loss_payoff)) + 1,
+    exact_prob_positive = 1 - pbinom(min_wins - 1, size = n, prob = p),
+    clt_prob_positive = 1 - pnorm(0, mean = mu, sd = se),
+    abs_gap = abs(clt_prob_positive - exact_prob_positive)
+  ) |>
+  select(bet, n, exact_prob_positive, clt_prob_positive, abs_gap)
+```
+
+###
+
+As `n` grows from `30` to `10,000`, the casino's probability of a profitable run climbs from `0.543` to virtually `1.000` (`abs_gap = 5.20e-9`) while the green bettor's chance of finishing ahead falls from `0.473` to `0.0964` as the Law of Large Numbers overwhelms short-run luck.
+
+### Exercise 7
+
+When success probabilities are tiny, the Poisson distribution often approximates counts far better than the normal distribution. Replace the code in that chunk so that, for `n = 1,000` rare-event trials with win probability `p = 0.002` (expected count $\lambda = 2$), it compares `exact_binom`, `poisson_approx`, and the continuity-corrected `normal_approx` (between `k - 0.5` and `k + 0.5`) across win counts `k` from `0` through `6`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-7
+#| echo: false
+learnr2::question(
+  "When success probabilities are tiny, the Poisson distribution often approximates counts far better than the normal distribution. Replace the code in that chunk so that, for n = 1,000 rare-event trials with win probability p = 0.002 (expected count lambda = 2), it compares exact_binom, poisson_approx, and the continuity-corrected normal_approx (between k - 0.5 and k + 0.5) across win counts k from 0 through 6. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-7-answer
+#| echo: true
+tibble(k = 0:6) |>
+  mutate(
+    exact_binom = dbinom(k, size = 1000, prob = 0.002),
+    poisson_approx = dpois(k, lambda = 2),
+    normal_approx = pnorm(k + 0.5, mean = 2, sd = sqrt(1000 * 0.002 * 0.998)) -
+      pnorm(k - 0.5, mean = 2, sd = sqrt(1000 * 0.002 * 0.998))
+  )
+```
+
+###
+
+Even with `n = 1,000` trials, only `2` wins are expected on average: the Poisson approximation matches `exact_binom` to three decimal places across every count (`0.135` at `k = 0` and `0.0120` at `k = 6`), whereas the symmetric normal approximation understates `k = 0` (`0.106`) and halves the upper tail at `k = 6` (`0.00589`).
+
+### Exercise 8
+
+Real survey and biometric studies sample from finite human populations rather than casino wheels. Replace the code in that chunk so that, with random seed `1`, it treats the `1,050` heights in `heights` from **dslabs** as a population urn, draws `10,000` random samples of size `50` with replacement, and compares `pop_mean`, `mc_mean`, `clt_se` (population standard deviation divided by $\sqrt{50}$), `mc_se`, `clt_prob_gt_69` ($\Pr(\bar{X}_{50} > 69)$), and `mc_prob_gt_69`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-8
+#| echo: false
+learnr2::question(
+  "Real survey and biometric studies sample from finite human populations rather than casino wheels. Replace the code in that chunk so that, with random seed 1, it treats the 1,050 heights in heights from dslabs as a population urn, draws 10,000 random samples of size 50 with replacement, and compares pop_mean, mc_mean, clt_se (population standard deviation divided by the square root of 50), mc_se, clt_prob_gt_69 (Pr(X_bar_50 > 69)), and mc_prob_gt_69. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-8-answer
+#| echo: true
+set.seed(1)
+pop_heights <- heights$height
+pop_mu <- mean(pop_heights)
+pop_sd <- sd(pop_heights) * sqrt((length(pop_heights) - 1) / length(pop_heights))
+sample_means <- replicate(10000, mean(sample(pop_heights, size = 50, replace = TRUE)))
+
+tibble(
+  pop_mean = pop_mu,
+  mc_mean = mean(sample_means),
+  clt_se = pop_sd / sqrt(50),
+  mc_se = sd(sample_means),
+  clt_prob_gt_69 = 1 - pnorm(69, mean = pop_mu, sd = pop_sd / sqrt(50)),
+  mc_prob_gt_69 = mean(sample_means > 69)
+)
+```
+
+###
+
+For random samples of `50` students drawn from `heights` (population mean `68.3` inches), the CLT standard error (`0.577` inches) matches the Monte Carlo standard error (`0.578` inches), and the normal tail probability above `69` inches (`0.120`) closely tracks the empirical `0.124`.
+
+### Exercise 9
+
+Replace the code in that chunk so that, with random seed `1`, it plots a density-scale histogram (`binwidth = 10`) of `10,000` simulated 1,000-spin casino roulette totals `s_black` overlaid with the theoretical CLT normal density curve (mean $1000 / 19$ and standard error $\sqrt{1000} \times 2\sqrt{90} / 19$). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it plots a density-scale histogram (binwidth = 10) of 10,000 simulated 1,000-spin casino roulette totals s_black overlaid with the theoretical CLT normal density curve (mean 1000 / 19 and standard error for 1,000 spins). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-9-answer
+#| echo: true
+#| fig-alt: "Density histogram of 10,000 simulated 1,000-spin casino roulette totals overlaid with a blue normal density curve. The bell-shaped histogram centers near 53 dollars and spans roughly -60 to 165 dollars, matching the theoretical normal curve closely across every bin."
+set.seed(1)
+s_black <- replicate(10000, {
+  sum(sample(c(-1, 1), size = 1000, replace = TRUE, prob = c(9 / 19, 10 / 19)))
+})
+clt_grid <- tibble(x = seq(min(s_black), max(s_black), length.out = 200)) |>
+  mutate(density = dnorm(x, mean = 1000 / 19, sd = sqrt(1000) * 2 * sqrt(90) / 19))
+
+tibble(S_n = s_black) |>
+  ggplot(aes(x = S_n, y = after_stat(density))) +
+  geom_histogram(binwidth = 10, color = "white", fill = "grey70") +
+  geom_line(data = clt_grid, aes(x = x, y = density), color = "steelblue", linewidth = 1)
+```
+
+###
+
+Because `S_1000` only takes even integer values (`1000` spins of `+1` or `-1`), setting `binwidth = 10` groups five adjacent even outcomes per bar and reveals how tightly the discrete sampling distribution hugs the continuous normal curve around `\$52.6`.
+
+### Exercise 10
+
+Replace the code in that chunk so that, with random seed `1`, it creates a four-panel normal Q-Q plot (`2,000` simulated standardized sums $Z = (S_n - \mathrm{E}[S_n]) / \mathrm{SE}[S_n]$ per panel) comparing `"Casino vs Black (p = 10/19)"` and `"Gambler on Green (p = 1/19)"` at sample sizes `n = 30` and `n = 1,000`, with a 45-degree reference line (`intercept = 0`, `slope = 1`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it creates a four-panel normal Q-Q plot (2,000 simulated standardized sums Z = (S_n - E[S_n]) / SE[S_n] per panel) comparing \"Casino vs Black (p = 10/19)\" and \"Gambler on Green (p = 1/19)\" at sample sizes n = 30 and n = 1,000, with a 45-degree reference line (intercept = 0, slope = 1). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-10-answer
+#| echo: true
+#| fig-alt: "Four-panel normal Q-Q plot comparing standardized roulette sums for Casino vs Black (p = 10/19) and Gambler on Green (p = 1/19) at n = 30 and n = 1,000. Black bets align straight along the 45-degree line even at n = 30, whereas Green bets show pronounced discrete stair-steps and right-skew curvature at n = 30 that straighten substantially by n = 1,000."
+set.seed(1)
+expand_grid(
+  bet = c("Casino vs Black (p = 10/19)", "Gambler on Green (p = 1/19)"),
+  n = c(30, 1000)
+) |>
+  reframe(
+    bet = bet,
+    n_label = paste0("n = ", format(n, big.mark = ",")),
+    z = {
+      p <- if (str_detect(bet, "Black")) 10 / 19 else 1 / 19
+      w <- if (str_detect(bet, "Black")) 1 else 17
+      wins <- rbinom(2000, size = n, prob = p)
+      s <- wins * w + (n - wins) * (-1)
+      mu <- n * (w * p - (1 - p))
+      se <- sqrt(n) * (w + 1) * sqrt(p * (1 - p))
+      (s - mu) / se
+    },
+    .by = c(bet, n)
+  ) |>
+  ggplot(aes(sample = z)) +
+  stat_qq(size = 0.7, alpha = 0.5) +
+  geom_abline(intercept = 0, slope = 1, color = "firebrick", linetype = "dashed") +
+  facet_grid(bet ~ n_label)
+```
+
+###
+
+At `n = 30`, green bets average only `1.58` hits per batch—creating wide horizontal stair-steps and upward tail curvature in the Q-Q plot—whereas `n = 1,000` averages `52.6` hits and pulls the standardized quantiles firmly onto the standard normal diagonal.
+
+### Exercise 11
+
+Replace the code in that chunk with a polished plot of the `10,000` simulated 1,000-spin casino roulette totals (`s_black`, with random seed `1`). Color histogram bars (`binwidth = 10`) by whether the casino loses money (`S_n < 0`) versus breaks even or profits (`S_n >= 0`), overlay the theoretical CLT normal curve, add vertical dashed lines at break-even (`\$0`) and expected profit (`\$52.63`), format the x-axis in dollars, use a minimal theme, and include a clear title, subtitle citing `E[S_n] = \$52.63`, `SE[S_n] = \$31.60`, and the `4.8%` CLT loss probability, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a polished plot of the 10,000 simulated 1,000-spin casino roulette totals (s_black, with random seed 1). Color histogram bars (binwidth = 10) by whether the casino loses money (S_n < 0) versus breaks even or profits (S_n >= 0), overlay the theoretical CLT normal curve, add vertical dashed lines at break-even ($0) and expected profit ($52.63), format the x-axis in dollars, use a minimal theme, and include a clear title, subtitle citing E[S_n] = $52.63, SE[S_n] = $31.60, and the 4.8% CLT loss probability, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-11-answer
+#| echo: true
+#| fig-alt: "Polished density histogram of 10,000 simulated 1,000-spin casino roulette winnings with bars below zero shaded coral for net losses and bars at or above zero shaded slate blue for net profit or break-even, overlaid with the CLT normal density curve. Dashed reference lines mark break-even at $0 and expected profit at $52.63, showing only 4.8% of evenings fall in the coral loss tail."
+set.seed(1)
+s_black <- replicate(10000, {
+  sum(sample(c(-1, 1), size = 1000, replace = TRUE, prob = c(9 / 19, 10 / 19)))
+})
+mu_s <- 1000 / 19
+se_s <- sqrt(1000) * 2 * sqrt(90) / 19
+clt_grid <- tibble(x = seq(min(s_black), max(s_black), length.out = 300)) |>
+  mutate(density = dnorm(x, mean = mu_s, sd = se_s))
+
+tibble(
+  S_n = s_black,
+  outcome = if_else(S_n < 0, "Net Loss (S_n < $0)", "Break-Even or Profit (S_n >= $0)")
+) |>
+  ggplot(aes(x = S_n, y = after_stat(density), fill = outcome)) +
+  geom_histogram(binwidth = 10, boundary = 0, color = "white", alpha = 0.85) +
+  geom_line(
+    data = clt_grid,
+    aes(x = x, y = density),
+    inherit.aes = FALSE,
+    color = "#1b365d",
+    linewidth = 1
+  ) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "#c0392b", linewidth = 0.7) +
+  geom_vline(xintercept = mu_s, linetype = "dotted", color = "#1b365d", linewidth = 0.8) +
+  scale_x_continuous(labels = label_dollar()) +
+  scale_fill_manual(values = c(
+    "Break-Even or Profit (S_n >= $0)" = "#5b8fb9",
+    "Net Loss (S_n < $0)" = "#e07a5f"
+  )) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Casino Total Winnings Across 1,000 Roulette Bets on Black",
+    subtitle = "CLT normal curve (E[S_n] = $52.63, SE = $31.60) predicts a 4.8% chance of losing money (MC: 4.4%)",
+    x = "Casino Net Winnings After 1,000 Spins (S_n)",
+    y = "Probability Density",
+    fill = "Evening Outcome",
+    caption = "Source: Monte Carlo simulation (10,000 batches, seed = 1) of a 38-pocket American roulette wheel"
+  )
+```
+
+###
+
+Aligning histogram bins at `boundary = 0` separates losing evenings (`S_n < \$0`, `4.4%` empirically vs `4.8%` by CLT) cleanly from break-even and profitable evenings, demonstrating why casinos happily install roulette wheels despite a near-50/50 outcome on any single spin.
+
+### Exercise 12
+
+Commit and push `analysis.qmd` with a clear commit message such as:
+
+```default
+Add roulette sampling model and CLT normal approximation plot
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: roulette-sampling-models-and-the-clt-12
+#| echo: false
+learnr2::question(
+  "Commit and push analysis.qmd with a clear commit message such as: Add roulette sampling model and CLT normal approximation plot In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a1b2c3d Add roulette sampling model and CLT normal approximation plot
+e4f5g6h Initial setup of analysis.qmd and .gitignore
+```
+
+###
+
+Saving your roulette simulation chunk now preserves a clean baseline before we build a second sampling model inspired by mortgage lending and the 2007–2008 financial crisis.
+
+## Loan Defaults and the Independence Assumption
+
+Banks and insurers price interest rates and premiums with the same urn sampling models used for roulette, but with a critical catch: standard error shrinks as $1/\sqrt{n}$ *only* when defaults are statistically independent across borrowers. This section walks through Chapter 8's mortgage-lending case study (`\$180,000` loans, `\$200,000` foreclosure loss per default) to see how pricing for a 1% loss risk works under independence—and why a small macroeconomic shock affecting all borrowers simultaneously caused catastrophic losses in 2007–2008.
+
+### Exercise 1
+
+Add a new chunk to `analysis.qmd` with random seed `1` that models a bank issuing `n = 1,000` zero-interest loans of `\$180,000` with annual default probability `p = 0.02` and foreclosure loss `l = -200000` (`0` on repaid loans). Summarize theoretical `expected_profit`, theoretical `se_profit`, and a single simulated year's `sim_defaults` and `sim_profit`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-1
+#| echo: false
+learnr2::question(
+  "Add a new chunk to analysis.qmd with random seed 1 that models a bank issuing n = 1,000 zero-interest loans of $180,000 with annual default probability p = 0.02 and foreclosure loss l = -200000 (0 on repaid loans). Summarize theoretical expected_profit, theoretical se_profit, and a single simulated year's sim_defaults and sim_profit. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-1-answer
+#| echo: true
+set.seed(1)
+n_loans <- 1000
+loss_per_default <- -200000
+p_default <- 0.02
+defaults_1yr <- sample(c(1, 0), size = n_loans, replace = TRUE, prob = c(p_default, 1 - p_default))
+
+tibble(
+  expected_profit = n_loans * p_default * loss_per_default,
+  se_profit = sqrt(n_loans) * abs(loss_per_default) * sqrt(p_default * (1 - p_default)),
+  sim_defaults = sum(defaults_1yr),
+  sim_profit = sum(defaults_1yr * loss_per_default)
+)
+```
+
+###
+
+Without charging interest, a `2%` annual default rate costs the bank `-\$4,000,000` in expected profit (`SE = \$885,438`), and our simulated year experiences `23` defaults for a `-\$4,600,000` loss.
+
+### Exercise 2
+
+To break even on average ($\mathrm{E}[S_n] = 0$), each non-defaulting borrower must pay interest charge $x = -l p / (1 - p)$. Replace the code in that chunk so that, with random seed `1`, it computes `x_charge`, `interest_rate` (`x_charge / 180000`), `clt_se`, and `clt_prob_loss`, alongside `mc_mean`, `mc_sd`, and `mc_prob_loss` across `10,000` simulated years of `1,000` loans. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-2
+#| echo: false
+learnr2::question(
+  "To break even on average (E[S_n] = 0), each non-defaulting borrower must pay interest charge x = -l * p / (1 - p). Replace the code in that chunk so that, with random seed 1, it computes x_charge, interest_rate (x_charge / 180000), clt_se, and clt_prob_loss, alongside mc_mean, mc_sd, and mc_prob_loss across 10,000 simulated years of 1,000 loans. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-2-answer
+#| echo: true
+set.seed(1)
+n_loans <- 1000
+l <- -200000
+p_default <- 0.02
+x_breakeven <- -l * p_default / (1 - p_default)
+se_breakeven <- sqrt(n_loans) * abs(x_breakeven - l) * sqrt(p_default * (1 - p_default))
+s_breakeven <- replicate(10000, {
+  sum(sample(c(l, x_breakeven), size = n_loans, replace = TRUE, prob = c(p_default, 1 - p_default)))
+})
+
+tibble(
+  x_charge = x_breakeven,
+  interest_rate = x_breakeven / 180000,
+  clt_se = se_breakeven,
+  mc_mean = mean(s_breakeven),
+  mc_sd = sd(s_breakeven),
+  clt_prob_loss = pnorm(0, mean = 0, sd = se_breakeven),
+  mc_prob_loss = mean(s_breakeven < 0)
+)
+```
+
+###
+
+Charging `\$4,082` per repaid loan (`2.27%` interest) sets expected profit to `\$0` with `SE = \$903,508`, leaving a `50%` CLT loss probability (`44.3%` strictly below zero in Monte Carlo because `20` defaults hits `\$0` on the nose).
+
+### Exercise 3
+
+A bank cannot survive coin-flip odds of losing money, so suppose management sets interest charge $x$ to push $\Pr(S_n < 0)$ down to `0.01` (`1%`) using the normal quantile $z = \Phi^{-1}(0.01)$:
+
+$$
+x = -l\,\frac{np - z\sqrt{np(1-p)}}{n(1-p) + z\sqrt{np(1-p)}}.
+$$
+
+Replace the code in that chunk so that, with random seed `1`, it computes `x_charge`, `rate` (`x_charge / 180000`), `mu_loan`, `clt_mean`, `mc_mean`, `clt_loss`, and `mc_loss` across `10,000` simulated years of `1,000` loans. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-3
+#| echo: false
+learnr2::question(
+  "A bank cannot survive coin-flip odds of losing money, so suppose management sets interest charge x to push Pr(S_n < 0) down to 0.01 (1%) using the normal quantile z for 0.01. Replace the code in that chunk so that, with random seed 1, it computes x_charge, rate (x_charge / 180000), mu_loan, clt_mean, mc_mean, clt_loss, and mc_loss across 10,000 simulated years of 1,000 loans. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-3-answer
+#| echo: true
+set.seed(1)
+n_loans <- 1000
+l <- -200000
+p_default <- 0.02
+z <- qnorm(0.01)
+x_safe <- -l * (n_loans * p_default - z * sqrt(n_loans * p_default * (1 - p_default))) /
+  (n_loans * (1 - p_default) + z * sqrt(n_loans * p_default * (1 - p_default)))
+mu_safe <- n_loans * (l * p_default + x_safe * (1 - p_default))
+se_safe <- sqrt(n_loans) * abs(x_safe - l) * sqrt(p_default * (1 - p_default))
+s_safe <- replicate(10000, {
+  sum(sample(c(l, x_safe), size = n_loans, replace = TRUE, prob = c(p_default, 1 - p_default)))
+})
+
+tibble(
+  x_charge = x_safe,
+  rate = x_safe / 180000,
+  mu_loan = mu_safe / n_loans,
+  clt_mean = mu_safe,
+  mc_mean = mean(s_safe),
+  clt_loss = pnorm(0, mean = mu_safe, sd = se_safe),
+  mc_loss = mean(s_safe < 0)
+)
+```
+
+###
+
+Raising the per-loan charge from `\$4,082` to `\$6,249`—still a very competitive `3.47%` interest rate—yields `\$2,124` expected profit per loan (`\$2.12M` total) and cuts the loss probability to `1.00%` under the CLT (`1.38%` in Monte Carlo due to slight left skewness at `p = 0.02`).
+
+### Exercise 4
+
+Replace the code in that chunk so that it evaluates candidate `interest_rate` values from `0.020` to `0.040` in steps of `0.005` on `n = 1,000` loans (`p = 0.02`, `l = -200000`), reporting `x_charge`, `expected_profit`, `se_profit`, and `clt_prob_loss`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it evaluates candidate interest_rate values from 0.020 to 0.040 in steps of 0.005 on n = 1,000 loans (p = 0.02, l = -200000), reporting x_charge, expected_profit, se_profit, and clt_prob_loss. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-4-answer
+#| echo: true
+tibble(interest_rate = seq(0.020, 0.040, by = 0.005)) |>
+  mutate(
+    x_charge = interest_rate * 180000,
+    expected_profit = 1000 * (-200000 * 0.02 + x_charge * 0.98),
+    se_profit = sqrt(1000) * abs(x_charge - (-200000)) * sqrt(0.02 * 0.98),
+    clt_prob_loss = pnorm(0, mean = expected_profit, sd = se_profit)
+  )
+```
+
+###
+
+Notice how `se_profit` barely budges (`\$901K` to `\$917K`) across the entire table while `expected_profit` swings from `-\$472,000` at `2.0%` interest (`70.0%` loss chance) to `+\$3,056,000` at `4.0%` interest (`0.043%` loss chance).
+
+### Exercise 5
+
+Now suppose a colleague proposes expanding into riskier mortgages with double the default probability (`p = 0.04`) at a `5%` interest rate (`x = \$9,000` on `\$180,000`), arguing that issuing enough independent loans $n \ge z^2 \sigma_X^2 / \mu_X^2$ guarantees $\Pr(S_n < 0) \le 0.01$. Replace the code in that chunk so that, with random seed `1`, it computes `mu_loan`, `sd_loan`, the smallest integer `n_loans` meeting the 1% CLT target, `clt_mean`, `mc_mean`, `clt_loss`, and `mc_loss` across `10,000` simulated binomial default years. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-5
+#| echo: false
+learnr2::question(
+  "Now suppose a colleague proposes expanding into riskier mortgages with double the default probability (p = 0.04) at a 5% interest rate (x = $9,000 on $180,000), arguing that issuing enough independent loans n >= z^2 * sigma_X^2 / mu_X^2 guarantees Pr(S_n < 0) <= 0.01. Replace the code in that chunk so that, with random seed 1, it computes mu_loan, sd_loan, the smallest integer n_loans meeting the 1% CLT target, clt_mean, mc_mean, clt_loss, and mc_loss across 10,000 simulated binomial default years. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-5-answer
+#| echo: true
+set.seed(1)
+l <- -200000
+p_high <- 0.04
+x_high <- 0.05 * 180000
+mu_loan <- l * p_high + x_high * (1 - p_high)
+sd_loan <- abs(x_high - l) * sqrt(p_high * (1 - p_high))
+n_req <- ceiling((qnorm(0.01)^2 * sd_loan^2) / mu_loan^2)
+defaults_ind <- rbinom(10000, size = n_req, prob = p_high)
+profit_ind <- defaults_ind * l + (n_req - defaults_ind) * x_high
+
+tibble(
+  mu_loan = mu_loan,
+  sd_loan = sd_loan,
+  n_loans = n_req,
+  clt_mean = n_req * mu_loan,
+  mc_mean = mean(profit_ind),
+  clt_loss = pnorm(0, mean = n_req * mu_loan, sd = sqrt(n_req) * sd_loan),
+  mc_loss = mean(profit_ind < 0)
+)
+```
+
+###
+
+Under strict borrower independence, each loan earns `\$640` on average (`SD = \$40,955`), and scaling up to `n_loans = 22,163` delivers `\$14.18M` in expected profit (`mc_mean = \$14.14M`) with just a `1.00%` CLT (`1.28%` Monte Carlo) chance of losing money.
+
+### Exercise 6
+
+What went wrong in 2007–2008 is that mortgage defaults are *not* independent: a nationwide housing or unemployment shock shifts everyone's default probability together. Replace the code in that chunk so that, with random seed `1`, it simulates `10,000` years of `22,163` loans where each year's shared default rate is drawn uniformly between `0.03` and `0.05` before drawing borrowers' defaults, and summarizes `mean_profit`, `sd_profit`, `prob_loss` ($\Pr(S_n < 0)$), and `prob_loss_over_10m` ($\Pr(S_n < -\$10,000,000)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-6
+#| echo: false
+learnr2::question(
+  "What went wrong in 2007-2008 is that mortgage defaults are not independent: a nationwide housing or unemployment shock shifts everyone's default probability together. Replace the code in that chunk so that, with random seed 1, it simulates 10,000 years of 22,163 loans where each year's shared default rate is drawn uniformly between 0.03 and 0.05 before drawing borrowers' defaults, and summarizes mean_profit, sd_profit, prob_loss (Pr(S_n < 0)), and prob_loss_over_10m (Pr(S_n < -$10,000,000)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-6-answer
+#| echo: true
+set.seed(1)
+l <- -200000
+x_high <- 9000
+n_req <- 22163
+p_shock <- runif(10000, min = 0.03, max = 0.05)
+defaults_shock <- rbinom(10000, size = n_req, prob = p_shock)
+profit_shock <- defaults_shock * l + (n_req - defaults_shock) * x_high
+
+tibble(
+  mean_profit = mean(profit_shock),
+  sd_profit = sd(profit_shock),
+  prob_loss = mean(profit_shock < 0),
+  prob_loss_over_10m = mean(profit_shock < -10000000)
+)
+```
+
+###
+
+Even though expected profit stays right around `\$14.12M`, allowing a modest `±1` percentage-point shared macroeconomic shift explodes `sd_profit` to `\$27.66M`, sending the probability of losing money from `1%` to `34.7%` and creating a `24.3%` chance of losing more than `\$10,000,000`!
+
+### Exercise 7
+
+Replace the code in that chunk so that, with random seed `1`, it compares `"Independent defaults (p = 0.04)"` and `"Systemic shock (p in 0.03 to 0.05)"` side by side on `22,163` loans across `10,000` simulated years, reporting `mean_millions`, `sd_millions`, `prob_loss`, `prob_loss_gt_10m`, and `p05_millions` (the 5th percentile of annual profit in millions of dollars). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it compares \"Independent defaults (p = 0.04)\" and \"Systemic shock (p in 0.03 to 0.05)\" side by side on 22,163 loans across 10,000 simulated years, reporting mean_millions, sd_millions, prob_loss, prob_loss_gt_10m, and p05_millions (the 5th percentile of annual profit in millions of dollars). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-7-answer
+#| echo: true
+set.seed(1)
+l <- -200000
+x_high <- 9000
+n_req <- 22163
+profit_ind <- rbinom(10000, size = n_req, prob = 0.04) * (l - x_high) + n_req * x_high
+p_shock <- runif(10000, min = 0.03, max = 0.05)
+profit_shock <- rbinom(10000, size = n_req, prob = p_shock) * (l - x_high) + n_req * x_high
+
+tibble(
+  model = c("Independent defaults (p = 0.04)", "Systemic shock (p in 0.03 to 0.05)"),
+  profit = list(profit_ind, profit_shock)
+) |>
+  reframe(
+    model = model,
+    mean_millions = map_dbl(profit, ~ mean(.x) / 1e6),
+    sd_millions = map_dbl(profit, ~ sd(.x) / 1e6),
+    prob_loss = map_dbl(profit, ~ mean(.x < 0)),
+    prob_loss_gt_10m = map_dbl(profit, ~ mean(.x < -10e6)),
+    p05_millions = map_dbl(profit, ~ unname(quantile(.x, 0.05)) / 1e6)
+  )
+```
+
+###
+
+Both models average `\$14.1M` in annual profit, yet violating independence multiplies `sd_millions` more than fourfold (`\$6.15M` to `\$27.7M`), raises catastrophic `\$10M+` losses from `0%` to `24.3%`, and plunges the 5th-percentile year from a `+\$4.05M` profit to a `-\$29.2M` wipeout.
+
+### Exercise 8
+
+Replace the code in that chunk so that, with random seed `1`, it tests systemic shock half-widths `shock_half_width` in `0`, `0.005`, `0.010`, `0.015`, and `0.020` (where each year's default rate is uniform on `0.04 - delta` to `0.04 + delta` across `10,000` simulated years of `22,163` loans), reporting `mean_millions`, `sd_millions`, `prob_loss`, and `prob_loss_gt_10m`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it tests systemic shock half-widths shock_half_width in 0, 0.005, 0.010, 0.015, and 0.020 (where each year's default rate is uniform on 0.04 - delta to 0.04 + delta across 10,000 simulated years of 22,163 loans), reporting mean_millions, sd_millions, prob_loss, and prob_loss_gt_10m. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-8-answer
+#| echo: true
+set.seed(1)
+l <- -200000
+x_high <- 9000
+n_req <- 22163
+
+tibble(shock_half_width = c(0, 0.005, 0.010, 0.015, 0.020)) |>
+  mutate(
+    sim = map(shock_half_width, function(delta) {
+      p_yr <- if (delta == 0) rep(0.04, 10000) else runif(10000, 0.04 - delta, 0.04 + delta)
+      rbinom(10000, size = n_req, prob = p_yr) * (l - x_high) + n_req * x_high
+    }),
+    mean_millions = map_dbl(sim, ~ mean(.x) / 1e6),
+    sd_millions = map_dbl(sim, ~ sd(.x) / 1e6),
+    prob_loss = map_dbl(sim, ~ mean(.x < 0)),
+    prob_loss_gt_10m = map_dbl(sim, ~ mean(.x < -10e6))
+  ) |>
+  select(-sim)
+```
+
+###
+
+Even a half-percentage-point shared swing (`shock_half_width = 0.005`, default rate between `3.5%` and `4.5%`) more than doubles `sd_millions` (`\$6.15M` to `\$14.7M`) and drives `prob_loss` up fifteen-fold from `1.28%` to `19.8%`, reaching `42.9%` (`37.3%` over `\$10M` lost) when `delta = 0.020`.
+
+### Exercise 9
+
+Replace the code in that chunk so that, with random seed `1`, it plots faceted histograms (`bins = 50`) of `10,000` simulated annual bank profits (in millions of dollars) for `22,163` loans under `"Independent defaults (p = 0.04)"` versus `"Systemic shock (p in 0.03 to 0.05)"`, with a vertical dashed line at `0`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it plots faceted histograms (bins = 50) of 10,000 simulated annual bank profits (in millions of dollars) for 22,163 loans under \"Independent defaults (p = 0.04)\" versus \"Systemic shock (p in 0.03 to 0.05)\", with a vertical dashed line at 0. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-9-answer
+#| echo: true
+#| fig-alt: "Two-panel stacked histogram comparing 10,000 simulated annual profits in millions of dollars for 22,163 loans under independent defaults versus a uniform 0.03 to 0.05 systemic shock. Independent defaults form a narrow bell curve centered at +14.1 million dollars almost entirely above the dashed zero line, whereas systemic shocks flatten into a broad plateau stretching from -35 million to +65 million dollars."
+set.seed(1)
+l <- -200000
+x_high <- 9000
+n_req <- 22163
+profit_ind <- rbinom(10000, size = n_req, prob = 0.04) * (l - x_high) + n_req * x_high
+p_shock <- runif(10000, min = 0.03, max = 0.05)
+profit_shock <- rbinom(10000, size = n_req, prob = p_shock) * (l - x_high) + n_req * x_high
+
+bind_rows(
+  tibble(model = "Independent defaults (p = 0.04)", profit_m = profit_ind / 1e6),
+  tibble(model = "Systemic shock (p in 0.03 to 0.05)", profit_m = profit_shock / 1e6)
+) |>
+  ggplot(aes(x = profit_m)) +
+  geom_histogram(bins = 50, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "firebrick") +
+  facet_wrap(~ model, ncol = 1, scales = "free_y")
+```
+
+###
+
+Notice that the systemic-shock distribution is not even bell-shaped: because `n = 22,163` makes conditional binomial noise (`\$6.15M`) small relative to the uniform shift in `p` across `0.03` to `0.05`, total profit inherits a flat, wide plateau spanning roughly `-\$35M` to `+\$65M`.
+
+### Exercise 10
+
+Replace the code in that chunk so that, with random seed `1`, it plots `prob_loss` (`"Any Loss (< $0)"`) and `prob_loss_gt_10m` (`"Catastrophic Loss (< -$10M)"`) as connected lines and points across systemic shock half-widths `0`, `0.005`, `0.010`, `0.015`, and `0.020`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it plots prob_loss (\"Any Loss (< $0)\") and prob_loss_gt_10m (\"Catastrophic Loss (< -$10M)\") as connected lines and points across systemic shock half-widths 0, 0.005, 0.010, 0.015, and 0.020. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-10-answer
+#| echo: true
+#| fig-alt: "Line chart of annual bank loss probabilities against systemic shock half-width from 0 to 0.020 for 22,163 loans. Both curves start near zero at half-width 0 (1.3% for any loss and 0% for losses worse than -10 million dollars) and climb steeply to 42.9% and 37.3% at half-width 0.020."
+set.seed(1)
+l <- -200000
+x_high <- 9000
+n_req <- 22163
+
+tibble(shock_half_width = c(0, 0.005, 0.010, 0.015, 0.020)) |>
+  mutate(
+    sim = map(shock_half_width, function(delta) {
+      p_yr <- if (delta == 0) rep(0.04, 10000) else runif(10000, 0.04 - delta, 0.04 + delta)
+      rbinom(10000, size = n_req, prob = p_yr) * (l - x_high) + n_req * x_high
+    }),
+    `Any Loss (< $0)` = map_dbl(sim, ~ mean(.x < 0)),
+    `Catastrophic Loss (< -$10M)` = map_dbl(sim, ~ mean(.x < -10e6))
+  ) |>
+  select(-sim) |>
+  pivot_longer(-shock_half_width, names_to = "risk_metric", values_to = "probability") |>
+  ggplot(aes(x = shock_half_width, y = probability, color = risk_metric)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2.5)
+```
+
+###
+
+The steepest jump in failure risk occurs between `shock_half_width = 0` and `0.010`, showing that ignoring even modest borrower-to-borrower correlation invalidates CLT sample-size formulas.
+
+### Exercise 11
+
+Replace the code in that chunk with a polished two-panel plot comparing annual profit distributions (in millions of dollars, `bins = 55`, with random seed `1`) for `22,163` high-risk loans (`5%` interest, `\$200,000` loss per default) under `"Independent Defaults (Fixed p = 4%)"` versus `"Correlated Systemic Shock (p ~ Uniform 3% to 5%)"`. Color bars by `"Catastrophic Loss (< -$10M)"`, `"Moderate Loss (-$10M to $0)"`, and `"Profitable (>= $0)"`, add dashed reference lines at `-\$10M` and `\$0`, format the x-axis as dollar millions, use a minimal theme, and add an informative title, subtitle citing the surge in loss risk (`1.3%` to `34.7%`) and `\$10M+` wipeout risk (`0%` to `24.3%`), and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a polished two-panel plot comparing annual profit distributions (in millions of dollars, bins = 55, with random seed 1) for 22,163 high-risk loans (5% interest, $200,000 loss per default) under \"Independent Defaults (Fixed p = 4%)\" versus \"Correlated Systemic Shock (p ~ Uniform 3% to 5%)\". Color bars by \"Catastrophic Loss (< -$10M)\", \"Moderate Loss (-$10M to $0)\", and \"Profitable (>= $0)\", add dashed reference lines at -$10M and $0, format the x-axis as dollar millions, use a minimal theme, and add an informative title, subtitle citing the surge in loss risk (1.3% to 34.7%) and $10M+ wipeout risk (0% to 24.3%), and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-11-answer
+#| echo: true
+#| fig-alt: "Polished two-panel histogram of 10,000 simulated annual profits for 22,163 mortgages under independent 4% defaults versus a correlated 3% to 5% systemic shock, colored by catastrophic loss below -$10M, moderate loss from -$10M to $0, and profit at or above $0. Both panels share a +$14.1M mean, but correlated shocks raise loss frequency from 1.3% to 34.7% and produce a 24.3% tail of catastrophic losses worse than -$10M."
+set.seed(1)
+l <- -200000
+x_high <- 9000
+n_req <- 22163
+profit_ind <- rbinom(10000, size = n_req, prob = 0.04) * (l - x_high) + n_req * x_high
+p_shock <- runif(10000, min = 0.03, max = 0.05)
+profit_shock <- rbinom(10000, size = n_req, prob = p_shock) * (l - x_high) + n_req * x_high
+
+bind_rows(
+  tibble(model = "Independent Defaults (Fixed p = 4%)", profit_m = profit_ind / 1e6),
+  tibble(model = "Correlated Systemic Shock (p ~ Uniform 3% to 5%)", profit_m = profit_shock / 1e6)
+) |>
+  mutate(
+    zone = case_when(
+      profit_m < -10 ~ "Catastrophic Loss (< -$10M)",
+      profit_m < 0 ~ "Moderate Loss (-$10M to $0)",
+      TRUE ~ "Profitable (>= $0)"
+    ),
+    zone = factor(zone, levels = c(
+      "Catastrophic Loss (< -$10M)",
+      "Moderate Loss (-$10M to $0)",
+      "Profitable (>= $0)"
+    ))
+  ) |>
+  ggplot(aes(x = profit_m, fill = zone)) +
+  geom_histogram(bins = 55, boundary = 0, color = "white", alpha = 0.9) +
+  geom_vline(xintercept = c(-10, 0), linetype = "dashed", color = "grey25", linewidth = 0.6) +
+  facet_wrap(~ model, ncol = 1, scales = "free_y") +
+  scale_x_continuous(labels = label_dollar(suffix = "M")) +
+  scale_fill_manual(values = c(
+    "Catastrophic Loss (< -$10M)" = "#b22222",
+    "Moderate Loss (-$10M to $0)" = "#e07a5f",
+    "Profitable (>= $0)" = "#4c78a8"
+  )) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Why Diversification Failed When Mortgage Defaults Moved Together",
+    subtitle = "Shared ±1% default shocks lift loss risk from 1.3% to 34.7% and create a 24.3% risk of losing over $10M",
+    x = "Annual Bank Net Profit Across 22,163 Loans (Millions of Dollars)",
+    y = "Simulated Years (out of 10,000)",
+    fill = "Portfolio Outcome",
+    caption = "Source: Monte Carlo simulation (10,000 years, seed = 1) of 22,163 loans ($180K principal, 5% interest, $200K foreclosure loss)"
+  )
+```
+
+###
+
+Pooling `22,163` risky mortgages works like magic on paper when defaults are independent, yet the moment borrowers share exposure to the same housing cycle, `SE` stops shrinking as $1/\sqrt{n}$ and one in four years produces a catastrophic `\$10M+` loss.
+
+### Exercise 12
+
+Commit and push `analysis.qmd` with a clear commit message such as:
+
+```default
+Add mortgage default sampling model and systemic shock comparison plot
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: loan-defaults-and-the-independence-assumption-12
+#| echo: false
+learnr2::question(
+  "Commit and push analysis.qmd with a clear commit message such as: Add mortgage default sampling model and systemic shock comparison plot In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c7d8e9f Add mortgage default sampling model and systemic shock comparison plot
+a1b2c3d Add roulette sampling model and CLT normal approximation plot
+e4f5g6h Initial setup of analysis.qmd and .gitignore
+```
+
+###
+
+Your repository now documents both the power of the Central Limit Theorem for independent urn draws and the catastrophic tail risk that arises when real-world dependence violates its assumptions.
+
+## Summary
+
+This tutorial covered [Chapter 8: Sampling Models and the Central Limit Theorem](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/sampling-models-and-clt.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to build urn sampling models for roulette games and loan portfolios, apply the Central Limit Theorem to sums and sample averages, compare normal and Poisson approximations for skewed outcomes, and diagnose how systemic correlation breaks standard-error diversification.
+
+For the probability theory underlying urn models, the Central Limit Theorem, and Poisson approximations, read Chapters 4, 6, and 10 of Joseph K. Blitzstein and Jessica Hwang's [*Introduction to Probability*](https://projects.iq.harvard.edu/stat110/home) (2nd edition). For an institutional postmortem of correlated mortgage default risk in the 2007–2008 financial crisis, consult the Financial Crisis Inquiry Commission's [*Final Report of the National Commission on the Causes of the Financial and Economic Crisis in the United States*](https://www.govinfo.gov/app/details/GPO-FCIC).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/sampling-models-and-clt/blob/main/analysis.qmd`.
+
+###
+
+Your finished `analysis.qmd` pairs a casino roulette Central Limit Theorem demonstration with a mortgage-portfolio stress test contrasting independent defaults against correlated macroeconomic shocks.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/sampling-models-and-clt/`.
+
+###
+
+In the next chapter, you will turn sampling models around to estimate unknown population parameters from observed data and construct confidence intervals using the Central Limit Theorem.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "sampling-models-and-clt")
+```

@@ -1,0 +1,1217 @@
+---
+title: "The Linear Model Framework"
+subtitle: "Least squares estimation, sampling distributions of regression coefficients, residual diagnostics, and measurement error models."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 16
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(HistData)
+library(broom)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 16: The Linear Model Framework](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/linear-model-framework.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to estimate linear model parameters via least squares, quantify the sampling variability of regression coefficients and predictions, check model assumptions with residual diagnostics, and fit polynomial and harmonic measurement error models.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `linear-model-framework`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"The Linear Model Framework"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named linear-model-framework. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"The Linear Model Framework\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+In the linear model framework, *linear* does not mean that a relationship must be a straight line—it means the conditional expectation is a linear combination of known predictors multiplied by unknown parameters $\beta_0, \beta_1, \dots, \beta_p$ plus an unexplained error term $\varepsilon$.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[HistData](https://friendly.github.io/HistData/)**, and **[broom](https://broom.tidymodels.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, HistData, and broom, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(HistData)
+library(broom)
+```
+
+###
+
+Together these packages provide Galton's historical family height records (`GaltonFamilies`), Galileo's simulated falling-object measurements, and tidy summaries for linear model coefficients, confidence intervals, and observation-level residuals.
+
+## Least Squares and Sampling Variability
+
+When we model son heights $Y_i$ from father heights $x_i$ as $Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$, the *least squares estimates* (LSE) $\hat{\beta}_0$ and $\hat{\beta}_1$ minimize the residual sum of squares $\text{RSS} = \sum_{i=1}^n \{y_i - (\beta_0 + \beta_1 x_i)\}^2$. Because the observed outcomes $Y_i$ are random variables, $\hat{\beta}_0$, $\hat{\beta}_1$, and the fitted predictions $\hat{y}_i$ are random variables with quantifiable standard errors.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that filters `GaltonFamilies` to male children, randomly samples one son per `family` with random seed `1983`, keeps `father` and `son` (renamed from `childHeight`), and summarizes the sample size `n`, mean and standard deviation of `father` and `son` heights, and sample correlation `r`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that filters GaltonFamilies to male children, randomly samples one son per family with random seed 1983, keeps father and son (renamed from childHeight), and summarizes the sample size n, mean and standard deviation of father and son heights, and sample correlation r. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-1-answer
+#| echo: true
+set.seed(1983)
+galton <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+galton |>
+  summarize(
+    n = n(),
+    mean_father = mean(father),
+    sd_father = sd(father),
+    mean_son = mean(son),
+    sd_son = sd(son),
+    r = cor(father, son)
+  )
+```
+
+###
+
+Across the `179` sampled families, fathers average `69.1` inches (`SD = 2.55`) and sons average `69.2` inches (`SD = 2.72`), with a moderate positive correlation of $r = 0.430$.
+
+### Exercise 2
+
+Replace the code in that chunk so that, using the same `179`-family `galton` sample (seed `1983`), it evaluates the residual sum of squares $\sum \{y_i - (\beta_0 + \beta_1 x_i)\}^2$ across candidate slopes `beta1` from `0.40` to `0.90` in steps of `0.05` while holding the intercept `beta0` fixed at `25`, sorted from smallest to largest `rss` and showing the top six rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, using the same 179-family galton sample (seed 1983), it evaluates the residual sum of squares across candidate slopes beta1 from 0.40 to 0.90 in steps of 0.05 while holding the intercept beta0 fixed at 25, sorted from smallest to largest rss and showing the top six rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-2-answer
+#| echo: true
+set.seed(1983)
+galton <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+tibble(beta1 = seq(0.40, 0.90, by = 0.05)) |>
+  rowwise() |>
+  mutate(rss = sum((galton$son - (25 + beta1 * galton$father))^2)) |>
+  ungroup() |>
+  arrange(rss) |>
+  slice_head(n = 6)
+```
+
+###
+
+When $\beta_0$ is pinned at an arbitrary value of `25`, the residual sum of squares reaches a conditional minimum of `1,206` near `beta1 = 0.65`, rising steeply to `2,431` at `0.60` and `4,259` at `0.70`—yet calculus optimizes $\beta_0$ and $\beta_1$ jointly to achieve an even lower RSS.
+
+### Exercise 3
+
+Replace the code in that chunk so that, on the `179`-family `galton` sample (seed `1983`), it fits both the uncentered linear regression of `son` on `father` and the mean-centered linear regression of `son` on `father_centered` (`father` minus its sample mean), returning a combined table of `model`, `term`, `estimate`, `std.error`, `statistic`, `p.value`, `conf.low`, and `conf.high` with 95% confidence intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, on the 179-family galton sample (seed 1983), it fits both the uncentered linear regression of son on father and the mean-centered linear regression of son on father_centered (father minus its sample mean), returning a combined table of model, term, estimate, std.error, statistic, p.value, conf.low, and conf.high with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-3-answer
+#| echo: true
+set.seed(1983)
+galton <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+uncentered_fit <- lm(son ~ father, data = galton)
+centered_fit <- galton |>
+  mutate(father_centered = father - mean(father)) |>
+  lm(son ~ father_centered, data = _)
+
+bind_rows(
+  tidy(uncentered_fit, conf.int = TRUE) |> mutate(model = "Uncentered"),
+  tidy(centered_fit, conf.int = TRUE) |> mutate(model = "Centered")
+) |>
+  select(model, term, estimate, std.error, statistic, p.value, conf.low, conf.high)
+```
+
+###
+
+Joint least squares estimates a slope of $\hat{\beta}_1 = 0.459$ inches per inch (`SE = 0.0724`, 95% CI `[0.316, 0.602]`) in both parameterizations, while centering `father` transforms the intercept from an uninterpretable `37.5` inches (`SE = 5.01`) for a zero-height father into `69.2` inches (`SE = 0.184`), the predicted height of an average father's son.
+
+### Exercise 4
+
+To see that least squares estimates are random variables, treat the `179`-family `galton` dataset (seed `1983`) as a population and run a Monte Carlo simulation with random seed `1` across `2,000` resamples of size `25` drawn with replacement. Replace the code in that chunk so that it fits `son` on `father` in each resample and summarizes the mean and standard deviation of `beta_0` and `beta_1` along with their correlation `cor_b0_b1`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-4
+#| echo: false
+learnr2::question(
+  "To see that least squares estimates are random variables, treat the 179-family galton dataset (seed 1983) as a population and run a Monte Carlo simulation with random seed 1 across 2,000 resamples of size 25 drawn with replacement. Replace the code in that chunk so that it fits son on father in each resample and summarizes the mean and standard deviation of beta_0 and beta_1 along with their correlation cor_b0_b1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-4-answer
+#| echo: true
+set.seed(1983)
+galton <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+set.seed(1)
+lse_sim <- map(1:2000, \(rep_id) {
+  smpl <- galton |> slice_sample(n = 25, replace = TRUE)
+  coefs <- coef(lm(son ~ father, data = smpl))
+  tibble(rep = rep_id, beta_0 = coefs[[1]], beta_1 = coefs[[2]])
+}) |>
+  list_rbind()
+
+lse_sim |>
+  summarize(
+    mean_b0 = mean(beta_0),
+    sd_b0 = sd(beta_0),
+    mean_b1 = mean(beta_1),
+    sd_b1 = sd(beta_1),
+    cor_b0_b1 = cor(beta_0, beta_1)
+  )
+```
+
+###
+
+Across `2,000` samples of size `25`, $\hat{\beta}_0$ and $\hat{\beta}_1$ center near the full-data parameters (`37.1` and `0.464`) with Monte Carlo standard errors of `13.1` and `0.189` and an extreme negative correlation of `-0.999` because steeper lines pivoting near `69.1` inches must cross zero much lower.
+
+### Exercise 5
+
+Replace the code in that chunk so that it draws a single random sample of size `25` with replacement from `galton` (using seed `1983` for `galton` and seed `1` for the sample), fits `son` on `father`, and displays the tidy coefficient table including 95% confidence intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it draws a single random sample of size 25 with replacement from galton (using seed 1983 for galton and seed 1 for the sample), fits son on father, and displays the tidy coefficient table including 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-5-answer
+#| echo: true
+set.seed(1983)
+galton <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+set.seed(1)
+galton |>
+  slice_sample(n = 25, replace = TRUE) |>
+  lm(son ~ father, data = _) |>
+  tidy(conf.int = TRUE)
+```
+
+###
+
+From just `25` observations (`23` residual degrees of freedom), theory-based standard errors (`17.5` for the intercept and `0.252` for the slope) reflect the heavy sampling noise seen in our simulation, leaving $\hat{\beta}_1 = 0.427$ with a wide 95% confidence interval (`[-0.0942, 0.948]`, $p = 0.104$) that includes zero.
+
+### Exercise 6
+
+Predicted values $\hat{y} = \hat{\beta}_0 + \hat{\beta}_1 x$ are also random variables whose precision depends on how far $x$ sits from $\bar{x}$. Replace the code in that chunk so that it fits `son` on `father` using all `179` families in `galton` (seed `1983`) and computes predicted values `.fitted`, standard errors `.se.fit`, and 95% confidence bounds (`.lower` and `.upper`) at `father` heights of `64`, `69`, and `74` inches. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-6
+#| echo: false
+learnr2::question(
+  "Predicted values y_hat = beta_0_hat + beta_1_hat * x are also random variables whose precision depends on how far x sits from x_bar. Replace the code in that chunk so that it fits son on father using all 179 families in galton (seed 1983) and computes predicted values .fitted, standard errors .se.fit, and 95% confidence bounds (.lower and .upper) at father heights of 64, 69, and 74 inches. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-6-answer
+#| echo: true
+set.seed(1983)
+galton <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+lm(son ~ father, data = galton) |>
+  augment(
+    newdata = tibble(father = c(64, 69, 74)),
+    se_fit = TRUE,
+    interval = "confidence"
+  )
+```
+
+###
+
+At `69` inches—almost identical to the sample mean father height—the predicted mean son height `69.1` inches has `.se.fit = 0.184` (`[68.8, 69.5]`), whereas five inches out at `64` or `74` inches slope uncertainty amplifies `.se.fit` more than twofold to `0.412` and `0.400` inches.
+
+### Exercise 7
+
+Now test whether height inheritance slopes differ across all four parent-child sex combinations. Replace the code in that chunk so that, starting from `GaltonFamilies` with random seed `1`, it samples one child per `family` and `gender`, pivots `father` and `mother` into `parent` and `parent_height`, forms `pair` (`"father_son"`, `"father_daughter"`, `"mother_daughter"`, `"mother_son"`), fits `childHeight` on `parent_height` within each `pair`, and returns the slope `estimate`, `std.error`, `statistic`, `p.value`, `conf.low`, and `conf.high` sorted by descending `estimate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-7
+#| echo: false
+learnr2::question(
+  "Now test whether height inheritance slopes differ across all four parent-child sex combinations. Replace the code in that chunk so that, starting from GaltonFamilies with random seed 1, it samples one child per family and gender, pivots father and mother into parent and parent_height, forms pair (\"father_son\", \"father_daughter\", \"mother_daughter\", \"mother_son\"), fits childHeight on parent_height within each pair, and returns the slope estimate, std.error, statistic, p.value, conf.low, and conf.high sorted by descending estimate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-7-answer
+#| echo: true
+set.seed(1)
+GaltonFamilies |>
+  slice_sample(n = 1, by = c(family, gender)) |>
+  pivot_longer(c(father, mother), names_to = "parent", values_to = "parent_height") |>
+  mutate(
+    child = if_else(gender == "female", "daughter", "son"),
+    pair = paste(parent, child, sep = "_")
+  ) |>
+  nest(data = -pair) |>
+  mutate(
+    tidied = map(data, \(d) tidy(lm(childHeight ~ parent_height, data = d), conf.int = TRUE))
+  ) |>
+  unnest(tidied) |>
+  filter(term == "parent_height") |>
+  select(pair, estimate, std.error, statistic, p.value, conf.low, conf.high) |>
+  arrange(desc(estimate))
+```
+
+###
+
+Estimated slopes range from `0.433` (`[0.299, 0.567]`) for `father_son` and `0.423` (`[0.305, 0.541]`) for `father_daughter` down to `0.380` (`[0.231, 0.529]`) for `mother_daughter` and `0.312` (`[0.159, 0.466]`) for `mother_son`, with every 95% confidence interval overlapping across `0.305` to `0.466`.
+
+### Exercise 8
+
+Because selecting one child of each sex per family introduces random sampling variability, check how much the four parent-child correlations fluctuate across repeated draws. Replace the code in that chunk so that, with random seed `1`, it repeats the one-child-per-family-and-gender sampling `200` times and summarizes `mean_r`, `sd_r`, and the 5th and 95th percentiles (`q05` and `q95`) of the correlation for each `pair`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-8
+#| echo: false
+learnr2::question(
+  "Because selecting one child of each sex per family introduces random sampling variability, check how much the four parent-child correlations fluctuate across repeated draws. Replace the code in that chunk so that, with random seed 1, it repeats the one-child-per-family-and-gender sampling 200 times and summarizes mean_r, sd_r, and the 5th and 95th percentiles (q05 and q95) of the correlation for each pair. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-8-answer
+#| echo: true
+set.seed(1)
+map(1:200, \(b) {
+  GaltonFamilies |>
+    slice_sample(n = 1, by = c(family, gender)) |>
+    pivot_longer(c(father, mother), names_to = "parent", values_to = "parent_height") |>
+    mutate(
+      child = if_else(gender == "female", "daughter", "son"),
+      pair = paste(parent, child, sep = "_")
+    ) |>
+    summarize(r = cor(parent_height, childHeight), .by = pair)
+}) |>
+  list_rbind() |>
+  summarize(
+    mean_r = mean(r),
+    sd_r = sd(r),
+    q05 = quantile(r, 0.05),
+    q95 = quantile(r, 0.95),
+    .by = pair
+  ) |>
+  arrange(pair)
+```
+
+###
+
+Even within the exact same `GaltonFamilies` dataset, randomly picking one son or daughter per family shifts correlations with a standard deviation around `0.036` to `0.043`—for instance, `mother_son` correlations span `0.237` to `0.379` across the middle 90% of draws.
+
+### Exercise 9
+
+Replace the code in that chunk so that it plots `son` height on the y-axis against `father` height on the x-axis for the `179`-family `galton` sample (seed `1983`) with semi-transparent points and an ordinary least squares smooth line including its 95% confidence ribbon. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: least-squares-and-sampling-variability-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots son height on the y-axis against father height on the x-axis for the 179-family galton sample (seed 1983) with semi-transparent points and an ordinary least squares smooth line including its 95% confidence ribbon. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of son height versus father height in inches for 179 Galton families with a fitted least squares regression line and shaded 95% confidence band. Son heights climb by about 0.46 inches per inch of father height, and the shaded band is narrowest near the mean father height of 69.1 inches and flares wider toward 63 and 75 inches."
+set.seed(1983)
+GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight) |>
+  ggplot(aes(x = father, y = son)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", formula = y ~ x)
+```
+
+###
+
+The shaded confidence band visually confirms our earlier `.se.fit` calculation: uncertainty in the conditional mean $\hat{y}$ pinches tightest at $\bar{x} = 69.1$ inches and flares outward at the extremes where fewer fathers are observed.
+
+### Exercise 10
+
+Replace the code in that chunk so that it plots the estimated regression slopes and 95% confidence intervals across the four parent-child sex pairs from Exercise 7 (seed `1`), placing the slope estimate and horizontal error bar on the x-axis and `pair` on the y-axis. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: least-squares-and-sampling-variability-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots the estimated regression slopes and 95% confidence intervals across the four parent-child sex pairs from Exercise 7 (seed 1), placing the slope estimate and horizontal error bar on the x-axis and pair on the y-axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-10-answer
+#| echo: true
+#| fig-alt: "Horizontal point-and-interval plot of least squares regression slopes and 95% confidence intervals for four parent-child pairs in GaltonFamilies. Point estimates lie between 0.31 and 0.43 inches per inch, and all four horizontal 95% confidence intervals overlap substantially between 0.31 and 0.47."
+set.seed(1)
+GaltonFamilies |>
+  slice_sample(n = 1, by = c(family, gender)) |>
+  pivot_longer(c(father, mother), names_to = "parent", values_to = "parent_height") |>
+  mutate(
+    child = if_else(gender == "female", "daughter", "son"),
+    pair = paste(parent, child, sep = "_")
+  ) |>
+  nest(data = -pair) |>
+  mutate(
+    tidied = map(data, \(d) tidy(lm(childHeight ~ parent_height, data = d), conf.int = TRUE))
+  ) |>
+  unnest(tidied) |>
+  filter(term == "parent_height") |>
+  ggplot(aes(x = estimate, y = pair, xmin = conf.low, xmax = conf.high)) +
+  geom_pointrange()
+```
+
+###
+
+Plotting all four intervals side by side shows immediately that apparent correlation differences between mothers and fathers sit comfortably inside random sampling uncertainty.
+
+### Exercise 11
+
+Improve the parent-child regression slope plot into a publication-ready graphic. Replace snake_case pair names with clean labels (`"Father – Son"`, `"Father – Daughter"`, `"Mother – Daughter"`, `"Mother – Son"`) ordered by estimated slope, add a dashed vertical reference line at the unweighted average slope across the four pairs, set the x-axis to start at `0`, apply a minimal theme, and add a clear title, subtitle noting that overlapping 95% confidence intervals (`0.31` to `0.43` in/in) are consistent with sex-independent height inheritance, axis labels, and a source caption citing `HistData::GaltonFamilies`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: least-squares-and-sampling-variability-11
+#| echo: false
+learnr2::question(
+  "Improve the parent-child regression slope plot into a publication-ready graphic. Replace snake_case pair names with clean labels (\"Father – Son\", \"Father – Daughter\", \"Mother – Daughter\", \"Mother – Son\") ordered by estimated slope, add a dashed vertical reference line at the unweighted average slope across the four pairs, set the x-axis to start at 0, apply a minimal theme, and add a clear title, subtitle noting that overlapping 95% confidence intervals (0.31 to 0.43 in/in) are consistent with sex-independent height inheritance, axis labels, and a source caption citing HistData::GaltonFamilies. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: least-squares-and-sampling-variability-11-answer
+#| echo: true
+#| fig-alt: "Polished horizontal point-and-interval chart of parent-child height regression slopes and 95% confidence intervals ordered from Mother – Son (0.31) up to Father – Son (0.43), with a dashed vertical line at the mean slope of 0.39 inches per inch. Every 95% confidence interval crosses the 0.39 reference line, supporting consistent linear height inheritance across parent and child sexes."
+set.seed(1)
+pair_ci <- GaltonFamilies |>
+  slice_sample(n = 1, by = c(family, gender)) |>
+  pivot_longer(c(father, mother), names_to = "parent", values_to = "parent_height") |>
+  mutate(
+    child = if_else(gender == "female", "Daughter", "Son"),
+    parent_label = if_else(parent == "father", "Father", "Mother"),
+    pair_label = paste(parent_label, child, sep = " – ")
+  ) |>
+  nest(data = -pair_label) |>
+  mutate(
+    tidied = map(data, \(d) tidy(lm(childHeight ~ parent_height, data = d), conf.int = TRUE))
+  ) |>
+  unnest(tidied) |>
+  filter(term == "parent_height") |>
+  mutate(pair_label = fct_reorder(pair_label, estimate))
+
+pair_ci |>
+  ggplot(aes(x = estimate, y = pair_label, xmin = conf.low, xmax = conf.high)) +
+  geom_vline(xintercept = mean(pair_ci$estimate), linetype = "dashed", color = "gray45") +
+  geom_pointrange(color = "#1b6ca8", linewidth = 0.8, size = 0.6) +
+  scale_x_continuous(limits = c(0, 0.65)) +
+  theme_minimal() +
+  labs(
+    title = "Height Inheritance Slopes Across Parent-Child Sex Pairs",
+    subtitle = "Overlapping 95% CIs (slopes 0.31 to 0.43 in/in) cross the 0.39 mean slope, consistent with sex-independent inheritance",
+    x = "Least Squares Slope (Child Inches per Parent Inch)",
+    y = NULL,
+    caption = "Source: HistData::GaltonFamilies (one randomly sampled son and daughter per family, seed = 1)"
+  )
+```
+
+###
+
+Every 95% confidence interval crosses the `0.39` inch-per-inch mean reference line, illustrating why point-estimate differences must always be judged alongside their sampling standard errors.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Estimate Galton linear models and sampling uncertainty
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: least-squares-and-sampling-variability-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Estimate Galton linear models and sampling uncertainty In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c81f2 (HEAD -> main, origin/main) Estimate Galton linear models and sampling uncertainty
+18c4d90 Initial commit
+```
+
+###
+
+Fitting a linear model produces standard errors and $p$-values even when the model is badly misspecified, so the second half of this tutorial pairs residual diagnostics with nonlinear physical and environmental curves expressed as linear models.
+
+## Diagnostics and Measurement Error Models
+
+Residuals $r_i = y_i - \hat{y}_i$ estimate the unobserved errors $\varepsilon_i$ and let us verify linearity, constant error variance, normality, and absence of high-leverage outliers. Historically, least squares arose in *measurement error models* such as $Y_i = \beta_0 + \beta_1 t_i + \beta_2 t_i^2 + \varepsilon_i$, which remain linear models because known transformations like $t_i^2$, $\sin(2\pi t_i / 12)$, and $\cos(2\pi t_i / 12)$ enter as linear combinations of the unknown $\beta$ parameters.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that fits `son` on `father` using the `179`-family `galton` dataset (seed `1983`), extracts observation-level diagnostics, and summarizes `mean_resid`, `sd_resid`, the correlation `cor_fitted_resid` between `.fitted` and `.resid`, the maximum absolute standardized residual `max_abs_std_resid`, and the proportion of standardized residuals within $\pm 2$ (`pct_within_2sd`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that fits son on father using the 179-family galton dataset (seed 1983), extracts observation-level diagnostics, and summarizes mean_resid, sd_resid, the correlation cor_fitted_resid between .fitted and .resid, the maximum absolute standardized residual max_abs_std_resid, and the proportion of standardized residuals within +/- 2 (pct_within_2sd). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-1-answer
+#| echo: true
+set.seed(1983)
+galton <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+lm(son ~ father, data = galton) |>
+  augment() |>
+  summarize(
+    mean_resid = mean(.resid),
+    sd_resid = sd(.resid),
+    cor_fitted_resid = cor(.fitted, .resid),
+    max_abs_std_resid = max(abs(.std.resid)),
+    pct_within_2sd = mean(abs(.std.resid) <= 2)
+  )
+```
+
+###
+
+Ordinary least squares with an intercept guarantees algebraically that residuals have mean zero (`-5.95e-15`) and zero linear correlation with fitted values (`-6.73e-16`), while `96.6%` of standardized residuals fall within $\pm 2$—closely matching the `95.4%` benchmark of a normal distribution (`SD = 2.45` inches).
+
+### Exercise 2
+
+Because `cor(.fitted, .resid)` is always zero by least squares algebra, numerical summaries alone cannot detect curvature or outliers. Replace the code in that chunk so that it reshapes the built-in `anscombe` quartet into `Set 1` through `Set 4`, fits `y` on `x` within each `set`, and returns a four-row summary of the slope `estimate`, `std.error`, `p.value`, `r.squared`, and residual standard error `sigma`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-2
+#| echo: false
+learnr2::question(
+  "Because cor(.fitted, .resid) is always zero by least squares algebra, numerical summaries alone cannot detect curvature or outliers. Replace the code in that chunk so that it reshapes the built-in anscombe quartet into Set 1 through Set 4, fits y on x within each set, and returns a four-row summary of the slope estimate, std.error, p.value, r.squared, and residual standard error sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-2-answer
+#| echo: true
+anscombe_fits <- anscombe |>
+  mutate(obs = row_number()) |>
+  pivot_longer(
+    -obs,
+    names_to = c(".value", "set"),
+    names_pattern = "([xy])([1-4])"
+  ) |>
+  mutate(set = paste("Set", set)) |>
+  nest(data = -set) |>
+  mutate(
+    fit = map(data, \(d) lm(y ~ x, data = d)),
+    coefs = map(fit, tidy),
+    stats = map(fit, glance)
+  )
+
+anscombe_fits |>
+  unnest(coefs) |>
+  filter(term == "x") |>
+  left_join(
+    anscombe_fits |> unnest(stats) |> select(set, r.squared, sigma),
+    by = "set"
+  ) |>
+  select(set, estimate, std.error, p.value, r.squared, sigma)
+```
+
+###
+
+All four datasets produce virtually identical regression output: slope `0.500`, standard error `0.118`, $p = 0.0022$, $R^2 = 0.666$ to `0.667`, and residual standard error $\hat{\sigma} = 1.24$.
+
+### Exercise 3
+
+Replace the code in that chunk so that it augments the four `anscombe` fits and summarizes within each `set` the largest absolute residual `max_abs_resid`, highest leverage `max_hat`, and largest Cook's distance `max_cooksd` (ignoring missing Cook's values when leverage equals `1`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it augments the four anscombe fits and summarizes within each set the largest absolute residual max_abs_resid, highest leverage max_hat, and largest Cook's distance max_cooksd (ignoring missing Cook's values when leverage equals 1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-3-answer
+#| echo: true
+anscombe |>
+  mutate(obs = row_number()) |>
+  pivot_longer(
+    -obs,
+    names_to = c(".value", "set"),
+    names_pattern = "([xy])([1-4])"
+  ) |>
+  mutate(set = paste("Set", set)) |>
+  nest(data = -set) |>
+  mutate(aug = map(data, \(d) augment(lm(y ~ x, data = d)))) |>
+  unnest(aug) |>
+  summarize(
+    max_abs_resid = max(abs(.resid)),
+    max_hat = max(.hat),
+    max_cooksd = max(.cooksd, na.rm = TRUE),
+    .by = set
+  )
+```
+
+###
+
+Observation-level diagnostics expose what the summary table hid: `Set 3` harbors a severe vertical outlier (`max_abs_resid = 3.24`, Cook's $D = 1.39$), while `Set 4` has a single extreme predictor value with maximum possible leverage (`max_hat = 1.00`) that single-handedly dictates the fitted slope.
+
+### Exercise 4
+
+Replace the code in that chunk so that it plots residuals `.resid` on the y-axis against fitted values `.fitted` on the x-axis across the four `anscombe` datasets in a $2 \times 2$ faceted grid, adding a dashed horizontal reference line at `0`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots residuals .resid on the y-axis against fitted values .fitted on the x-axis across the four anscombe datasets in a 2 x 2 faceted grid, adding a dashed horizontal reference line at 0. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-4-answer
+#| echo: true
+#| fig-alt: "Two-by-two faceted scatterplot of residuals versus fitted values across Set 1 through Set 4 of Anscombe's quartet with dashed zero lines. Only Set 1 shows unstructured scatter around zero, whereas Set 2 forms a smooth inverted arch, Set 3 shows a tilted line pulled by an outlier at +3.24, and Set 4 stacks ten vertical points at fitted value 7.0 plus one isolated point at fitted value 12.5 with zero residual."
+anscombe |>
+  mutate(obs = row_number()) |>
+  pivot_longer(
+    -obs,
+    names_to = c(".value", "set"),
+    names_pattern = "([xy])([1-4])"
+  ) |>
+  mutate(set = paste("Set", set)) |>
+  nest(data = -set) |>
+  mutate(aug = map(data, \(d) augment(lm(y ~ x, data = d)))) |>
+  unnest(aug) |>
+  ggplot(aes(x = .fitted, y = .resid)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray50") +
+  geom_point(size = 2) +
+  facet_wrap(~ set)
+```
+
+###
+
+Only `Set 1` exhibits the structureless residual cloud assumed by a straight-line model—`Set 2` is an exact quadratic curve that calls for adding an $x^2$ term rather than discarding the linear model framework.
+
+### Exercise 5
+
+Turn to Galileo's Tower of Pisa measurement error experiment. Replace the code in that chunk so that, with random seed `1`, it simulates a falling object drop from **dslabs** and displays all rows as a tibble showing elapsed `time` (seconds), exact `distance` (meters), and noisy `observed_distance` (meters). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-5
+#| echo: false
+learnr2::question(
+  "Turn to Galileo's Tower of Pisa measurement error experiment. Replace the code in that chunk so that, with random seed 1, it simulates a falling object drop from dslabs and displays all rows as a tibble showing elapsed time (seconds), exact distance (meters), and noisy observed_distance (meters). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-5-answer
+#| echo: true
+set.seed(1)
+rfalling_object() |>
+  as_tibble()
+```
+
+###
+
+Over `14` measurements spaced every `0.25` seconds from `0` to `3.25` seconds, true height accelerates downward from the Tower of Pisa's `55.9` meters to `4.10` meters while instrument and observer noise perturbs `observed_distance` (`55.2` down to `1.89` meters).
+
+### Exercise 6
+
+Even though distance follows a parabola in time, $Y_i = \beta_0 + \beta_1 t_i + \beta_2 t_i^2 + \varepsilon_i$ is a linear model in $(\beta_0, \beta_1, \beta_2)$. Replace the code in that chunk so that, using the simulated drop from random seed `1`, it adds `time_sq` (`time^2`), fits `observed_distance` on `time` and `time_sq` by least squares, and outputs the tidy parameter estimates, standard errors, $t$-statistics, $p$-values, and 95% confidence intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-6
+#| echo: false
+learnr2::question(
+  "Even though distance follows a parabola in time, Y_i = beta_0 + beta_1 * t_i + beta_2 * t_i^2 + epsilon_i is a linear model in (beta_0, beta_1, beta_2). Replace the code in that chunk so that, using the simulated drop from random seed 1, it adds time_sq (time^2), fits observed_distance on time and time_sq by least squares, and outputs the tidy parameter estimates, standard errors, t-statistics, p-values, and 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-6-answer
+#| echo: true
+set.seed(1)
+rfalling_object() |>
+  mutate(time_sq = time^2) |>
+  lm(observed_distance ~ time + time_sq, data = _) |>
+  tidy(conf.int = TRUE)
+```
+
+###
+
+Least squares recovers $\hat{\beta}_0 = 55.2$ meters (`95% CI [53.8, 56.5]`, bracketing the `55.86` m Tower of Pisa height), an initial velocity $\hat{\beta}_1 = 1.82$ m/s whose 95% CI `[-0.151, 3.79]` ($p = 0.067$) contains `0` for an object dropped from rest, and strong quadratic acceleration $\hat{\beta}_2 = -5.51$ m/s² ($p = 3.62 \times 10^{-10}$).
+
+### Exercise 7
+
+Under Galileo and Newton's trajectory $d(t) = h_0 + v_0 t - \frac{1}{2} g t^2$, gravitational acceleration equals $g = -2 \beta_2$. Replace the code in that chunk so that, from the seed `1` quadratic fit, it compares each physical quantity (`"Initial height h0 (m)"`, `"Initial velocity v0 (m/s)"`, and `"Gravity g = -2 * beta2 (m/s^2)"`) with its true value (`55.86`, `0`, and `9.8`), least squares `estimate`, and 95% confidence bounds (`conf_low` and `conf_high`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-7
+#| echo: false
+learnr2::question(
+  "Under Galileo and Newton's trajectory d(t) = h_0 + v_0 * t - 0.5 * g * t^2, gravitational acceleration equals g = -2 * beta_2. Replace the code in that chunk so that, from the seed 1 quadratic fit, it compares each physical quantity (\"Initial height h0 (m)\", \"Initial velocity v0 (m/s)\", and \"Gravity g = -2 * beta2 (m/s^2)\") with its true value (55.86, 0, and 9.8), least squares estimate, and 95% confidence bounds (conf_low and conf_high). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-7-answer
+#| echo: true
+set.seed(1)
+fall_coefs <- rfalling_object() |>
+  mutate(time_sq = time^2) |>
+  lm(observed_distance ~ time + time_sq, data = _) |>
+  tidy(conf.int = TRUE)
+
+tibble(
+  quantity = c(
+    "Initial height h0 (m)",
+    "Initial velocity v0 (m/s)",
+    "Gravity g = -2 * beta2 (m/s^2)"
+  ),
+  true_value = c(55.86, 0, 9.8),
+  estimate = c(fall_coefs$estimate[1], fall_coefs$estimate[2], -2 * fall_coefs$estimate[3]),
+  conf_low = c(fall_coefs$conf.low[1], fall_coefs$conf.low[2], -2 * fall_coefs$conf.high[3]),
+  conf_high = c(fall_coefs$conf.high[1], fall_coefs$conf.high[2], -2 * fall_coefs$conf.low[3])
+)
+```
+
+###
+
+With just `14` noisy stopwatch-and-position readings ($\hat{\sigma} = 0.896$ m), $\hat{g} = 11.0$ m/s² (`95% CI [9.85, 12.2]`) lands right beside Earth's `9.8` m/s² constant—and remember that 95% confidence intervals miss the true parameter in roughly 1 out of 20 independent experiments.
+
+### Exercise 8
+
+Periodic seasonal cycles can also be turned into linear models: although $y_i = \mu + A \sin(2\pi t_i / 12 + \phi) + \varepsilon_i$ is nonlinear in the phase shift $\phi$, the trigonometric identity rewrites it as the linear model $y_i = \beta_0 + \beta_1 \sin(2\pi t_i / 12) + \beta_2 \cos(2\pi t_i / 12) + \varepsilon_i$. Replace the code in that chunk so that it converts the built-in Mauna Loa `co2` monthly time series into a tibble (`month_index`, decimal `year`, and `ppm`), takes the first `12` months (`1959`), and fits `ppm` on `sin_term` ($\sin(2\pi t_i / 12)$) and `cos_term` ($\cos(2\pi t_i / 12)$), returning the tidy estimates and 95% confidence intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-8
+#| echo: false
+learnr2::question(
+  "Periodic seasonal cycles can also be turned into linear models: although y_i = mu + A * sin(2 * pi * t_i / 12 + phi) + epsilon_i is nonlinear in the phase shift phi, the trigonometric identity rewrites it as the linear model y_i = beta_0 + beta_1 * sin(2 * pi * t_i / 12) + beta_2 * cos(2 * pi * t_i / 12) + epsilon_i. Replace the code in that chunk so that it converts the built-in Mauna Loa co2 monthly time series into a tibble (month_index, decimal year, and ppm), takes the first 12 months (1959), and fits ppm on sin_term (sin(2 * pi * t_i / 12)) and cos_term (cos(2 * pi * t_i / 12)), returning the tidy estimates and 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-8-answer
+#| echo: true
+tibble(
+  month_index = seq_along(co2),
+  year = as.numeric(time(co2)),
+  ppm = as.numeric(co2)
+) |>
+  slice_head(n = 12) |>
+  mutate(
+    sin_term = sin(2 * pi * month_index / 12),
+    cos_term = cos(2 * pi * month_index / 12)
+  ) |>
+  lm(ppm ~ sin_term + cos_term, data = _) |>
+  tidy(conf.int = TRUE)
+```
+
+###
+
+In 1959 alone, the linear harmonic model centers at `316` ppm with $\hat{\beta}_1 = 1.55$ ($p = 0.00036$) and $\hat{\beta}_2 = -1.30$ ($p = 0.00123$), capturing `85.3%` of monthly variance ($\hat{\sigma} = 0.685$ ppm) with an implied seasonal amplitude $\sqrt{1.55^2 + (-1.30)^2} = 2.02$ ppm driven by Northern Hemisphere plant growth and decay.
+
+### Exercise 9
+
+Now extend that harmonic measurement error model across all `468` months of `co2` (`1959` to `1997`) by comparing a linear trend against a parabolic (quadratic) trend in elapsed years `t_years = (month_index - 1) / 12`. Replace the code in that chunk so that it fits both `"Linear + Seasonal"` (`t_years + sin_term + cos_term`) and `"Quadratic + Seasonal"` (`t_years + t_years_sq + sin_term + cos_term`) and compares their `r.squared`, residual standard error `sigma`, and `AIC`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-9
+#| echo: false
+learnr2::question(
+  "Now extend that harmonic measurement error model across all 468 months of co2 (1959 to 1997) by comparing a linear trend against a parabolic (quadratic) trend in elapsed years t_years = (month_index - 1) / 12. Replace the code in that chunk so that it fits both \"Linear + Seasonal\" (t_years + sin_term + cos_term) and \"Quadratic + Seasonal\" (t_years + t_years_sq + sin_term + cos_term) and compares their r.squared, residual standard error sigma, and AIC. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-9-answer
+#| echo: true
+co2_tbl <- tibble(
+  month_index = seq_along(co2),
+  year = as.numeric(time(co2)),
+  ppm = as.numeric(co2)
+) |>
+  mutate(
+    t_years = (month_index - 1) / 12,
+    t_years_sq = t_years^2,
+    sin_term = sin(2 * pi * month_index / 12),
+    cos_term = cos(2 * pi * month_index / 12)
+  )
+
+bind_rows(
+  glance(lm(ppm ~ t_years + sin_term + cos_term, data = co2_tbl)) |>
+    mutate(model = "Linear + Seasonal"),
+  glance(lm(ppm ~ t_years + t_years_sq + sin_term + cos_term, data = co2_tbl)) |>
+    mutate(model = "Quadratic + Seasonal")
+) |>
+  select(model, r.squared, sigma, AIC)
+```
+
+###
+
+Adding the quadratic acceleration term ($\hat{\beta}_{\text{sq}} = 0.0128$ ppm/yr², $t = 34.5$) raises $R^2$ from `0.987` to `0.996`, nearly halves the residual standard error from `1.71` ppm down to `0.907` ppm, and slashes `AIC` by `595` points (`1,838` to `1,243`).
+
+### Exercise 10
+
+Replace the code in that chunk so that it plots observed monthly `ppm` as points and the `.fitted` trajectory from the `"Quadratic + Seasonal"` linear model as a line across `year` (`1959` to `1998`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots observed monthly ppm as points and the .fitted trajectory from the \"Quadratic + Seasonal\" linear model as a line across year (1959 to 1998). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-10-answer
+#| echo: true
+#| fig-alt: "Time-series plot of 468 monthly Mauna Loa atmospheric CO2 concentrations from 1959 to 1998 with observed points and the fitted quadratic-plus-harmonic linear model curve. Concentrations climb with upward curvature from roughly 315 ppm in 1959 to 367 ppm in 1997 while oscillating by about 6 ppm peak-to-trough each year, and the five-parameter linear model tracks both trend and seasonal peaks tightly."
+co2_tbl <- tibble(
+  month_index = seq_along(co2),
+  year = as.numeric(time(co2)),
+  ppm = as.numeric(co2)
+) |>
+  mutate(
+    t_years = (month_index - 1) / 12,
+    t_years_sq = t_years^2,
+    sin_term = sin(2 * pi * month_index / 12),
+    cos_term = cos(2 * pi * month_index / 12)
+  )
+
+lm(ppm ~ t_years + t_years_sq + sin_term + cos_term, data = co2_tbl) |>
+  augment(data = co2_tbl) |>
+  ggplot(aes(x = year)) +
+  geom_point(aes(y = ppm), size = 0.7, alpha = 0.6) +
+  geom_line(aes(y = .fitted), color = "#c0392b", linewidth = 0.6)
+```
+
+###
+
+A five-parameter linear combination of $1$, $t$, $t^2$, $\sin(2\pi t / 12)$, and $\cos(2\pi t / 12)$ tracks both the accelerating rise from `315` to `367` ppm and the annual seasonal sawtooth remarkably closely—yet on the full 55-ppm vertical scale, subtle systematic deviations remain hard to spot without a residual plot.
+
+### Exercise 11
+
+Build a polished faceted residual diagnostic plot comparing `"Linear Trend + Seasonal"` against `"Quadratic Trend + Seasonal"` across `year` for all `468` months of `co2`. Stack the two panels vertically so their time axes align, draw a dashed zero reference line, connect monthly residuals `.resid` with a clean line, apply a minimal theme, and add an informative title, subtitle noting that adding $t^2$ removes the U-shaped curvature ($\hat{\sigma}$ drops from `1.71` to `0.91` ppm) while revealing multi-year climate oscillations, axis labels, and a source caption citing `datasets::co2` (Mauna Loa Observatory, 1959–1997). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-11
+#| echo: false
+learnr2::question(
+  "Build a polished faceted residual diagnostic plot comparing \"Linear Trend + Seasonal\" against \"Quadratic Trend + Seasonal\" across year for all 468 months of co2. Stack the two panels vertically so their time axes align, draw a dashed zero reference line, connect monthly residuals .resid with a clean line, apply a minimal theme, and add an informative title, subtitle noting that adding t^2 removes the U-shaped curvature (sigma drops from 1.71 to 0.91 ppm) while revealing multi-year climate oscillations, axis labels, and a source caption citing datasets::co2 (Mauna Loa Observatory, 1959–1997). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-11-answer
+#| echo: true
+#| fig-alt: "Two vertically stacked time-series panels of monthly model residuals in ppm from 1959 to 1998 for Mauna Loa CO2 under Linear Trend + Seasonal (top) versus Quadratic Trend + Seasonal (bottom). The top panel bends in a pronounced U-shape from +4 ppm in 1959 down to -2.5 ppm around 1977 and back above +4 ppm by 1997, whereas the bottom panel eliminates the secular U-shape (sigma = 0.91 ppm) and exposes smooth multi-year waves of roughly +/- 1.5 ppm."
+co2_tbl <- tibble(
+  month_index = seq_along(co2),
+  year = as.numeric(time(co2)),
+  ppm = as.numeric(co2)
+) |>
+  mutate(
+    t_years = (month_index - 1) / 12,
+    t_years_sq = t_years^2,
+    sin_term = sin(2 * pi * month_index / 12),
+    cos_term = cos(2 * pi * month_index / 12)
+  )
+
+bind_rows(
+  augment(lm(ppm ~ t_years + sin_term + cos_term, data = co2_tbl), data = co2_tbl) |>
+    mutate(model = "Linear Trend + Seasonal (sigma = 1.71 ppm)"),
+  augment(lm(ppm ~ t_years + t_years_sq + sin_term + cos_term, data = co2_tbl), data = co2_tbl) |>
+    mutate(model = "Quadratic Trend + Seasonal (sigma = 0.91 ppm)")
+) |>
+  mutate(model = fct_inorder(model)) |>
+  ggplot(aes(x = year, y = .resid, color = model)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray45") +
+  geom_line(linewidth = 0.55, show.legend = FALSE) +
+  scale_color_manual(values = c("#d95f02", "#1b6ca8")) +
+  facet_wrap(~ model, ncol = 1) +
+  theme_minimal() +
+  labs(
+    title = "Residual Diagnostics for Mauna Loa Atmospheric CO2 Linear Models",
+    subtitle = "Adding a quadratic trend removes the U-shaped misspecification and reveals multi-year decadal oscillations",
+    x = "Year",
+    y = "Residual (Observed Minus Fitted CO2, ppm)",
+    caption = "Source: datasets::co2 (468 monthly observations, Mauna Loa Observatory, 1959–1997)"
+  )
+```
+
+###
+
+Even after the quadratic term eliminates the large U-shaped misspecification, the remaining residuals wander smoothly over multi-year cycles rather than behaving as independent month-to-month measurement noise—demonstrating how residual diagnostics uncover genuine physical dynamics like El Niño and volcanic aerosols.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Check residual diagnostics and fit measurement error models
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: diagnostics-and-measurement-error-models-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Check residual diagnostics and fit measurement error models In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c79d3e1 (HEAD -> main, origin/main) Check residual diagnostics and fit measurement error models
+a4c81f2 Estimate Galton linear models and sampling uncertainty
+18c4d90 Initial commit
+```
+
+###
+
+From Galton's family heights to Galileo's falling ball and Keeling's Mauna Loa $\text{CO}_2$ curve, one least squares engine estimates parameters and uncertainties whenever an outcome is expressed as a linear combination of known predictors.
+
+## Summary
+
+This tutorial covered [Chapter 16: The Linear Model Framework](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/linear-model-framework.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to express conditional expectations as linear combinations of predictors, compute least squares estimates and confidence intervals, quantify the sampling variability of coefficients and predictions, diagnose misspecification and high-leverage outliers through residual plots, and fit polynomial and harmonic measurement error models.
+
+For a deeper mathematical and applied treatment of ordinary least squares, leverage, Cook's distance, and diagnostic plots, read Sanford Weisberg's [*Applied Linear Regression*](https://users.stat.umn.edu/~sandy/alr4ed/) (4th edition) and Julian J. Faraway's [*Linear Models with R*](https://julianfaraway.github.io/faraway/LMR/) (2nd edition). For the original visual argument behind residual diagnostics, see Francis J. Anscombe's 1973 *American Statistician* paper "[Graphs in Statistical Analysis](https://doi.org/10.1080/00031305.1973.10478966)".
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/linear-model-framework/blob/main/analysis.qmd`.
+
+###
+
+Your repository now documents least squares estimation across inheritance slopes, Anscombe's quartet diagnostics, gravitational trajectories, and four decades of atmospheric $\text{CO}_2$ measurements.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/linear-model-framework/`.
+
+###
+
+In upcoming chapters, this exact linear model representation extends naturally to categorical treatment effects, generalized linear models, and multivariable adjustment for confounding.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "linear-model-framework")
+```

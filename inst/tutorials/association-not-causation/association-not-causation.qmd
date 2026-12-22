@@ -1,0 +1,1213 @@
+---
+title: "Association Is Not Causation"
+subtitle: "Spurious correlations, data dredging, outlier sensitivity, reverse causation, confounding, Simpson's paradox, and collider bias."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 19
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(HistData)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 19: Association Is Not Causation](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/association-not-causation.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how data dredging, single outliers, reverse causation, collider selection, and unmeasured confounders create misleading empirical relationships, and how stratification exposes Simpson's paradox in observational studies.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `association-not-causation`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Association Is Not Causation"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named association-not-causation. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Association Is Not Causation\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Linear models, correlation coefficients, and hypothesis tests quantify empirical associations, yet inferring causation also requires temporal priority, a dose-response pattern, a plausible mechanism, and the elimination of alternative explanations.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[broom](https://broom.tidymodels.org/)**, **[HistData](https://friendly.github.io/HistData/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, broom, HistData, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(HistData)
+library(scales)
+```
+
+###
+
+**dslabs** supplies `divorce_margarine`, `admissions`, and `research_funding_rates`, while **HistData** supplies `GaltonFamilies` for testing reverse regression on father and son heights.
+
+## Spurious correlations and reverse causation
+
+High correlations and tiny p-values arise routinely without any causal link when two series share a time trend, when an analyst cherry-picks the strongest result across many tests, when a single unstandardized outlier dominates Pearson correlation, when cause and effect are swapped, or when selection filters on a collider. This section investigates each mechanism in turn.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that fits a linear regression of `divorce_rate_maine` on `margarine_consumption_per_capita` using `divorce_margarine` (`10` annual US and Maine observations from `2000` to `2009`) and returns a tidied coefficient table alongside a column `r` holding the Pearson correlation between the two variables. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that fits a linear regression of divorce_rate_maine on margarine_consumption_per_capita using divorce_margarine (10 annual US and Maine observations from 2000 to 2009) and returns a tidied coefficient table alongside a column r holding the Pearson correlation between the two variables. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-1-answer
+#| echo: true
+lm(divorce_rate_maine ~ margarine_consumption_per_capita, data = divorce_margarine) |>
+  tidy() |>
+  mutate(
+    r = cor(
+      divorce_margarine$margarine_consumption_per_capita,
+      divorce_margarine$divorce_rate_maine
+    )
+  )
+```
+
+###
+
+Across 2000 to 2009, per-capita margarine consumption and Maine's divorce rate share a correlation of `0.993` (`t = 23.1`, `p = 1.33e-8`), a textbook *spurious correlation* produced by searching thousands of unrelated downward-trending time series.
+
+### Exercise 2
+
+Replace the code in that chunk so that it plots `divorce_rate_maine` against `margarine_consumption_per_capita` in `divorce_margarine` with points, an ordinary least squares trend line with a confidence ribbon, clear axis labels with units, a title, a subtitle reporting $r = 0.99$ over `2000`–`2009`, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots divorce_rate_maine against margarine_consumption_per_capita in divorce_margarine with points, an ordinary least squares trend line with a confidence ribbon, clear axis labels with units, a title, a subtitle reporting r = 0.99 over 2000–2009, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-2-answer
+#| echo: true
+#| fig-alt: "Scatter plot of Maine divorce rate per 1,000 residents against US per-capita margarine consumption in pounds from 2000 to 2009 with a fitted linear regression line and narrow confidence band. Points fall tightly along an upward line from 3.7 pounds and 4.1 divorces per 1,000 in 2009 to 8.2 pounds and 5.0 divorces per 1,000 in 2000 (r = 0.99)."
+divorce_margarine |>
+  ggplot(aes(x = margarine_consumption_per_capita, y = divorce_rate_maine)) +
+  geom_point(size = 2.8) +
+  geom_smooth(method = "lm", formula = y ~ x) +
+  theme_minimal() +
+  labs(
+    title = "Maine Divorce Rate vs. US Margarine Consumption, 2000–2009",
+    subtitle = "Both series declined steadily over the decade, producing a spurious correlation of r = 0.99",
+    x = "US Margarine Consumption per Capita (lbs)",
+    y = "Divorce Rate in Maine (per 1,000)",
+    caption = "Source: Tyler Vigen Spurious Correlations via dslabs::divorce_margarine"
+  )
+```
+
+###
+
+Scanning many candidate pairs and reporting only the most dramatic relationship is called *data dredging* (or *cherry picking*). Even pure random noise yields striking plots when enough pairs are screened.
+
+### Exercise 3
+
+Test how easily data dredging manufactures correlations out of pure noise. Replace the code in that chunk so that, with random seed `1985`, it simulates `10,000` groups (`group` from `1` to `10000`) of `25` observations each where `x` and `y` are independent standard normal draws, computes the Pearson correlation `r` within each group, and summarizes `mean_r`, `sd_r`, `min_r`, `max_r`, and `prop_abs_gt_04` (the proportion of groups with `|r| > 0.40`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-3
+#| echo: false
+learnr2::question(
+  "Test how easily data dredging manufactures correlations out of pure noise. Replace the code in that chunk so that, with random seed 1985, it simulates 10,000 groups (group from 1 to 10000) of 25 observations each where x and y are independent standard normal draws, computes the Pearson correlation r within each group, and summarizes mean_r, sd_r, min_r, max_r, and prop_abs_gt_04 (the proportion of groups with |r| > 0.40). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-3-answer
+#| echo: true
+set.seed(1985)
+tibble(
+  group = rep(1:10000, each = 25),
+  x = rnorm(25 * 10000),
+  y = rnorm(25 * 10000)
+) |>
+  summarize(r = cor(x, y), .by = group) |>
+  summarize(
+    mean_r = mean(r),
+    sd_r = sd(r),
+    min_r = min(r),
+    max_r = max(r),
+    prop_abs_gt_04 = mean(abs(r) > 0.40)
+  )
+```
+
+###
+
+Although the true population correlation is zero (`mean_r = -0.0035`), with `N = 25` the sample correlation has a standard error of `0.202`, so `4.51%` of completely independent pairs exceed `|r| = 0.40` and the largest reaches `0.762`.
+
+### Exercise 4
+
+See what happens if an analyst cherry-picks that winning group and reports a regression p-value—a practice called *p-hacking*. Update that chunk (keeping random seed `1985` and the same `10,000` simulated groups of `25` observations) so that it filters to the single group with the highest correlation `r` and returns the tidied linear regression table of `y` on `x` alongside that group's ID and `r`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-4
+#| echo: false
+learnr2::question(
+  "See what happens if an analyst cherry-picks that winning group and reports a regression p-value—a practice called p-hacking. Update that chunk (keeping random seed 1985 and the same 10,000 simulated groups of 25 observations) so that it filters to the single group with the highest correlation r and returns the tidied linear regression table of y on x alongside that group's ID and r. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-4-answer
+#| echo: true
+set.seed(1985)
+sim_dredge <- tibble(
+  group = rep(1:10000, each = 25),
+  x = rnorm(25 * 10000),
+  y = rnorm(25 * 10000)
+)
+
+top_group <- sim_dredge |>
+  summarize(r = cor(x, y), .by = group) |>
+  slice_max(r, n = 1)
+
+sim_dredge |>
+  filter(group == top_group$group) |>
+  lm(y ~ x, data = _) |>
+  tidy() |>
+  mutate(group = top_group$group, r = top_group$r)
+```
+
+###
+
+In `group = 794` ($r = 0.762$), ordinary least squares estimates a slope of `0.875` (`SE = 0.155`, $t = 5.65$, $p = 9.49 \times 10^{-6}$), illustrating how testing many hypotheses and reporting only the winner invalidates nominal p-values.
+
+### Exercise 5
+
+Replace the code in that chunk (keeping random seed `1985`) so that it plots a histogram (`binwidth = 0.05`) of all `10,000` simulated null correlations `r`, with a dashed vertical line marking the cherry-picked maximum (`0.762`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk (keeping random seed 1985) so that it plots a histogram (binwidth = 0.05) of all 10,000 simulated null correlations r, with a dashed vertical line marking the cherry-picked maximum (0.762). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-5-answer
+#| echo: true
+#| fig-alt: "Histogram of 10,000 sample Pearson correlations from independent standard normal pairs of size 25, with bin width 0.05 and a vertical dashed line at the maximum correlation of 0.762. The bell-shaped null distribution centers at 0.00 with almost all values between -0.60 and 0.60, leaving 0.762 isolated in the extreme right tail."
+set.seed(1985)
+tibble(
+  group = rep(1:10000, each = 25),
+  x = rnorm(25 * 10000),
+  y = rnorm(25 * 10000)
+) |>
+  summarize(r = cor(x, y), .by = group) |>
+  ggplot(aes(x = r)) +
+  geom_histogram(binwidth = 0.05, color = "white", fill = "steelblue") +
+  geom_vline(xintercept = 0.762, linetype = "dashed", color = "firebrick", linewidth = 0.9) +
+  theme_minimal() +
+  labs(
+    title = "Null Distribution of 10,000 Sample Correlations (N = 25)",
+    subtitle = "Uncorrelated normal pairs center at zero (SD = 0.20), yet the cherry-picked maximum reaches r = 0.762",
+    x = "Sample Pearson Correlation (r)",
+    y = "Number of Simulated Groups"
+  )
+```
+
+###
+
+A single unstandardized outlier can distort Pearson correlation just as badly as data dredging. Next, we reproduce the chapter's data-entry mistake simulation and compare Pearson correlation against rank-based *Spearman correlation*.
+
+### Exercise 6
+
+Replace the code in that chunk so that, with random seed `1985`, it simulates `100` draws of `x` with mean `100` and SD `1` and `100` independent draws of `y` with mean `84` and SD `1`, standardizes every observation *except* index `23` (leaving entry `23` near `(102, 84)` while the other `99` sit near `(0, 0)`), and computes a one-row summary with `pearson_all`, `pearson_without_23`, and `spearman_all`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1985, it simulates 100 draws of x with mean 100 and SD 1 and 100 independent draws of y with mean 84 and SD 1, standardizes every observation except index 23 (leaving entry 23 near (102, 84) while the other 99 sit near (0, 0)), and computes a one-row summary with pearson_all, pearson_without_23, and spearman_all. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-6-answer
+#| echo: true
+set.seed(1985)
+x <- rnorm(100, mean = 100, sd = 1)
+y <- rnorm(100, mean = 84, sd = 1)
+x[-23] <- as.numeric(scale(x[-23]))
+y[-23] <- as.numeric(scale(y[-23]))
+
+tibble(
+  pearson_all = cor(x, y),
+  pearson_without_23 = cor(x[-23], y[-23]),
+  spearman_all = cor(x, y, method = "spearman")
+)
+```
+
+###
+
+Forgetting to standardize observation `23` inflates Pearson correlation from `-0.044` (among the `99` standardized points) to `0.988`, whereas Spearman correlation—computed on ranks `1` through `100`—stays near zero at `0.0025`.
+
+### Exercise 7
+
+Update that chunk (keeping random seed `1985`) to display two side-by-side scatter-plot panels with free axes comparing `"Raw Values (Pearson r = 0.988)"` against `"Ranks (Spearman r = 0.003)"` for those `100` pairs, coloring observation `23` differently from the other `99` observations. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-7
+#| echo: false
+learnr2::question(
+  "Update that chunk (keeping random seed 1985) to display two side-by-side scatter-plot panels with free axes comparing \"Raw Values (Pearson r = 0.988)\" against \"Ranks (Spearman r = 0.003)\" for those 100 pairs, coloring observation 23 differently from the other 99 observations. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-7-answer
+#| echo: true
+#| fig-alt: "Two-panel scatter plot comparing raw values (left) and ranks from 1 to 100 (right) for 99 standardized normal pairs plus unstandardized observation 23 highlighted in red. In raw values, observation 23 sits near (102, 84) far from the tight cluster at (0, 0) to create r = 0.988, whereas in rank space it moves to (100, 100) at the corner of a uniform square cloud with Spearman r = 0.003."
+set.seed(1985)
+x <- rnorm(100, mean = 100, sd = 1)
+y <- rnorm(100, mean = 84, sd = 1)
+x[-23] <- as.numeric(scale(x[-23]))
+y[-23] <- as.numeric(scale(y[-23]))
+
+bind_rows(
+  tibble(
+    panel = "Raw Values (Pearson r = 0.988)",
+    x_val = x,
+    y_val = y,
+    point_type = if_else(seq_along(x) == 23, "Entry 23", "Standardized (n = 99)")
+  ),
+  tibble(
+    panel = "Ranks (Spearman r = 0.003)",
+    x_val = rank(x),
+    y_val = rank(y),
+    point_type = if_else(seq_along(x) == 23, "Entry 23", "Standardized (n = 99)")
+  )
+) |>
+  ggplot(aes(x = x_val, y = y_val, color = point_type)) +
+  geom_point(size = 2, alpha = 0.85) +
+  facet_wrap(~panel, scales = "free") +
+  theme_minimal() +
+  labs(
+    x = "X Value or Rank",
+    y = "Y Value or Rank",
+    color = "Observation"
+  )
+```
+
+###
+
+Replacing `(102.0, 83.8)` with rank `(100, 100)` bounds the outlier's leverage, though Spearman correlation trades away a small amount of efficiency when data are genuinely linear and outlier-free.
+
+### Exercise 8
+
+Even with clean data and a genuine relationship, regression cannot tell which variable is the cause and which is the effect. Replace the code in that chunk so that, with random seed `1983`, it filters `GaltonFamilies` to `gender == "male"`, randomly samples one son per `family`, renames `childHeight` to `son`, fits both `son ~ father` and the reverse model `father ~ son`, and binds their tidied slope rows (including 95% confidence intervals) labeled by model direction. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-8
+#| echo: false
+learnr2::question(
+  "Even with clean data and a genuine relationship, regression cannot tell which variable is the cause and which is the effect. Replace the code in that chunk so that, with random seed 1983, it filters GaltonFamilies to gender == \"male\", randomly samples one son per family, renames childHeight to son, fits both son ~ father and the reverse model father ~ son, and binds their tidied slope rows (including 95% confidence intervals) labeled by model direction. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-8-answer
+#| echo: true
+set.seed(1983)
+galton_sons <- GaltonFamilies |>
+  filter(gender == "male") |>
+  slice_sample(n = 1, by = family) |>
+  select(father, son = childHeight)
+
+bind_rows(
+  lm(son ~ father, data = galton_sons) |> tidy(conf.int = TRUE) |> mutate(model = "son ~ father"),
+  lm(father ~ son, data = galton_sons) |> tidy(conf.int = TRUE) |> mutate(model = "father ~ son")
+) |>
+  filter(term != "(Intercept)") |>
+  select(model, term, estimate, std.error, statistic, p.value, conf.low, conf.high)
+```
+
+###
+
+Across `179` father-son pairs, regressing father height on son height yields a slope of `0.407` (`SE = 0.0636`, 95% CI `[0.282, 0.533]`) with the exact same t-statistic (`6.40`) and p-value (`1.36e-9`) as `son ~ father` (`0.461`), proving that biology—not the p-value—establishes causal direction.
+
+### Exercise 9
+
+Examine *collider bias*, where conditioning on a common effect induces a false association between two independent traits. Replace the code in that chunk so that, with random seed `2024`, it simulates `2,000` college applicants with independent standard normal `academic` and `athletic` scores, defines `admitted` as `academic + athletic > 1.5`, and returns a three-row table (`"All Applicants"`, `"Admitted"`, and `"Not Admitted"`) showing `n` and the Pearson correlation `r` between `academic` and `athletic`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-9
+#| echo: false
+learnr2::question(
+  "Examine collider bias, where conditioning on a common effect induces a false association between two independent traits. Replace the code in that chunk so that, with random seed 2024, it simulates 2,000 college applicants with independent standard normal academic and athletic scores, defines admitted as academic + athletic > 1.5, and returns a three-row table (\"All Applicants\", \"Admitted\", and \"Not Admitted\") showing n and the Pearson correlation r between academic and athletic. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-9-answer
+#| echo: true
+set.seed(2024)
+collider_sim <- tibble(
+  academic = rnorm(2000),
+  athletic = rnorm(2000),
+  status = if_else(academic + athletic > 1.5, "Admitted", "Not Admitted")
+)
+
+bind_rows(
+  collider_sim |> summarize(group = "All Applicants", n = n(), r = cor(academic, athletic)),
+  collider_sim |> summarize(n = n(), r = cor(academic, athletic), .by = status) |> rename(group = status)
+)
+```
+
+###
+
+Across all `2,000` applicants, `academic` and `athletic` ability are uncorrelated ($r = -0.0065$), yet restricting attention to the `280` admitted students creates a strong negative correlation of `-0.727` because an applicant with lower athletic skill needed high academic skill to clear the admission bar.
+
+### Exercise 10
+
+Update that chunk (keeping random seed `2024`) to make a scatter plot of `athletic` against `academic` colored by admission `status`, adding separate linear regression lines for `"Admitted"` and `"Not Admitted"`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-10
+#| echo: false
+learnr2::question(
+  "Update that chunk (keeping random seed 2024) to make a scatter plot of athletic against academic colored by admission status, adding separate linear regression lines for \"Admitted\" and \"Not Admitted\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-10-answer
+#| echo: true
+#| fig-alt: "Scatter plot of athletic score versus academic score for 2,000 simulated college applicants colored by Admitted and Not Admitted status, with downward-sloping linear trend lines in each group. The full cloud forms a circular uncorrelated bivariate normal distribution around (0, 0), while the 280 Admitted points occupy the upper-right triangle above academic + athletic = 1.5 with a steep negative slope."
+set.seed(2024)
+tibble(
+  academic = rnorm(2000),
+  athletic = rnorm(2000),
+  status = if_else(academic + athletic > 1.5, "Admitted", "Not Admitted")
+) |>
+  ggplot(aes(x = academic, y = athletic, color = status)) +
+  geom_point(alpha = 0.45) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE)
+```
+
+###
+
+Slicing a circular, uncorrelated cloud along the diagonal cutoff `academic + athletic = 1.5` tilts both resulting subsets downward ($r = -0.73$ among admits and $r = -0.20$ among non-admits).
+
+### Exercise 11
+
+Improve the collider bias plot so it stands on its own as the section's finished graphic. Keep random seed `2024`, add a dashed diagonal cutoff line (`academic + athletic = 1.5`), label the two legend groups with their sample correlations (`"Admitted (n = 280, r = -0.73)"` and `"Not Admitted (n = 1,720, r = -0.20)"`), use a minimal theme, and add human-readable axis titles, a title, a subtitle stating the takeaway ($r = -0.01$ overall versus $r = -0.73$ among admitted students), and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-11
+#| echo: false
+learnr2::question(
+  "Improve the collider bias plot so it stands on its own as the section's finished graphic. Keep random seed 2024, add a dashed diagonal cutoff line (academic + athletic = 1.5), label the two legend groups with their sample correlations (\"Admitted (n = 280, r = -0.73)\" and \"Not Admitted (n = 1,720, r = -0.20)\"), use a minimal theme, and add human-readable axis titles, a title, a subtitle stating the takeaway (r = -0.01 overall versus r = -0.73 among admitted students), and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-11-answer
+#| echo: true
+#| fig-alt: "Scatter plot of standardized athletic score against standardized academic score for 2,000 simulated applicants separated by a dashed diagonal line at academic + athletic = 1.5, with group regression lines. Conditioning on admission turns two independent traits (overall r = -0.01) into a strong negative relationship among the 280 admitted students (r = -0.73) and a mild negative relationship among the 1,720 non-admitted applicants (r = -0.20)."
+set.seed(2024)
+tibble(
+  academic = rnorm(2000),
+  athletic = rnorm(2000),
+  status = if_else(
+    academic + athletic > 1.5,
+    "Admitted (n = 280, r = -0.73)",
+    "Not Admitted (n = 1,720, r = -0.20)"
+  )
+) |>
+  ggplot(aes(x = academic, y = athletic, color = status)) +
+  geom_point(alpha = 0.45, size = 1.6) +
+  geom_abline(intercept = 1.5, slope = -1, linetype = "dashed", color = "gray30") +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 1) +
+  theme_minimal() +
+  labs(
+    title = "Collider Bias in Selective College Admissions",
+    subtitle = "Conditioning on admission turns independent traits (r = -0.01 overall) into a strong negative correlation (r = -0.73)",
+    x = "Standardized Academic Score",
+    y = "Standardized Athletic Score",
+    color = "Admission Outcome",
+    caption = "Source: Monte Carlo simulation of 2,000 independent standard normal trait pairs (seed = 2024)"
+  )
+```
+
+###
+
+Hospitalization acts as the exact same kind of collider in clinical epidemiology (often called *Berkson's bias*), making two unrelated conditions appear negatively associated when studied only among hospitalized patients.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze spurious correlations, outliers, reverse causation, and collider bias
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: spurious-correlations-and-reverse-causation-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze spurious correlations, outliers, reverse causation, and collider bias In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8c4b219 (HEAD -> main, origin/main) Analyze spurious correlations, outliers, reverse causation, and collider bias
+2f71a03 Initial commit
+```
+
+###
+
+Unlike a collider—which is a common *effect* you should not condition on—a *confounder* $Z$ is a common *cause* of both $X$ and $Y$ that distorts marginal comparisons until you stratify or adjust for $Z$.
+
+## Confounding and stratified comparisons
+
+When an unadjusted analysis pools observations across heterogeneous strata, a confounder can create or even reverse an apparent association—a phenomenon called *Simpson's paradox*. This section examines 1973 UC Berkeley graduate admissions (`admissions`), a simulated five-stratum correlation reversal, and the 2014 Netherlands research funding controversy (`research_funding_rates`).
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that aggregates `admissions` (`6` UC Berkeley graduate majors in `1973`) by `gender`, computing `total_applicants`, `total_admitted` (rounded sum of `admitted / 100 * applicants`), `not_admitted`, and `overall_rate` (`total_admitted / total_applicants * 100`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that aggregates admissions (6 UC Berkeley graduate majors in 1973) by gender, computing total_applicants, total_admitted (rounded sum of admitted / 100 * applicants), not_admitted, and overall_rate (total_admitted / total_applicants * 100). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-1-answer
+#| echo: true
+admissions |>
+  summarize(
+    total_applicants = sum(applicants),
+    total_admitted = round(sum(admitted / 100 * applicants)),
+    not_admitted = total_applicants - total_admitted,
+    overall_rate = total_admitted / total_applicants * 100,
+    .by = gender
+  )
+```
+
+###
+
+Pooled across all six majors, `44.5%` of male applicants (`1,198` of `2,691`) were admitted compared with `30.4%` of female applicants (`557` of `1,835`), an overall gap of `14.2` percentage points favoring men.
+
+### Exercise 2
+
+Update that chunk to run a two-by-two chi-square test of independence on those pooled `total_admitted` and `not_admitted` counts by `gender`, returning the tidied test output. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-2
+#| echo: false
+learnr2::question(
+  "Update that chunk to run a two-by-two chi-square test of independence on those pooled total_admitted and not_admitted counts by gender, returning the tidied test output. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-2-answer
+#| echo: true
+admissions |>
+  summarize(
+    total_admitted = round(sum(admitted / 100 * applicants)),
+    not_admitted = sum(applicants) - total_admitted,
+    .by = gender
+  ) |>
+  select(total_admitted, not_admitted) |>
+  chisq.test() |>
+  tidy()
+```
+
+###
+
+The pooled chi-square statistic is `91.6` (`df = 1`, `p = 1.06e-21`), overwhelmingly rejecting independence between gender and admission—yet statistical significance in observational totals still says nothing about whether gender caused the gap.
+
+### Exercise 3
+
+Stratify `admissions` by `major` to see whether individual departments favored men. Replace the code in that chunk so that it reshapes `admissions` wider by `gender`, displaying `major`, `admitted_men`, `admitted_women`, `applicants_men`, `applicants_women`, and `women_minus_men` (`admitted_women - admitted_men`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-3
+#| echo: false
+learnr2::question(
+  "Stratify admissions by major to see whether individual departments favored men. Replace the code in that chunk so that it reshapes admissions wider by gender, displaying major, admitted_men, admitted_women, applicants_men, applicants_women, and women_minus_men (admitted_women - admitted_men). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-3-answer
+#| echo: true
+admissions |>
+  pivot_wider(names_from = gender, values_from = c(admitted, applicants)) |>
+  mutate(women_minus_men = admitted_women - admitted_men)
+```
+
+###
+
+Four of the six majors (`A`, `B`, `D`, and `F`) actually admitted a higher percentage of women than men—including a `+20`-point advantage for women in Major `A` (`82%` vs `62%`)—and the two negative differences (`-3` in `C` and `-4` in `E`) are tiny beside the `-14.2`-point overall gap.
+
+### Exercise 4
+
+Quantify how department selectivity confounds the pooled totals. Update that chunk to add `major_applicants` (`applicants_men + applicants_women`), overall department `selectivity` (total admitted divided by `major_applicants`, in percent), `pct_women_applicants` (share of applicants to that major who were women, in percent), and `weighted_diff_contribution` (`women_minus_men` multiplied by that major's share of total applicants across all six majors). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-4
+#| echo: false
+learnr2::question(
+  "Quantify how department selectivity confounds the pooled totals. Update that chunk to add major_applicants (applicants_men + applicants_women), overall department selectivity (total admitted divided by major_applicants, in percent), pct_women_applicants (share of applicants to that major who were women, in percent), and weighted_diff_contribution (women_minus_men multiplied by that major's share of total applicants across all six majors). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-4-answer
+#| echo: true
+admissions |>
+  pivot_wider(names_from = gender, values_from = c(admitted, applicants)) |>
+  mutate(
+    major_applicants = applicants_men + applicants_women,
+    selectivity = (admitted_men * applicants_men + admitted_women * applicants_women) / major_applicants,
+    pct_women_applicants = applicants_women / major_applicants * 100,
+    women_minus_men = admitted_women - admitted_men,
+    weighted_diff_contribution = women_minus_men * major_applicants / sum(major_applicants)
+  ) |>
+  select(major, major_applicants, selectivity, pct_women_applicants, women_minus_men, weighted_diff_contribution)
+```
+
+###
+
+Majors `A` and `B` admitted `64.3%` and `63.2%` of applicants yet received only `11.6%` and `4.3%` female applications, whereas Majors `C` through `F` admitted `6.5%` to `35.1%` and drew most of the women. Weighting `women_minus_men` by each major's total applicant share flips the overall difference from `-14.2` to `+4.15` percentage points in favor of women.
+
+### Exercise 5
+
+Replace the code in that chunk so that it computes each major's overall `selectivity` (in percent) in `admissions` and plots `applicants` against `selectivity` using text labels for `major`, faceted by title-cased `gender`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes each major's overall selectivity (in percent) in admissions and plots applicants against selectivity using text labels for major, faceted by title-cased gender. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-5-answer
+#| echo: true
+#| fig-alt: "Two-panel text-label scatter plot of number of applicants against major admission rate in percent for Men and Women across UC Berkeley majors A through F. In the Men panel, Majors A (825 applicants) and B (560 applicants) sit high at 63% to 64% admission rates, whereas in the Women panel Majors C (593), E (393), D (375), and F (341) cluster below 36% admission rates while A (108) and B (25) sit near the bottom."
+admissions |>
+  mutate(
+    selectivity = sum(admitted * applicants / 100) / sum(applicants) * 100,
+    .by = major
+  ) |>
+  mutate(gender = str_to_title(gender)) |>
+  ggplot(aes(x = selectivity, y = applicants, label = major)) +
+  geom_text(fontface = "bold", size = 4) +
+  facet_wrap(~gender) +
+  theme_minimal() +
+  labs(
+    title = "UC Berkeley 1973 Applicants by Department Selectivity and Gender",
+    subtitle = "Men applied heavily to high-acceptance Majors A and B, while women applied mostly to selective Majors C–F",
+    x = "Major Overall Admission Rate (%)",
+    y = "Number of Applicants"
+  )
+```
+
+###
+
+Department selectivity is a classic confounder because it is associated with both applicant gender (`1,385` men vs `133` women applying to Majors `A` and `B`) and the probability of admission (`> 63%` vs `< 36%`).
+
+### Exercise 6
+
+Reproduce *Simpson's paradox* in continuous variables to see how a confounder flips the sign of Pearson correlation. Replace the code in that chunk so that, with random seed `1973`, it simulates `5` strata (`"Group 1"` to `"Group 5"`, `100` observations each) with means `(11, 3)`, `(9, 5)`, `(7, 7)`, `(5, 9)`, and `(3, 11)`, constructs correlated draws $x = \mu_x + \sqrt{1.5}\, z_1$ and $y = \mu_y + \sqrt{1.5}\,(0.75 z_1 + \sqrt{1 - 0.75^2}\, z_2)$ from independent standard normal variables `z1` and `z2` (giving variance `1.5` and within-stratum correlation `0.75`), and returns a six-row table comparing the `"Overall"` correlation with the five within-group correlations. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-6
+#| echo: false
+learnr2::question(
+  "Reproduce Simpson's paradox in continuous variables to see how a confounder flips the sign of Pearson correlation. Replace the code in that chunk so that, with random seed 1973, it simulates 5 strata (\"Group 1\" to \"Group 5\", 100 observations each) with means (11, 3), (9, 5), (7, 7), (5, 9), and (3, 11), constructs correlated draws from independent standard normal variables z1 and z2 so within-stratum x and y have variance 1.5 and correlation 0.75, and returns a six-row table comparing the \"Overall\" correlation with the five within-group correlations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-6-answer
+#| echo: true
+set.seed(1973)
+simpson_sim <- tibble(
+  stratum = rep(paste("Group", 1:5), each = 100),
+  mu_x = rep(c(11, 9, 7, 5, 3), each = 100),
+  mu_y = rep(c(3, 5, 7, 9, 11), each = 100),
+  z1 = rnorm(500),
+  z2 = rnorm(500)
+) |>
+  mutate(
+    x = mu_x + sqrt(1.5) * z1,
+    y = mu_y + sqrt(1.5) * (0.75 * z1 + sqrt(1 - 0.75^2) * z2)
+  )
+
+bind_rows(
+  simpson_sim |> summarize(stratum = "Overall", n = n(), r = cor(x, y)),
+  simpson_sim |> summarize(n = n(), r = cor(x, y), .by = stratum)
+)
+```
+
+###
+
+Pooling all `500` observations gives a strong negative correlation of `-0.711`, yet within every single stratum `x` and `y` are strongly positively correlated (`r` between `0.696` and `0.789`).
+
+### Exercise 7
+
+Update that chunk (keeping random seed `1973`) to plot `y` against `x` colored by `stratum`, overlaying both stratum-specific linear trend lines and a dashed black overall linear trend line across all `500` points. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-7
+#| echo: false
+learnr2::question(
+  "Update that chunk (keeping random seed 1973) to plot y against x colored by stratum, overlaying both stratum-specific linear trend lines and a dashed black overall linear trend line across all 500 points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-7-answer
+#| echo: true
+#| fig-alt: "Scatter plot of y versus x for 500 simulated points across five color-coded strata from Group 1 centered at (11, 3) to Group 5 centered at (3, 11). Each colored stratum slopes sharply upward from bottom-left to top-right (r = 0.70 to 0.79), while a dashed black regression line fit to all 500 pooled points slopes steeply downward from top-left to bottom-right (r = -0.71)."
+set.seed(1973)
+tibble(
+  stratum = rep(paste("Group", 1:5), each = 100),
+  mu_x = rep(c(11, 9, 7, 5, 3), each = 100),
+  mu_y = rep(c(3, 5, 7, 9, 11), each = 100),
+  z1 = rnorm(500),
+  z2 = rnorm(500)
+) |>
+  mutate(
+    x = mu_x + sqrt(1.5) * z1,
+    y = mu_y + sqrt(1.5) * (0.75 * z1 + sqrt(1 - 0.75^2) * z2)
+  ) |>
+  ggplot(aes(x = x, y = y, color = stratum)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  geom_smooth(aes(group = 1), method = "lm", formula = y ~ x, se = FALSE, color = "black", linetype = "dashed") +
+  theme_minimal() +
+  labs(
+    title = "Simpson's Paradox Across Five Confounded Strata",
+    subtitle = "Every stratum slopes upward (r = 0.70 to 0.79), yet the pooled trend slopes downward (r = -0.71)",
+    x = "X",
+    y = "Y",
+    color = "Stratum"
+  )
+```
+
+###
+
+Now apply these exact diagnostic tools to the chapter's capstone dispute: a 2015 *PNAS* study of `2,823` personal research funding applications in the Netherlands (`research_funding_rates`) and a published rebuttal claiming Simpson's paradox.
+
+### Exercise 8
+
+Replace the code in that chunk so that it summarizes `research_funding_rates` across all `9` scientific disciplines into a two-row table for `"Men"` and `"Women"` showing total `applications`, `awards`, `not_awarded`, `success_rate` (in percent), and the p-value from a two-by-two chi-square test on `awards` and `not_awarded`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes research_funding_rates across all 9 scientific disciplines into a two-row table for \"Men\" and \"Women\" showing total applications, awards, not_awarded, success_rate (in percent), and the p-value from a two-by-two chi-square test on awards and not_awarded. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-8-answer
+#| echo: true
+nl_gender <- tibble(
+  gender = c("Men", "Women"),
+  applications = c(
+    sum(research_funding_rates$applications_men),
+    sum(research_funding_rates$applications_women)
+  ),
+  awards = c(
+    sum(research_funding_rates$awards_men),
+    sum(research_funding_rates$awards_women)
+  )
+) |>
+  mutate(
+    not_awarded = applications - awards,
+    success_rate = awards / applications * 100
+  )
+
+nl_gender |>
+  mutate(p_value = chisq.test(select(nl_gender, awards, not_awarded))$p.value)
+```
+
+###
+
+Men won `17.7%` of grants (`290` of `1,635`) versus `14.9%` for women (`177` of `1,188`), a `2.84`-percentage-point difference whose chi-square p-value (`0.0509`) sits right on the conventional `0.05` threshold despite `2,823` applications.
+
+### Exercise 9
+
+Check whether women disproportionately applied to low-success disciplines in `research_funding_rates`, as the *PNAS* rebuttal hypothesized. Replace the code in that chunk so that it computes `pct_women_apps` (`applications_women / applications_total * 100`) and `men_minus_women` (`success_rates_men - success_rates_women`) for each `discipline`, sorted from lowest to highest `success_rates_total`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-9
+#| echo: false
+learnr2::question(
+  "Check whether women disproportionately applied to low-success disciplines in research_funding_rates, as the PNAS rebuttal hypothesized. Replace the code in that chunk so that it computes pct_women_apps (applications_women / applications_total * 100) and men_minus_women (success_rates_men - success_rates_women) for each discipline, sorted from lowest to highest success_rates_total. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-9-answer
+#| echo: true
+research_funding_rates |>
+  mutate(
+    pct_women_apps = applications_women / applications_total * 100,
+    men_minus_women = success_rates_men - success_rates_women
+  ) |>
+  arrange(success_rates_total) |>
+  select(
+    discipline,
+    applications_total,
+    success_rates_total,
+    pct_women_apps,
+    success_rates_men,
+    success_rates_women,
+    men_minus_women
+  )
+```
+
+###
+
+Unlike UC Berkeley, discipline selectivity is only a weak confounder here, though the two largest and most competitive fields—`Social sciences` (`834` applications, `13.4%` funded, `49.0%` women) and `Medical sciences` (`505` applications, `14.9%` funded, `51.5%` women)—both had higher female application shares and positive `men_minus_women` gaps (`+3.8` and `+7.6`), while four smaller disciplines favored women (`-3.8` to `-10.4`).
+
+### Exercise 10
+
+Test each of the `9` disciplines individually to see whether singling out `Medical sciences` risks multiple-testing cherry-picking. Replace the code in that chunk so that for each `discipline` in `research_funding_rates` it computes `no_men` (`applications_men - awards_men`), `no_women` (`applications_women - awards_women`), the continuity-corrected (`+ 0.5` added to each of the four counts) log odds ratio `log_or` comparing men with women, its standard error `se_log_or`, standardized `z_stat = log_or / se_log_or`, and two-sided normal `p_value`, sorted by `p_value`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-10
+#| echo: false
+learnr2::question(
+  "Test each of the 9 disciplines individually to see whether singling out Medical sciences risks multiple-testing cherry-picking. Replace the code in that chunk so that for each discipline in research_funding_rates it computes no_men (applications_men - awards_men), no_women (applications_women - awards_women), the continuity-corrected (+ 0.5 added to each of the four counts) log odds ratio log_or comparing men with women, its standard error se_log_or, standardized z_stat = log_or / se_log_or, and two-sided normal p_value, sorted by p_value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-10-answer
+#| echo: true
+research_funding_rates |>
+  mutate(
+    no_men = applications_men - awards_men,
+    no_women = applications_women - awards_women,
+    log_or = log(((awards_men + 0.5) / (no_men + 0.5)) / ((awards_women + 0.5) / (no_women + 0.5))),
+    se_log_or = sqrt(
+      1 / (awards_men + 0.5) + 1 / (no_men + 0.5) +
+        1 / (awards_women + 0.5) + 1 / (no_women + 0.5)
+    ),
+    z_stat = log_or / se_log_or,
+    p_value = 2 * pnorm(abs(z_stat), lower.tail = FALSE)
+  ) |>
+  arrange(p_value) |>
+  select(discipline, applications_total, log_or, se_log_or, z_stat, p_value)
+```
+
+###
+
+`Medical sciences` (`z = 2.37`, `p = 0.0176`) and `Earth/life sciences` (`z = 2.06`, `p = 0.0391`) lean toward men while `Interdisciplinary` leans almost as strongly toward women (`z = -1.86`, `p = 0.0622`), and across `9` simultaneous tests none survives a Bonferroni threshold of `0.05 / 9 = 0.0056`.
+
+### Exercise 11
+
+Reshape the male and female `applications` and `success_rates` columns in `research_funding_rates` into long format, order `discipline` by `success_rates_total`, and plot `success_rates` against `discipline` with point color mapped to `gender` and point size mapped to `applications`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-11
+#| echo: false
+learnr2::question(
+  "Reshape the male and female applications and success_rates columns in research_funding_rates into long format, order discipline by success_rates_total, and plot success_rates against discipline with point color mapped to gender and point size mapped to applications. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-11-answer
+#| echo: true
+#| fig-alt: "Dot plot of grant funding success rates in percent across nine scientific disciplines ordered by overall success rate, colored by gender and sized by number of applications. Discipline labels overlap along the horizontal axis, while male and female success rates alternate in rank across fields from Social sciences (15.3% men vs 11.5% women) up to Physics (26.9% men vs 22.2% women)."
+research_funding_rates |>
+  mutate(discipline = reorder(discipline, success_rates_total)) |>
+  select(
+    discipline,
+    applications_men,
+    applications_women,
+    success_rates_men,
+    success_rates_women
+  ) |>
+  pivot_longer(
+    -discipline,
+    names_to = c(".value", "gender"),
+    names_pattern = "^(.*)_(men|women)$"
+  ) |>
+  ggplot(aes(x = discipline, y = success_rates, color = gender, size = applications)) +
+  geom_point(alpha = 0.8)
+```
+
+###
+
+On the default vertical layout, the nine long discipline names collide along the x-axis and raw `0`–`30` numbers lack percentage signs, making it harder to compare gender gaps and application counts across fields.
+
+### Exercise 12
+
+Improve the Netherlands research funding plot. Put ordered `discipline` on the y-axis so every field name reads horizontally, convert `success_rates` to proportions formatted as percentages on the x-axis, title-case the `gender` legend (`"Men"` and `"Women"`), use a minimal theme, and add clear axis and legend titles, a title, a subtitle summarizing how male and female rates alternate across disciplines (`17.7%` vs `14.9%` overall, `p = 0.051`), and a source caption citing the `2,823` NWO applications in `research_funding_rates`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: confounding-and-stratified-comparisons-12
+#| echo: false
+learnr2::question(
+  "Improve the Netherlands research funding plot. Put ordered discipline on the y-axis so every field name reads horizontally, convert success_rates to proportions formatted as percentages on the x-axis, title-case the gender legend (\"Men\" and \"Women\"), use a minimal theme, and add clear axis and legend titles, a title, a subtitle summarizing how male and female rates alternate across disciplines (17.7% vs 14.9% overall, p = 0.051), and a source caption citing the 2,823 NWO applications in research_funding_rates. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: confounding-and-stratified-comparisons-12-answer
+#| echo: true
+#| fig-alt: "Horizontal dot plot of grant success rate (formatted in percent) by scientific discipline ordered from Social sciences (13.4% overall) at the bottom to Physics (26.3% overall) at the top, colored by Men and Women and sized by application volume across 2,823 Netherlands NWO applications. Women exceed men in four mid-tier disciplines (Interdisciplinary, Humanities, Technical sciences, Physical sciences), while men exceed women in the largest fields (Social sciences and Medical sciences) and Earth/life sciences."
+research_funding_rates |>
+  mutate(discipline = reorder(discipline, success_rates_total)) |>
+  select(
+    discipline,
+    applications_men,
+    applications_women,
+    success_rates_men,
+    success_rates_women
+  ) |>
+  pivot_longer(
+    -discipline,
+    names_to = c(".value", "gender"),
+    names_pattern = "^(.*)_(men|women)$"
+  ) |>
+  mutate(
+    gender = str_to_title(gender),
+    success_prop = success_rates / 100
+  ) |>
+  ggplot(aes(x = success_prop, y = discipline, color = gender, size = applications)) +
+  geom_point(alpha = 0.85) +
+  scale_x_continuous(labels = label_percent(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Netherlands Research Grant Success Rates by Discipline and Gender",
+    subtitle = "Overall rates border significance (17.7% men vs. 14.9% women, p = 0.051) as four of nine fields favor women",
+    x = "Grant Award Success Rate",
+    y = "Scientific Discipline (Ordered by Overall Funding Rate)",
+    color = "Applicant Gender",
+    size = "Applications",
+    caption = "Source: Van der Lee & Ellemers (2015), PNAS, via dslabs::research_funding_rates (2,823 NWO applications)"
+  )
+```
+
+###
+
+Stratifying by discipline shows neither pure Simpson's paradox nor uniform bias across committees: four fields favor women, five favor men, and multivariable models in the next tutorial, "Multivariable Regression," adjust across all strata simultaneously.
+
+## Summary
+
+This tutorial covered [Chapter 19: Association Is Not Causation](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/association-not-causation.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how data dredging, single outliers, reverse causation, collider selection, and unmeasured confounders create misleading empirical relationships, and how stratification exposes Simpson's paradox in observational studies.
+
+For the landmark 1975 investigation of graduate admissions and department selectivity at UC Berkeley, read Bickel, Hammel, and O'Connell's *Science* article "[Sex Bias in Graduate Admissions: Data from Berkeley](https://doi.org/10.1126/science.187.4175.398)". For causal diagrams, confounders, colliders, and observational study design, read Miguel A. Hernán and James M. Robins's open textbook [*Causal Inference: What If*](https://www.hsph.harvard.edu/miguel-hernan/causal-inference-book/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/association-not-causation/blob/main/analysis.qmd`.
+
+###
+
+Randomized controlled trials remain the gold standard for causal inference because random assignment balances both measured and unmeasured confounders in expectation.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/association-not-causation/`.
+
+###
+
+When randomization is impossible, stratifying on plausible confounders, checking outlier sensitivity, and guarding against collider conditioning and multiple-testing cherry-picking keep observational claims honest.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "association-not-causation")
+```

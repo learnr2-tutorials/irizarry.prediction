@@ -1,0 +1,1485 @@
+---
+title: "Hierarchical Models"
+subtitle: "Pollster house effects, election-level general bias, empirical Bayes batting shrinkage, and Electoral College Monte Carlo forecasting."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 12
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(Lahman)
+library(ggrepel)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 12: Hierarchical Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/hierarchical-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to model pollster house effects and election-level general bias, shrink noisy early-season Major League batting averages toward an empirical Bayes prior, and forecast the 2016 Electoral College with correlated regional polling errors.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `hierarchical-models`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Hierarchical Models"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named hierarchical-models. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Hierarchical Models\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Hierarchical models quantify multiple layers of uncertainty—such as voter-sampling noise inside a single poll, persistent bias for a specific pollster, and shared election-year polling error—by treating lower-level parameters as random draws from higher-level distributions.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[Lahman](https://cran.r-project.org/package=Lahman)**, **[ggrepel](https://ggrepel.slowkow.com/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, Lahman, ggrepel, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(Lahman)
+library(ggrepel)
+library(scales)
+```
+
+###
+
+**dslabs** supplies the 2012 and 2016 US presidential election results (`results_us_election_2012` and `results_us_election_2016`) alongside `polls_us_election_2016`, while **Lahman** provides historical Major League batting records in `Batting`.
+
+## House Effects, General Bias, and Empirical Bayes
+
+On the eve of the 2016 US presidential election, the Princeton Election Consortium gave Hillary Clinton over a 99% chance of winning, whereas FiveThirtyEight put her popular-vote probability at 81.4% and her Electoral College probability at 71%. This section builds a hierarchical model separating sampling noise, pollster *house effects* $h_i \sim \text{N}(0, \sigma_h)$, election-wide *general bias* $b \sim \text{N}(0, \sigma_b)$, and time-varying fluctuations, then applies the same two-stage normal hierarchy to Major League batting averages.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that filters `polls_us_election_2016` to national likely-voter polls ending on or after `"2016-11-02"` (`state == "U.S."`, `enddate >= "2016-11-02"`, and `population == "lv"`), defines `spread` as `(rawpoll_clinton - rawpoll_trump) / 100`, keeps pollsters with at least `5` polls in that window, and summarizes each pollster's poll count `n_polls`, `mean_spread`, and `sd_spread`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that filters polls_us_election_2016 to national likely-voter polls ending on or after \"2016-11-02\" (state == \"U.S.\", enddate >= \"2016-11-02\", and population == \"lv\"), defines spread as (rawpoll_clinton - rawpoll_trump) / 100, keeps pollsters with at least 5 polls in that window, and summarizes each pollster's poll count n_polls, mean_spread, and sd_spread. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-1-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(state == "U.S.", enddate >= "2016-11-02", population == "lv") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  group_by(pollster) |>
+  filter(n() >= 5) |>
+  summarize(
+    n_polls = n(),
+    mean_spread = mean(spread),
+    sd_spread = sd(spread)
+  )
+```
+
+###
+
+Across these five frequent pollsters, within-pollster standard deviations are tiny (`0.00408` to `0.0140`), yet their average spreads span nearly 10 percentage points from `-0.0457` (`USC Dornsife/LA Times`) to `+0.0517` (`The Times-Picayune/Lucid`). Simple urn sampling cannot explain persistent gaps that wide between organizations polling the same electorate.
+
+### Exercise 2
+
+Replace the code in that chunk so that, with random seed `2012`, it simulates `J = 6` polls of size `N = 3000` from each of `I = 5` pollsters around true spread `theta = 0.021` (`p = (theta + 1) / 2` and urn standard error $2\sqrt{p(1 - p)/N}$) first under `"No house effect"` and then after drawing five normal pollster house effects with mean `0` and standard deviation `0.025` (`"With house effect"`), summarizing `between_pollster_sd` (standard deviation of pollster means) and `mean_within_sd` (average within-pollster standard deviation) for both models. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 2012, it simulates J = 6 polls of size N = 3000 from each of I = 5 pollsters around true spread theta = 0.021 (p = (theta + 1) / 2 and urn standard error) first under \"No house effect\" and then after drawing five normal pollster house effects with mean 0 and standard deviation 0.025 (\"With house effect\"), summarizing between_pollster_sd (standard deviation of pollster means) and mean_within_sd (average within-pollster standard deviation) for both models. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-2-answer
+#| echo: true
+set.seed(2012)
+J <- 6
+I <- 5
+N <- 3000
+theta <- 0.021
+p <- (theta + 1) / 2
+se_urn <- 2 * sqrt(p * (1 - p) / N)
+
+sim_no_house <- tibble(
+  model = "No house effect",
+  pollster = rep(paste0("P", 1:I), each = J),
+  spread = rnorm(I * J, theta, se_urn)
+)
+
+h <- rnorm(I, 0, 0.025)
+sim_house <- tibble(
+  model = "With house effect",
+  pollster = rep(paste0("P", 1:I), each = J),
+  spread = rep(theta + h, each = J) + rnorm(I * J, 0, se_urn)
+)
+
+bind_rows(sim_no_house, sim_house) |>
+  group_by(model, pollster) |>
+  summarize(
+    pollster_mean = mean(spread),
+    pollster_sd = sd(spread),
+    .groups = "drop_last"
+  ) |>
+  summarize(
+    between_pollster_sd = sd(pollster_mean),
+    mean_within_sd = mean(pollster_sd)
+  )
+```
+
+###
+
+Adding $h_i \sim \text{N}(0, 0.025)$ leaves average within-pollster scatter unchanged near `0.0201` (vs. `0.0215`) while tripling between-pollster dispersion from `0.00840` to `0.0263`. That pollster-level shift reproduces the vertical clustering seen across real polling houses.
+
+### Exercise 3
+
+Replace the code in that chunk so that it deduplicates the late national likely-voter polls (`state == "U.S."`, `enddate >= "2016-11-02"`, `population == "lv"`) to one latest poll per `pollster` (without ties) and computes `n_pollsters`, sample mean `y_bar`, sample standard deviation `s`, naive standard error $s / \sqrt{I}$, and general-bias-adjusted standard error $\sqrt{s^2 / I + \sigma_b^2}$ for $\sigma_b = 0.03$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it deduplicates the late national likely-voter polls (state == \"U.S.\", enddate >= \"2016-11-02\", population == \"lv\") to one latest poll per pollster (without ties) and computes n_pollsters, sample mean y_bar, sample standard deviation s, naive standard error, and general-bias-adjusted standard error for sigma_b = 0.03. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-3-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(state == "U.S.", enddate >= "2016-11-02", population == "lv") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(
+    n_pollsters = n(),
+    y_bar = mean(spread),
+    s = sd(spread),
+    se_naive = s / sqrt(n_pollsters),
+    se_bias = sqrt(s^2 / n_pollsters + 0.03^2)
+  )
+```
+
+###
+
+Across `20` distinct pollsters, the average spread $\bar{Y} = 0.0303$ has a naive standard error of just `0.00496`, whereas accounting for a `3%` historical election-level bias raises the standard error sixfold to `0.0304`. Because every pollster shares the same election-year bias $b$, averaging more pollsters shrinks $s^2 / I$ toward zero but never reduces $\sigma_b^2$.
+
+### Exercise 4
+
+Replace the code in that chunk so that, using `y_bar` and `s^2 / I` from those `20` national pollsters together with a normal prior centered at `theta_0 = 0` with standard deviation `tau = 0.05`, it evaluates `sigma_b` across `0`, `0.015`, `0.03`, and `0.04`, reporting `sigma_b`, `se`, shrinkage factor `B = se^2 / (se^2 + tau^2)`, `posterior_mean`, `posterior_se`, and Clinton's posterior win probability `clinton_win_prob`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, using y_bar and s^2 / I from those 20 national pollsters together with a normal prior centered at theta_0 = 0 with standard deviation tau = 0.05, it evaluates sigma_b across 0, 0.015, 0.03, and 0.04, reporting sigma_b, se, shrinkage factor B = se^2 / (se^2 + tau^2), posterior_mean, posterior_se, and Clinton's posterior win probability clinton_win_prob. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-4-answer
+#| echo: true
+one_poll_per_pollster <- polls_us_election_2016 |>
+  filter(state == "U.S.", enddate >= "2016-11-02", population == "lv") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup()
+
+y_bar <- mean(one_poll_per_pollster$spread)
+s2_n <- var(one_poll_per_pollster$spread) / nrow(one_poll_per_pollster)
+theta_0 <- 0
+tau <- 0.05
+
+tibble(sigma_b = c(0, 0.015, 0.03, 0.04)) |>
+  mutate(
+    se = sqrt(s2_n + sigma_b^2),
+    B = se^2 / (se^2 + tau^2),
+    posterior_mean = B * theta_0 + (1 - B) * y_bar,
+    posterior_se = sqrt(1 / (1 / se^2 + 1 / tau^2)),
+    clinton_win_prob = 1 - pnorm(0, posterior_mean, posterior_se)
+  ) |>
+  select(sigma_b, se, B, posterior_mean, posterior_se, clinton_win_prob)
+```
+
+###
+
+Ignoring general bias (`sigma_b = 0`) produces near-total certainty (`clinton_win_prob = 1.000`), whereas `sigma_b = 0.03` shrinks the posterior mean to `0.0221` with `posterior_se = 0.0260` and lowers Clinton's popular-vote win probability to `0.803`—remarkably close to FiveThirtyEight's `81.4%`.
+
+### Exercise 5
+
+Replace the code in that chunk so that it evaluates individual state polls ending on or after `"2016-10-31"` (`state != "U.S."`, `enddate >= "2016-10-31"`), constructs each poll's urn-based 95% confidence interval (`lower` and `upper`) from `p_hat = (spread + 1) / 2` and `samplesize`, joins actual state margins `actual_spread = (clinton - trump) / 100` from `results_us_election_2016`, and summarizes `n_polls`, `ci_hit_rate`, `sign_hit_rate`, and `median_error` (`spread - actual_spread`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it evaluates individual state polls ending on or after \"2016-10-31\" (state != \"U.S.\", enddate >= \"2016-10-31\"), constructs each poll's urn-based 95% confidence interval (lower and upper) from p_hat = (spread + 1) / 2 and samplesize, joins actual state margins actual_spread = (clinton - trump) / 100 from results_us_election_2016, and summarizes n_polls, ci_hit_rate, sign_hit_rate, and median_error (spread - actual_spread). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-5-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-10-31") |>
+  mutate(
+    spread = (rawpoll_clinton - rawpoll_trump) / 100,
+    p_hat = (spread + 1) / 2,
+    se = 2 * sqrt(p_hat * (1 - p_hat) / samplesize),
+    lower = spread - qnorm(0.975) * se,
+    upper = spread + qnorm(0.975) * se,
+    state = as.character(state)
+  ) |>
+  left_join(
+    results_us_election_2016 |>
+      transmute(state = as.character(state), actual_spread = (clinton - trump) / 100),
+    by = "state"
+  ) |>
+  summarize(
+    n_polls = n(),
+    ci_hit_rate = mean(actual_spread >= lower & actual_spread <= upper),
+    sign_hit_rate = mean(sign(spread) == sign(actual_spread)),
+    median_error = median(spread - actual_spread)
+  )
+```
+
+###
+
+Across `812` late state polls, nominal 95% confidence intervals captured the Election Night margin only `66.1%` of the time (`80.0%` matched the winner's sign), because polls missed in the pro-Clinton direction by a median of `+0.0369` (`3.7` percentage points).
+
+### Exercise 6
+
+Even within a single pollster—where house effects vanish—polls taken months before Election Day vary more than simple random sampling predicts. Replace the code in that chunk so that it filters `polls_us_election_2016` to national `"Ipsos"` polls (`pollster == "Ipsos"`, `state == "U.S."`) and summarizes `n_polls`, `min_date`, `max_date`, `empirical_sd` of `spread`, `median_theoretical_se` from urn sampling, and their `ratio` (`empirical_sd / median_theoretical_se`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-6
+#| echo: false
+learnr2::question(
+  "Even within a single pollster—where house effects vanish—polls taken months before Election Day vary more than simple random sampling predicts. Replace the code in that chunk so that it filters polls_us_election_2016 to national \"Ipsos\" polls (pollster == \"Ipsos\", state == \"U.S.\") and summarizes n_polls, min_date, max_date, empirical_sd of spread, median_theoretical_se from urn sampling, and their ratio (empirical_sd / median_theoretical_se). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-6-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(pollster == "Ipsos", state == "U.S.") |>
+  mutate(
+    spread = (rawpoll_clinton - rawpoll_trump) / 100,
+    p_hat = (spread + 1) / 2,
+    se_theo = 2 * sqrt(p_hat * (1 - p_hat) / samplesize)
+  ) |>
+  summarize(
+    n_polls = n(),
+    min_date = min(enddate),
+    max_date = max(enddate),
+    empirical_sd = sd(spread),
+    median_theoretical_se = median(se_theo),
+    ratio = empirical_sd / median_theoretical_se
+  )
+```
+
+###
+
+Across `325` national Ipsos polls conducted between `2015-12-17` and `2016-11-06`, the empirical standard deviation (`0.0403`) is `1.45` times larger than the median sampling standard error (`0.0277`), reflecting real campaign swings around party conventions and debates.
+
+### Exercise 7
+
+Hierarchical models also power *empirical Bayes* estimation in sports analytics, such as Chapter 12's problem of predicting rookie shortstop José Iglesias's batting average after he started April 2013 with `9` hits in `20` at-bats (`.450`). Replace the code in that chunk so that it filters `Batting` from **Lahman** to seasons `2010` through `2012` (`yearID %in% 2010:2012`) and batters with more than `500` at-bats (`AB > 500`), defines `avg = H / AB`, and summarizes `players`, `mean_avg`, `sd_avg`, and `max_avg` by `yearID`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-7
+#| echo: false
+learnr2::question(
+  "Hierarchical models also power empirical Bayes estimation in sports analytics, such as Chapter 12's problem of predicting rookie shortstop José Iglesias's batting average after he started April 2013 with 9 hits in 20 at-bats (.450). Replace the code in that chunk so that it filters Batting from Lahman to seasons 2010 through 2012 (yearID %in% 2010:2012) and batters with more than 500 at-bats (AB > 500), defines avg = H / AB, and summarizes players, mean_avg, sd_avg, and max_avg by yearID. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-7-answer
+#| echo: true
+Batting |>
+  filter(yearID %in% 2010:2012, AB > 500) |>
+  mutate(avg = H / AB) |>
+  group_by(yearID) |>
+  summarize(
+    players = n(),
+    mean_avg = mean(avg),
+    sd_avg = sd(avg),
+    max_avg = max(avg)
+  )
+```
+
+###
+
+In every season from `2010` to `2012`, full-time Major League hitters (`93` to `107` per year) clustered tightly around a `.274`–`.277` mean with a standard deviation near `.027`, and not a single batter exceeded `.359`—making a true `.450` talent level essentially impossible.
+
+### Exercise 8
+
+Replace the code in that chunk so that it pools all `2010`–`2012` batters with `AB > 500` (`305` player-seasons) to estimate the empirical prior mean `theta_0` and prior standard deviation `tau`, then computes a one-row comparison for José Iglesias's April 2013 `.450` start (`y_obs = 9 / 20`, with sampling standard error $\sqrt{y_{\text{obs}}(1 - y_{\text{obs}}) / 20}$) reporting frequentist 95% limits (`freq_lower`, `freq_upper`), shrinkage factor `B`, empirical Bayes `post_mean`, 95% credible limits (`cred_lower`, `cred_upper`), and his actual rest-of-season batting average `rest_of_season = 97 / 330`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it pools all 2010–2012 batters with AB > 500 (305 player-seasons) to estimate the empirical prior mean theta_0 and prior standard deviation tau, then computes a one-row comparison for José Iglesias's April 2013 .450 start (y_obs = 9 / 20, sampling standard error from n = 20) reporting frequentist 95% limits (freq_lower, freq_upper), shrinkage factor B, empirical Bayes post_mean, 95% credible limits (cred_lower, cred_upper), and his actual rest-of-season batting average rest_of_season = 97 / 330. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-8-answer
+#| echo: true
+prior_mlb <- Batting |>
+  filter(yearID %in% 2010:2012, AB > 500) |>
+  summarize(theta_0 = mean(H / AB), tau = sd(H / AB))
+
+y_obs <- 9 / 20
+se_obs <- sqrt(y_obs * (1 - y_obs) / 20)
+B_mlb <- se_obs^2 / (se_obs^2 + prior_mlb$tau^2)
+post_mean <- B_mlb * prior_mlb$theta_0 + (1 - B_mlb) * y_obs
+post_se <- sqrt(1 / (1 / se_obs^2 + 1 / prior_mlb$tau^2))
+
+tibble(
+  freq_lower = y_obs - qnorm(0.975) * se_obs,
+  freq_upper = y_obs + qnorm(0.975) * se_obs,
+  B = B_mlb,
+  post_mean = post_mean,
+  cred_lower = post_mean - qnorm(0.975) * post_se,
+  cred_upper = post_mean + qnorm(0.975) * post_se,
+  rest_of_season = 97 / 330
+)
+```
+
+###
+
+Because 20 at-bats carry huge sampling noise (`se_obs = 0.111`) relative to Major League talent dispersion (`tau = 0.0274`), empirical Bayes places `B = 0.943` weight on the `.275` league prior, shrinking Iglesias's `.450` start to `0.285` with a 95% credible interval of `(0.233, 0.338)`—right on top of his `.294` rest-of-season performance (`97 / 330`).
+
+### Exercise 9
+
+Return to the national `"Ipsos"` polls (`pollster == "Ipsos"`, `state == "U.S."` in `polls_us_election_2016`) to visualize the campaign time trend from Exercise 6. Replace the code in that chunk with a scatter plot of `spread = (rawpoll_clinton - rawpoll_trump) / 100` on the y-axis against `enddate` on the x-axis, overlaid with a LOESS smooth curve using `span = 0.1`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-9
+#| echo: false
+learnr2::question(
+  "Return to the national \"Ipsos\" polls (pollster == \"Ipsos\", state == \"U.S.\" in polls_us_election_2016) to visualize the campaign time trend from Exercise 6. Replace the code in that chunk with a scatter plot of spread = (rawpoll_clinton - rawpoll_trump) / 100 on the y-axis against enddate on the x-axis, overlaid with a LOESS smooth curve using span = 0.1. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-9-answer
+#| echo: true
+#| fig-alt: "Scatter plot with LOESS smooth curve (span 0.1) of 325 national Ipsos polling spreads from December 2015 to November 2016. The smoothed Clinton-minus-Trump margin swings between roughly -0.02 in May and late July 2016 and peaks above +0.10 in Spring and August 2016 before narrowing near +0.05 before Election Day."
+polls_us_election_2016 |>
+  filter(pollster == "Ipsos", state == "U.S.") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  ggplot(aes(x = enddate, y = spread)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(formula = y ~ x, method = "loess", span = 0.1)
+```
+
+###
+
+Rather than scattering evenly around a fixed true margin $\theta$, the Ipsos series swings from slight Trump leads near `-0.02` during late July's Republican convention to double-digit Clinton leads above `+0.10` after August's Democratic convention.
+
+### Exercise 10
+
+Improve the Ipsos national polling trend plot. Format the y-axis as percentage points, add a dashed horizontal reference line at the actual national popular-vote margin (`0.021`), use a minimal theme, and add a descriptive title, a subtitle noting why within-pollster variance (`SD = 4.0%`) exceeds sampling error (`2.8%`), clear axis titles, and a source caption naming `dslabs::polls_us_election_2016`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-10
+#| echo: false
+learnr2::question(
+  "Improve the Ipsos national polling trend plot. Format the y-axis as percentage points, add a dashed horizontal reference line at the actual national popular-vote margin (0.021), use a minimal theme, and add a descriptive title, a subtitle noting why within-pollster variance (SD = 4.0%) exceeds sampling error (2.8%), clear axis titles, and a source caption naming dslabs::polls_us_election_2016. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-10-answer
+#| echo: true
+#| fig-alt: "Polished time-series scatter and LOESS trend plot of 325 national Ipsos polls from December 2015 through November 2016 with a dashed reference line at Clinton's +2.1% popular-vote win. Campaign swings between -2% and +12% push empirical spread variability (4.0%) well above theoretical sampling error (2.8%)."
+polls_us_election_2016 |>
+  filter(pollster == "Ipsos", state == "U.S.") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  ggplot(aes(x = enddate, y = spread)) +
+  geom_hline(yintercept = 0.021, linetype = "dashed", color = "gray40") +
+  geom_point(alpha = 0.45, size = 1.6, color = "#2b5c8f") +
+  geom_smooth(formula = y ~ x, method = "loess", span = 0.1, color = "#b22222", linewidth = 1) +
+  scale_y_continuous(labels = scales::label_percent(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Time-Varying Swings in National Ipsos Polls During the 2016 Campaign",
+    subtitle = "Convention and campaign shifts push empirical SD (4.0%) well above sampling error (2.8%)",
+    x = "Poll End Date",
+    y = "Clinton Minus Trump Popular-Vote Margin",
+    caption = "Source: dslabs::polls_us_election_2016 (325 U.S. Ipsos polls, dashed line = +2.1% final popular-vote margin)"
+  )
+```
+
+###
+
+Because true voter preferences drift over the campaign, forecasting models fielded weeks before Election Day include a time-trend term whose uncertainty shrinks toward zero as November approaches.
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model house effects, general bias, and empirical Bayes shrinkage
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: house-effects-general-bias-and-empirical-bayes-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model house effects, general bias, and empirical Bayes shrinkage In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c81e2 (HEAD -> main, origin/main) Model house effects, general bias, and empirical Bayes shrinkage
+7f3b091 Initial commit
+```
+
+###
+
+Winning the US presidency depends not on the national popular vote—which Clinton won by `2.1` percentage points—but on capturing at least `270` of the `538` state-by-state Electoral College votes.
+
+## Electoral College Forecasting and Regional Bias
+
+In almost every state, electoral votes are awarded winner-take-all, turning a correlated regional polling error of a few percentage points into a decisive swing across dozens of electoral votes. This section builds FiveThirtyEight-style weighted state poll averages, combines them with 2012 state priors, and compares naive independent Monte Carlo simulations against hierarchical national and regional bias models.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `polls_us_election_2016` to state-level registered- or likely-voter polls ending on or after `"2016-11-02"` (`state != "U.S."`, `enddate >= "2016-11-02"`, and `population != "a"`), defines `spread = (rawpoll_clinton - rawpoll_trump) / 100`, keeps one latest poll per `state` and `pollster` after ordering by `population` and descending `enddate`, and builds a `weights` table assigning evenly spaced weights from `0.3` to `1.0` across the sorted unique non-missing pollster `grade` levels. Display `weights`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that filters polls_us_election_2016 to state-level registered- or likely-voter polls ending on or after \"2016-11-02\" (state != \"U.S.\", enddate >= \"2016-11-02\", and population != \"a\"), defines spread = (rawpoll_clinton - rawpoll_trump) / 100, keeps one latest poll per state and pollster after ordering by population and descending enddate, and builds a weights table assigning evenly spaced weights from 0.3 to 1.0 across the sorted unique non-missing pollster grade levels. Display weights. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-1-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+weights
+```
+
+###
+
+Because `grade` is an ordered factor from `D` up to `A+`, sorting its unique non-missing levels maps `D` pollsters to weight `0.300` (roughly three-tenths of a full data point), `B+` pollsters to `0.767`, and top-rated `A+` pollsters to `1.000`.
+
+### Exercise 2
+
+Replace the code in that chunk so that it drops ungraded polls from `state_polls`, joins `weights`, computes each state's poll count `n`, weighted mean `avg`, weighted standard deviation `sd` using denominator $((n - 1) / n)\sum w_i$, and effective sample size `n_eff` equal to $(\sum w_i)^2 / \sum w_i^2$, and summarizes the number of polled states `polled_states`, `median_n_eff`, and the common house-effect estimate `sigma_h` (the median of `sd` across states with `n_eff >= 5`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it drops ungraded polls from state_polls, joins weights, computes each state's poll count n, weighted mean avg, weighted standard deviation sd, and effective sample size n_eff, and summarizes the number of polled states polled_states, median_n_eff, and the common house-effect estimate sigma_h (the median of sd across states with n_eff >= 5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-2-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    sd = sqrt(sum(weight * (spread - avg)^2) / ((n - 1) / n * sum(weight))),
+    n_eff = sum(weight)^2 / sum(weight^2),
+    .groups = "drop"
+  )
+
+polls_summary |>
+  summarize(
+    polled_states = n(),
+    median_n_eff = median(n_eff),
+    sigma_h = median(sd[n_eff >= 5], na.rm = TRUE)
+  )
+```
+
+###
+
+Across `51` polled states and districts, the median effective sample size is `4.69` polls (`n_eff` shrinks below raw `n` whenever pollster weights are unequal) and the pooled house-effect standard deviation across well-polled states (`n_eff >= 5`) is `sigma_h = 0.0358`.
+
+### Exercise 3
+
+Replace the code in that chunk so that it sets every state's `sd` in `polls_summary` to that pooled `sigma_h`, combines `electoral_votes` from `results_us_election_2016` with 2012 prior means `theta_0 = (obama - romney) / 100` from `results_us_election_2012` and `polls_summary`, sets `tau = 0.05`, computes `B = (sd^2 / n_eff) / ((sd^2 / n_eff) + tau^2)`, `posterior_mean` (falling back to `theta_0` when `avg` is missing), and `posterior_se` (falling back to `tau` when `avg` is missing), and summarizes `total_entries`, `total_ev`, `unpolled_entries`, `expected_clinton_ev`, and `expected_trump_ev`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sets every state's sd in polls_summary to that pooled sigma_h, combines electoral_votes from results_us_election_2016 with 2012 prior means theta_0 = (obama - romney) / 100 from results_us_election_2012 and polls_summary, sets tau = 0.05, computes B = (sd^2 / n_eff) / ((sd^2 / n_eff) + tau^2), posterior_mean (falling back to theta_0 when avg is missing), and posterior_se (falling back to tau when avg is missing), and summarizes total_entries, total_ev, unpolled_entries, expected_clinton_ev, and expected_trump_ev. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-3-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    sd = sqrt(sum(weight * (spread - avg)^2) / ((n - 1) / n * sum(weight))),
+    n_eff = sum(weight)^2 / sum(weight^2),
+    .groups = "drop"
+  ) |>
+  mutate(sd = median(sd[n_eff >= 5], na.rm = TRUE))
+
+ec_results <- results_us_election_2012 |>
+  transmute(state, theta_0 = (obama - romney) / 100) |>
+  right_join(results_us_election_2016 |> select(state, electoral_votes), by = "state") |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    tau = 0.05,
+    B = (sd^2 / n_eff) / ((sd^2 / n_eff) + tau^2),
+    posterior_mean = if_else(is.na(avg), theta_0, B * theta_0 + (1 - B) * avg),
+    posterior_se = if_else(is.na(avg), tau, sqrt(1 / (n_eff / sd^2 + 1 / tau^2)))
+  )
+
+ec_results |>
+  summarize(
+    total_entries = n(),
+    total_ev = sum(electoral_votes),
+    unpolled_entries = sum(is.na(avg)),
+    expected_clinton_ev = sum(electoral_votes[posterior_mean > 0]),
+    expected_trump_ev = sum(electoral_votes[posterior_mean < 0])
+  )
+```
+
+###
+
+Across all `56` Electoral College units (`50` states, DC, and `5` Maine/Nebraska congressional districts totaling `538` votes, with `5` unpolled districts retaining their 2012 priors), point-estimate posteriors award `323` electoral votes to Clinton and `215` to Trump.
+
+### Exercise 4
+
+Replace the code in that chunk so that it displays the `8` closest battlegrounds in `ec_results` sorted by the magnitude of `posterior_mean`, showing `state`, `electoral_votes`, `n_eff`, `theta_0`, `avg`, `posterior_mean`, and `posterior_se`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it displays the 8 closest battlegrounds in ec_results sorted by the magnitude of posterior_mean, showing state, electoral_votes, n_eff, theta_0, avg, posterior_mean, and posterior_se. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-4-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    sd = sqrt(sum(weight * (spread - avg)^2) / ((n - 1) / n * sum(weight))),
+    n_eff = sum(weight)^2 / sum(weight^2),
+    .groups = "drop"
+  ) |>
+  mutate(sd = median(sd[n_eff >= 5], na.rm = TRUE))
+
+results_us_election_2012 |>
+  transmute(state, theta_0 = (obama - romney) / 100) |>
+  right_join(results_us_election_2016 |> select(state, electoral_votes), by = "state") |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    tau = 0.05,
+    B = (sd^2 / n_eff) / ((sd^2 / n_eff) + tau^2),
+    posterior_mean = if_else(is.na(avg), theta_0, B * theta_0 + (1 - B) * avg),
+    posterior_se = if_else(is.na(avg), tau, sqrt(1 / (n_eff / sd^2 + 1 / tau^2)))
+  ) |>
+  arrange(abs(posterior_mean)) |>
+  select(state, electoral_votes, n_eff, theta_0, avg, posterior_mean, posterior_se) |>
+  slice_head(n = 8)
+```
+
+###
+
+`Florida` (`+0.00152`, `29` votes), `North Carolina` (`+0.00724`, `15` votes), `Pennsylvania` (`+0.0222`, `20` votes), and `Michigan` (`+0.0362`, `16` votes) all sit within one to three posterior standard errors (`~0.012`) of zero—meaning a shared `3%` polling error can flip `80` electoral votes at once.
+
+### Exercise 5
+
+Replace the code in that chunk so that, with random seed `1983`, it runs `10000` Monte Carlo simulations of the naive independent Electoral College model (drawing independent normal state outcomes with `posterior_mean` and `posterior_se` and summing `electoral_votes` wherever the draw is below `0`) and summarizes `mean_trump_ev`, `sd_trump_ev`, and `trump_win_prob` (the fraction of simulations with more than `269` Trump electoral votes). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1983, it runs 10000 Monte Carlo simulations of the naive independent Electoral College model (drawing independent normal state outcomes with posterior_mean and posterior_se and summing electoral_votes wherever the draw is below 0) and summarizes mean_trump_ev, sd_trump_ev, and trump_win_prob (the fraction of simulations with more than 269 Trump electoral votes). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-5-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    sd = sqrt(sum(weight * (spread - avg)^2) / ((n - 1) / n * sum(weight))),
+    n_eff = sum(weight)^2 / sum(weight^2),
+    .groups = "drop"
+  ) |>
+  mutate(sd = median(sd[n_eff >= 5], na.rm = TRUE))
+
+ec_results <- results_us_election_2012 |>
+  transmute(state, theta_0 = (obama - romney) / 100) |>
+  right_join(results_us_election_2016 |> select(state, electoral_votes), by = "state") |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    tau = 0.05,
+    B = (sd^2 / n_eff) / ((sd^2 / n_eff) + tau^2),
+    posterior_mean = if_else(is.na(avg), theta_0, B * theta_0 + (1 - B) * avg),
+    posterior_se = if_else(is.na(avg), tau, sqrt(1 / (n_eff / sd^2 + 1 / tau^2)))
+  )
+
+set.seed(1983)
+n_states <- nrow(ec_results)
+trump_ev_naive <- replicate(10000, {
+  theta_draw <- rnorm(n_states, ec_results$posterior_mean, ec_results$posterior_se)
+  sum(ec_results$electoral_votes[theta_draw < 0])
+})
+
+tibble(
+  mean_trump_ev = mean(trump_ev_naive),
+  sd_trump_ev = sd(trump_ev_naive),
+  trump_win_prob = mean(trump_ev_naive > 269)
+)
+```
+
+###
+
+When state errors are treated as independent, upsets in Florida, Pennsylvania, Michigan, and Wisconsin almost never happen simultaneously, compressing `sd_trump_ev` to `17.7` electoral votes around `231` and giving Trump just a `0.0035` (`0.35%`) chance of winning—mirroring the Princeton Election Consortium's `<1%` forecast.
+
+### Exercise 6
+
+Replace the code in that chunk so that it compares that naive independent simulation (`seed = 1983`, `10000` iterations) against a second `10000`-iteration simulation (`seed = 1983`) that adds a single shared national bias drawn from a normal distribution with mean `0` and standard deviation `0.03` to every state in each simulated election, reporting `model`, `mean_trump_ev`, `sd_trump_ev`, and `trump_win_prob`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it compares that naive independent simulation (seed = 1983, 10000 iterations) against a second 10000-iteration simulation (seed = 1983) that adds a single shared national bias drawn from a normal distribution with mean 0 and standard deviation 0.03 to every state in each simulated election, reporting model, mean_trump_ev, sd_trump_ev, and trump_win_prob. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-6-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    sd = sqrt(sum(weight * (spread - avg)^2) / ((n - 1) / n * sum(weight))),
+    n_eff = sum(weight)^2 / sum(weight^2),
+    .groups = "drop"
+  ) |>
+  mutate(sd = median(sd[n_eff >= 5], na.rm = TRUE))
+
+ec_results <- results_us_election_2012 |>
+  transmute(state, theta_0 = (obama - romney) / 100) |>
+  right_join(results_us_election_2016 |> select(state, electoral_votes), by = "state") |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    tau = 0.05,
+    B = (sd^2 / n_eff) / ((sd^2 / n_eff) + tau^2),
+    posterior_mean = if_else(is.na(avg), theta_0, B * theta_0 + (1 - B) * avg),
+    posterior_se = if_else(is.na(avg), tau, sqrt(1 / (n_eff / sd^2 + 1 / tau^2)))
+  )
+
+n_states <- nrow(ec_results)
+set.seed(1983)
+trump_ev_naive <- replicate(10000, {
+  theta_draw <- rnorm(n_states, ec_results$posterior_mean, ec_results$posterior_se)
+  sum(ec_results$electoral_votes[theta_draw < 0])
+})
+
+set.seed(1983)
+trump_ev_bias <- replicate(10000, {
+  bias <- rnorm(1, 0, 0.03)
+  theta_draw <- rnorm(n_states, ec_results$posterior_mean, ec_results$posterior_se) + bias
+  sum(ec_results$electoral_votes[theta_draw < 0])
+})
+
+tibble(
+  model = c("Naive independent", "National general bias"),
+  mean_trump_ev = c(mean(trump_ev_naive), mean(trump_ev_bias)),
+  sd_trump_ev = c(sd(trump_ev_naive), sd(trump_ev_bias)),
+  trump_win_prob = c(mean(trump_ev_naive > 269), mean(trump_ev_bias > 269))
+)
+```
+
+###
+
+Adding a shared `3%` national bias barely changes Trump's expected electoral votes (`231` vs. `234`), yet it nearly triples Electoral College standard deviation from `17.7` to `48.0` and raises Trump's win probability seventyfold from `0.0035` to `0.245`.
+
+### Exercise 7
+
+FiveThirtyEight further grouped states into geographical regions and used heavy-tailed t-distributions (`3` degrees of freedom) to allow occasional larger polling misses. Replace the code in that chunk so that it assigns each state in `ec_results` to its region (`Rust Belt` for `PA`, `OH`, `MI`, `IN`, `WI`, `WV`, `Midwest` for `IL`, `IA`, `KS`, `MN`, `MO`, `NE`, `ND`, `SD` and Nebraska districts, `South` for `AL`, `AR`, `FL`, `GA`, `KY`, `LA`, `MS`, `NC`, `SC`, `TN`, `Southwest` for `AZ`, `NM`, `TX`, `OK`, `NV`, `Middle Atlantic` for `NY`, `NJ`, `VA`, `DE`, `MD`, `DC`, `New England` including Maine districts, `Mountain`, and `Pacific`), runs `10000` simulations (`seed = 1983`) combining national normal bias (`0.03`), regional t-distributed errors (`3` degrees of freedom, scale $\sqrt{0.03^2 - 0.02^2}$), and t-distributed state errors (`3` degrees of freedom), and compares all three models. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-7
+#| echo: false
+learnr2::question(
+  "FiveThirtyEight further grouped states into geographical regions and used heavy-tailed t-distributions (3 degrees of freedom) to allow occasional larger polling misses. Replace the code in that chunk so that it assigns each state in ec_results to its region (Rust Belt, Midwest, South, Southwest, Middle Atlantic, New England, Mountain, and Pacific), runs 10000 simulations (seed = 1983) combining national normal bias (0.03), regional t-distributed errors (3 degrees of freedom), and t-distributed state errors (3 degrees of freedom), and compares all three models. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-7-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    sd = sqrt(sum(weight * (spread - avg)^2) / ((n - 1) / n * sum(weight))),
+    n_eff = sum(weight)^2 / sum(weight^2),
+    .groups = "drop"
+  ) |>
+  mutate(sd = median(sd[n_eff >= 5], na.rm = TRUE))
+
+ec_reg <- results_us_election_2012 |>
+  transmute(state, theta_0 = (obama - romney) / 100) |>
+  right_join(results_us_election_2016 |> select(state, electoral_votes), by = "state") |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    tau = 0.05,
+    B = (sd^2 / n_eff) / ((sd^2 / n_eff) + tau^2),
+    posterior_mean = if_else(is.na(avg), theta_0, B * theta_0 + (1 - B) * avg),
+    posterior_se = if_else(is.na(avg), tau, sqrt(1 / (n_eff / sd^2 + 1 / tau^2))),
+    abb = state.abb[match(state, state.name)],
+    region = as.character(state.division[match(state, state.name)]),
+    region = case_when(
+      abb %in% c("PA", "OH", "MI", "IN", "WI", "WV") ~ "Rust Belt",
+      abb %in% c("IL", "IN", "IA", "KS", "MN", "MO", "NE", "ND", "SD") ~ "Midwest",
+      abb %in% c("AL", "AR", "FL", "GA", "KY", "LA", "MS", "MO", "NC", "SC", "TN", "WV") ~ "South",
+      abb %in% c("AZ", "NM", "TX", "OK", "NV") ~ "Southwest",
+      abb %in% c("VA", "DE", "MD", "DC") | state == "District of Columbia" ~ "Middle Atlantic",
+      str_detect(state, "Maine") ~ "New England",
+      str_detect(state, "Nebraska") ~ "Midwest",
+      TRUE ~ region
+    )
+  )
+
+n_states <- nrow(ec_reg)
+the_regions <- unique(ec_reg$region)
+reg_idx <- match(ec_reg$region, the_regions)
+sigma_r <- sqrt(0.03^2 - 0.02^2)
+
+set.seed(1983)
+trump_ev_naive <- replicate(10000, {
+  theta_draw <- rnorm(n_states, ec_reg$posterior_mean, ec_reg$posterior_se)
+  sum(ec_reg$electoral_votes[theta_draw < 0])
+})
+
+set.seed(1983)
+trump_ev_bias <- replicate(10000, {
+  bias <- rnorm(1, 0, 0.03)
+  theta_draw <- rnorm(n_states, ec_reg$posterior_mean, ec_reg$posterior_se) + bias
+  sum(ec_reg$electoral_votes[theta_draw < 0])
+})
+
+set.seed(1983)
+trump_ev_reg <- replicate(10000, {
+  bias_g <- rnorm(1, 0, 0.03)
+  bias_r <- rt(length(the_regions), df = 3) * sigma_r
+  theta_draw <- ec_reg$posterior_mean + rt(n_states, df = 3) * ec_reg$posterior_se + bias_g + bias_r[reg_idx]
+  sum(ec_reg$electoral_votes[theta_draw < 0])
+})
+
+tibble(
+  model = c("Naive independent", "National general bias", "Regional + heavy tails"),
+  mean_trump_ev = c(mean(trump_ev_naive), mean(trump_ev_bias), mean(trump_ev_reg)),
+  sd_trump_ev = c(sd(trump_ev_naive), sd(trump_ev_bias), sd(trump_ev_reg)),
+  trump_win_prob = c(mean(trump_ev_naive > 269), mean(trump_ev_bias > 269), mean(trump_ev_reg > 269))
+)
+```
+
+###
+
+Incorporating regional correlation and heavy-tailed shocks widens `sd_trump_ev` to `50.7` electoral votes and pushes Trump's win probability to `0.266` (`26.6%`), aligning closely with FiveThirtyEight's final `29%` Election Eve projection.
+
+### Exercise 8
+
+How accurate were the weighted state polling averages against actual Election Night outcomes? Replace the code in that chunk so that it joins `clinton` and `trump` vote shares from `results_us_election_2016` onto `ec_reg`, defines `poll_avg = avg * 100`, `actual_spread = clinton - trump`, and `bias_pct = poll_avg - actual_spread`, and displays every polled state where `poll_avg` and `actual_spread` had opposite signs, showing `state`, `region`, `electoral_votes`, `poll_avg`, `actual_spread`, and `bias_pct`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-8
+#| echo: false
+learnr2::question(
+  "How accurate were the weighted state polling averages against actual Election Night outcomes? Replace the code in that chunk so that it joins clinton and trump vote shares from results_us_election_2016 onto ec_reg, defines poll_avg = avg * 100, actual_spread = clinton - trump, and bias_pct = poll_avg - actual_spread, and displays every polled state where poll_avg and actual_spread had opposite signs, showing state, region, electoral_votes, poll_avg, actual_spread, and bias_pct. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-8-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    sd = sqrt(sum(weight * (spread - avg)^2) / ((n - 1) / n * sum(weight))),
+    n_eff = sum(weight)^2 / sum(weight^2),
+    .groups = "drop"
+  )
+
+results_us_election_2016 |>
+  select(state, electoral_votes, clinton, trump) |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    abb = state.abb[match(state, state.name)],
+    region = as.character(state.division[match(state, state.name)]),
+    region = case_when(
+      abb %in% c("PA", "OH", "MI", "IN", "WI", "WV") ~ "Rust Belt",
+      abb %in% c("IL", "IN", "IA", "KS", "MN", "MO", "NE", "ND", "SD") ~ "Midwest",
+      abb %in% c("AL", "AR", "FL", "GA", "KY", "LA", "MS", "MO", "NC", "SC", "TN", "WV") ~ "South",
+      abb %in% c("AZ", "NM", "TX", "OK", "NV") ~ "Southwest",
+      abb %in% c("VA", "DE", "MD", "DC") | state == "District of Columbia" ~ "Middle Atlantic",
+      str_detect(state, "Maine") ~ "New England",
+      str_detect(state, "Nebraska") ~ "Midwest",
+      TRUE ~ region
+    ),
+    poll_avg = avg * 100,
+    actual_spread = clinton - trump,
+    bias_pct = poll_avg - actual_spread
+  ) |>
+  filter(!is.na(poll_avg), sign(poll_avg) != sign(actual_spread)) |>
+  select(state, region, electoral_votes, poll_avg, actual_spread, bias_pct)
+```
+
+###
+
+Weighted polling averages called `45` out of `50` states right, missing the winner in only five states—`Florida`, `Pennsylvania`, `Michigan`, `North Carolina`, and `Wisconsin`—but because every miss tilted toward Clinton (`+1.31` to `+6.35` points), all `90` electoral votes swung together to decide the presidency.
+
+### Exercise 9
+
+Replace the code in that chunk so that, among states with at least `3` graded polls (`n >= 3`) excluding `"District of Columbia"`, it summarizes `states`, `median_bias`, and `mean_bias` (`bias_pct = poll_avg - actual_spread`) by `region`, sorted from largest to smallest `median_bias`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, among states with at least 3 graded polls (n >= 3) excluding \"District of Columbia\", it summarizes states, median_bias, and mean_bias (bias_pct = poll_avg - actual_spread) by region, sorted from largest to smallest median_bias. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-9-answer
+#| echo: true
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(
+    n = n(),
+    avg = sum(weight * spread) / sum(weight),
+    .groups = "drop"
+  )
+
+results_us_election_2016 |>
+  select(state, clinton, trump) |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    abb = state.abb[match(state, state.name)],
+    region = as.character(state.division[match(state, state.name)]),
+    region = case_when(
+      abb %in% c("PA", "OH", "MI", "IN", "WI", "WV") ~ "Rust Belt",
+      abb %in% c("IL", "IN", "IA", "KS", "MN", "MO", "NE", "ND", "SD") ~ "Midwest",
+      abb %in% c("AL", "AR", "FL", "GA", "KY", "LA", "MS", "MO", "NC", "SC", "TN", "WV") ~ "South",
+      abb %in% c("AZ", "NM", "TX", "OK", "NV") ~ "Southwest",
+      abb %in% c("VA", "DE", "MD", "DC") | state == "District of Columbia" ~ "Middle Atlantic",
+      str_detect(state, "Maine") ~ "New England",
+      str_detect(state, "Nebraska") ~ "Midwest",
+      TRUE ~ region
+    ),
+    bias_pct = avg * 100 - (clinton - trump)
+  ) |>
+  filter(n >= 3, state != "District of Columbia") |>
+  group_by(region) |>
+  summarize(
+    states = n(),
+    median_bias = median(bias_pct),
+    mean_bias = mean(bias_pct)
+  ) |>
+  arrange(desc(median_bias))
+```
+
+###
+
+Polling error varied sharply by geography: polls overestimated Clinton by a median of `+9.65` points in the `Midwest`, `+8.22` in the `Mountain` states, and `+6.39` in the `Rust Belt`, while underestimating her margin in the `Pacific` (`-3.19`) and `Middle Atlantic` (`-3.59`).
+
+### Exercise 10
+
+Replace the code in that chunk with an exploratory boxplot of `bias_pct` (`Polling average - actual result` in percentage points) across `region`—reordered by median `bias_pct`—for states with `n >= 3` graded polls excluding `"District of Columbia"`, adding a dashed horizontal reference line at `0`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with an exploratory boxplot of bias_pct (Polling average - actual result in percentage points) across region—reordered by median bias_pct—for states with n >= 3 graded polls excluding \"District of Columbia\", adding a dashed horizontal reference line at 0. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-10-answer
+#| echo: true
+#| fig-alt: "Boxplots of state polling error (weighted polling average minus actual Clinton-Trump margin in percentage points) across eight US regions ordered by median error for 50 states with at least three graded polls. Middle Atlantic and Pacific medians fall below zero near -3.5%, whereas South (+4.0%), Rust Belt (+6.4%), Mountain (+8.2%), and Midwest (+9.7%) sit substantially above the dashed zero line."
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(n = n(), avg = sum(weight * spread) / sum(weight), .groups = "drop")
+
+results_us_election_2016 |>
+  select(state, clinton, trump) |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    abb = state.abb[match(state, state.name)],
+    region = as.character(state.division[match(state, state.name)]),
+    region = case_when(
+      abb %in% c("PA", "OH", "MI", "IN", "WI", "WV") ~ "Rust Belt",
+      abb %in% c("IL", "IN", "IA", "KS", "MN", "MO", "NE", "ND", "SD") ~ "Midwest",
+      abb %in% c("AL", "AR", "FL", "GA", "KY", "LA", "MS", "MO", "NC", "SC", "TN", "WV") ~ "South",
+      abb %in% c("AZ", "NM", "TX", "OK", "NV") ~ "Southwest",
+      abb %in% c("VA", "DE", "MD", "DC") | state == "District of Columbia" ~ "Middle Atlantic",
+      str_detect(state, "Maine") ~ "New England",
+      str_detect(state, "Nebraska") ~ "Midwest",
+      TRUE ~ region
+    ),
+    bias_pct = avg * 100 - (clinton - trump),
+    region = reorder(region, bias_pct, median, na.rm = TRUE)
+  ) |>
+  filter(n >= 3, state != "District of Columbia") |>
+  ggplot(aes(x = region, y = bias_pct)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_boxplot()
+```
+
+###
+
+Ordering the regions by median error makes the geographic gradient unmistakable, though overlapping x-axis labels and unlabeled state boxes hide which individual battlegrounds (`WI`, `MI`, `PA`, `FL`, `NC`) drove the Electoral College outcome.
+
+### Exercise 11
+
+Improve the regional polling error plot. Suppress duplicate boxplot outlier points, overlay colored state points and state abbreviations (`abb`) with **ggrepel** (`seed = 1`), flip coordinates so region names read horizontally, format the error axis with `" pp"` suffixes, use a minimal theme without a redundant color legend, and add a clear title, subtitle, axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-11
+#| echo: false
+learnr2::question(
+  "Improve the regional polling error plot. Suppress duplicate boxplot outlier points, overlay colored state points and state abbreviations (abb) with ggrepel (seed = 1), flip coordinates so region names read horizontally, format the error axis with \" pp\" suffixes, use a minimal theme without a redundant color legend, and add a clear title, subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-11-answer
+#| echo: true
+#| warning: false
+#| fig-alt: "Horizontal boxplots with state points and ggrepel state-abbreviation labels showing 2016 state polling error in percentage points across eight US regions. Every Rust Belt state (PA, MI, WI, OH, IN, WV) and every Midwest state sits to the right of the dashed 0 pp line, with Rust Belt median bias at +6.4 pp and Midwest median bias at +9.7 pp."
+state_polls <- polls_us_election_2016 |>
+  filter(state != "U.S.", enddate >= "2016-11-02", population != "a") |>
+  mutate(spread = (rawpoll_clinton - rawpoll_trump) / 100) |>
+  arrange(population, desc(enddate)) |>
+  group_by(state, pollster) |>
+  slice(1) |>
+  ungroup()
+
+weights <- tibble(grade = sort(unique(state_polls$grade))) |>
+  mutate(weight = seq(0.3, 1, length.out = n()))
+
+polls_summary <- state_polls |>
+  filter(!is.na(grade)) |>
+  left_join(weights, by = "grade") |>
+  group_by(state) |>
+  summarize(n = n(), avg = sum(weight * spread) / sum(weight), .groups = "drop")
+
+results_us_election_2016 |>
+  select(state, clinton, trump) |>
+  left_join(polls_summary, by = "state") |>
+  mutate(
+    abb = state.abb[match(state, state.name)],
+    abb = if_else(is.na(abb) & str_detect(state, "Maine"), "ME", abb),
+    abb = if_else(is.na(abb) & str_detect(state, "Nebraska"), "NE", abb),
+    region = as.character(state.division[match(state, state.name)]),
+    region = case_when(
+      abb %in% c("PA", "OH", "MI", "IN", "WI", "WV") ~ "Rust Belt",
+      abb %in% c("IL", "IN", "IA", "KS", "MN", "MO", "NE", "ND", "SD") ~ "Midwest",
+      abb %in% c("AL", "AR", "FL", "GA", "KY", "LA", "MS", "MO", "NC", "SC", "TN", "WV") ~ "South",
+      abb %in% c("AZ", "NM", "TX", "OK", "NV") ~ "Southwest",
+      abb %in% c("VA", "DE", "MD", "DC") | state == "District of Columbia" ~ "Middle Atlantic",
+      str_detect(state, "Maine") ~ "New England",
+      str_detect(state, "Nebraska") ~ "Midwest",
+      TRUE ~ region
+    ),
+    bias_pct = avg * 100 - (clinton - trump),
+    region = reorder(region, bias_pct, median, na.rm = TRUE)
+  ) |>
+  filter(n >= 3, state != "District of Columbia") |>
+  ggplot(aes(x = region, y = bias_pct)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray45") +
+  geom_boxplot(outlier.shape = NA, width = 0.5, alpha = 0.25) +
+  geom_point(aes(color = region), size = 2, show.legend = FALSE) +
+  ggrepel::geom_text_repel(aes(label = abb), size = 2.6, seed = 1, max.overlaps = 20) +
+  coord_flip() +
+  scale_y_continuous(labels = scales::label_number(suffix = " pp")) +
+  theme_minimal() +
+  labs(
+    title = "Regional Concentration of 2016 State Polling Error",
+    subtitle = "Correlated pro-Clinton misses in the Rust Belt (+6.4 pp median) and Midwest (+9.7 pp) swung the Electoral College",
+    x = "U.S. Region",
+    y = "Weighted Polling Average Minus Actual Clinton-Trump Margin",
+    caption = "Source: dslabs::polls_us_election_2016 and results_us_election_2016 (states with 3+ late graded polls, excluding D.C.)"
+  )
+```
+
+###
+
+Every single `Rust Belt` state (`PA`, `MI`, `WI`, `OH`, `IN`, `WV`) lies well above `0 pp`, showing why hierarchical regional error terms are indispensable whenever winner-take-all outcomes depend on neighboring states moving together.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Forecast 2016 Electoral College with national and regional hierarchical bias
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: electoral-college-forecasting-and-regional-bias-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Forecast 2016 Electoral College with national and regional hierarchical bias In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c2d41f (HEAD -> main, origin/main) Forecast 2016 Electoral College with national and regional hierarchical bias
+a4c81e2 Model house effects, general bias, and empirical Bayes shrinkage
+7f3b091 Initial commit
+```
+
+###
+
+Hierarchical models bridge frequentist variance components and Bayesian priors, giving honest uncertainty intervals whenever observations share pollster, regional, or group-level correlation.
+
+## Summary
+
+This tutorial covered [Chapter 12: Hierarchical Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/hierarchical-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to separate voter-sampling error, pollster house effects, and election-level general bias, shrink small-sample Major League batting averages toward an empirical Bayes prior, and forecast the 2016 Electoral College with correlated regional polling errors.
+
+For the full methodology behind the 2016 forecast modeled in this chapter, read Nate Silver's "[A User's Guide To FiveThirtyEight's 2016 General Election Forecast](https://fivethirtyeight.com/features/a-users-guide-to-fivethirtyeights-2016-general-election-forecast/)" on FiveThirtyEight. For a comprehensive textbook treatment of multilevel variance components and empirical Bayes shrinkage, consult Gelman, Carlin, Stern, Dunson, Vehtari, and Rubin's [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/) (3rd edition).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/hierarchical-models/blob/main/analysis.qmd`.
+
+###
+
+Your finished `analysis.qmd` traces hierarchical uncertainty from national Ipsos time trends and rookie batting shrinkage to 10,000-run Electoral College simulations and regional polling error boxplots.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/hierarchical-models/`.
+
+###
+
+Accounting for shared group-level shocks prevents the false certainty that arises whenever correlated measurements are mistakenly treated as independent samples.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "hierarchical-models")
+```

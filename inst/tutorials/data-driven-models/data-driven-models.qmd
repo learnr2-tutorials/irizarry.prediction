@@ -1,0 +1,1233 @@
+---
+title: "Data-Driven Models"
+subtitle: "Poll aggregation, pollster house effects, pollster-level sampling models, and Student's t-intervals."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 10
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 10: Data-Driven Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how poll aggregators combine multiple surveys to shrink margins of error, why pollster-to-pollster house effects break simple urn models, and how pollster-level data-driven models and Student's $t$-distributions produce realistic confidence intervals.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-driven-models`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Data-Driven Models"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-driven-models. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Data-Driven Models\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+George E. P. Box famously wrote that all models are wrong, but some are useful: when real survey data violate an idealized bead-in-urn sampling model, modeling pollster outcomes directly yields far more calibrated uncertainty estimates.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+**dslabs** provides FiveThirtyEight's 2016 presidential polling archive in `polls_us_election_2016`, official state vote margins in `results_us_election_2016`, and self-reported student measurements in `heights`.
+
+## Poll Aggregation and House Effects
+
+A few weeks before the 2012 presidential election, Nate Silver gave Barack Obama a 90% chance of winning even though individual polls looked close. This section simulates idealized poll aggregation, tests the same pooled-urn formula on real 2016 national polls in `polls_us_election_2016`, uncovers pollster house effects, and builds a pollster-level model whose confidence interval captures the election night result.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that uses random seed `2` to simulate 12 polls with sample sizes `1298, 533, 1342, 897, 774, 254, 812, 324, 1291, 1056, 2172, 516` from a two-party electorate with true spread $\theta = 0.039$ and support probability $p = (\theta + 1) / 2$, returning a tibble with `poll`, `sample_size`, estimated spread `estimate`, 95% confidence bounds `low` and `high` (using $1.96$ standard errors), `includes_zero`, and `includes_truth`, printed across all 12 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that uses random seed 2 to simulate 12 polls with sample sizes 1298, 533, 1342, 897, 774, 254, 812, 324, 1291, 1056, 2172, 516 from a two-party electorate with true spread theta = 0.039 and support probability p = (theta + 1) / 2, returning a tibble with poll, sample_size, estimated spread estimate, 95% confidence bounds low and high (using 1.96 standard errors), includes_zero, and includes_truth, printed across all 12 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-1-answer
+#| echo: true
+set.seed(2)
+theta <- 0.039
+Ns <- c(1298, 533, 1342, 897, 774, 254, 812, 324, 1291, 1056, 2172, 516)
+p <- (theta + 1) / 2
+
+map_df(Ns, function(N) {
+  x <- sample(c(0, 1), size = N, replace = TRUE, prob = c(1 - p, p))
+  x_hat <- mean(x)
+  se_hat <- sqrt(x_hat * (1 - x_hat) / N)
+  tibble(
+    sample_size = N,
+    estimate = 2 * x_hat - 1,
+    low = 2 * (x_hat - 1.96 * se_hat) - 1,
+    high = 2 * (x_hat + 1.96 * se_hat) - 1
+  )
+}) |>
+  mutate(
+    poll = row_number(),
+    includes_zero = low <= 0 & high >= 0,
+    includes_truth = low <= theta & high >= theta
+  ) |>
+  relocate(poll) |>
+  print(n = 12)
+```
+
+###
+
+All 12 simulated confidence intervals capture the true `0.039` spread, yet all 12 also span `0` (even the largest poll of `2,172` voters runs from `-0.00612` to `0.0779`), forcing every individual pollster to call the race a toss-up.
+
+### Exercise 2
+
+Replace the code in that chunk so that it simulates the same 12 polls with random seed `2` and aggregates them into a single sample-size-weighted summary reporting `n_polls`, combined sample size `total_n`, weighted spread `theta_hat`, implied proportion `p_hat`, margin of error `moe`, and 95% confidence bounds `low` and `high`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it simulates the same 12 polls with random seed 2 and aggregates them into a single sample-size-weighted summary reporting n_polls, combined sample size total_n, weighted spread theta_hat, implied proportion p_hat, margin of error moe, and 95% confidence bounds low and high. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-2-answer
+#| echo: true
+set.seed(2)
+theta <- 0.039
+Ns <- c(1298, 533, 1342, 897, 774, 254, 812, 324, 1291, 1056, 2172, 516)
+p <- (theta + 1) / 2
+
+map_df(Ns, function(N) {
+  x <- sample(c(0, 1), size = N, replace = TRUE, prob = c(1 - p, p))
+  x_hat <- mean(x)
+  tibble(sample_size = N, estimate = 2 * x_hat - 1)
+}) |>
+  summarize(
+    n_polls = n(),
+    total_n = sum(sample_size),
+    theta_hat = sum(estimate * sample_size) / sum(sample_size)
+  ) |>
+  mutate(
+    p_hat = (1 + theta_hat) / 2,
+    moe = 2 * 1.96 * sqrt(p_hat * (1 - p_hat) / total_n),
+    low = theta_hat - moe,
+    high = theta_hat + moe
+  )
+```
+
+###
+
+Pooling all `11,269` simulated interviews shrinks the margin of error to `0.0185` (`1.85` percentage points), giving an aggregated spread estimate of `0.0311` with a 95% confidence interval of `[0.0127, 0.0496]` that sits well above zero and contains `0.039`.
+
+### Exercise 3
+
+Replace the code in that chunk so that it plots the 12 individual simulated poll intervals alongside a 13th row labeled `"Avg"` for the pooled aggregate (using random seed `2`), flipping coordinates horizontally and adding a solid reference line at `0` plus a dashed line at `0.039`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots the 12 individual simulated poll intervals alongside a 13th row labeled \"Avg\" for the pooled aggregate (using random seed 2), flipping coordinates horizontally and adding a solid reference line at 0 plus a dashed line at 0.039. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-3-answer
+#| echo: true
+#| fig-alt: "Horizontal point-and-errorbar chart comparing 95% confidence intervals for 12 simulated polls and their sample-size-weighted average against zero and the true 0.039 spread. Every individual poll interval crosses zero, whereas the aggregated Avg interval spans 0.0127 to 0.0496, clearing zero while covering the dashed truth line at 0.039."
+set.seed(2)
+theta <- 0.039
+Ns <- c(1298, 533, 1342, 897, 774, 254, 812, 324, 1291, 1056, 2172, 516)
+p <- (theta + 1) / 2
+
+polls_sim <- map_df(Ns, function(N) {
+  x <- sample(c(0, 1), size = N, replace = TRUE, prob = c(1 - p, p))
+  x_hat <- mean(x)
+  se_hat <- sqrt(x_hat * (1 - x_hat) / N)
+  tibble(
+    estimate = 2 * x_hat - 1,
+    low = 2 * (x_hat - 1.96 * se_hat) - 1,
+    high = 2 * (x_hat + 1.96 * se_hat) - 1,
+    sample_size = N
+  )
+}) |>
+  mutate(poll = row_number(), label = as.character(poll), group = "Individual")
+
+theta_hat <- sum(polls_sim$estimate * polls_sim$sample_size) / sum(polls_sim$sample_size)
+p_hat <- (1 + theta_hat) / 2
+moe <- 2 * 1.96 * sqrt(p_hat * (1 - p_hat) / sum(polls_sim$sample_size))
+
+bind_rows(
+  polls_sim,
+  tibble(
+    estimate = theta_hat,
+    low = theta_hat - moe,
+    high = theta_hat + moe,
+    sample_size = sum(polls_sim$sample_size),
+    poll = 13L,
+    label = "Avg",
+    group = "Aggregate"
+  )
+) |>
+  ggplot(aes(x = poll, y = estimate, ymin = low, ymax = high, color = group)) +
+  geom_hline(yintercept = 0) +
+  geom_hline(yintercept = theta, linetype = "dashed") +
+  geom_point(show.legend = FALSE) +
+  geom_errorbar(width = 0.25, show.legend = FALSE) +
+  coord_flip() +
+  scale_x_continuous(breaks = 1:13, labels = c(as.character(1:12), "Avg")) +
+  scale_y_continuous(limits = c(-0.17, 0.17))
+```
+
+###
+
+When every poll draws unbiasedly from the exact same urn of voters, combining 12 noisy toss-ups produces a tight `[0.0127, 0.0496]` interval—the core insight behind modern poll aggregation, before accounting for real-world survey biases.
+
+### Exercise 4
+
+Now test that simple pooled-urn calculation on real 2016 data. Replace the code in that chunk so that it filters `polls_us_election_2016` to national polls (`state` equal to `"U.S."`) ending on or after `"2016-11-02"` among likely voters (`population` equal to `"lv"`), defines `spread` as `(rawpoll_clinton - rawpoll_trump) / 100`, and computes `n_polls`, `total_n`, sample-size-weighted `theta_hat`, `moe`, 95% confidence bounds `low` and `high`, and `actual` equal to `0.021`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-4
+#| echo: false
+learnr2::question(
+  "Now test that simple pooled-urn calculation on real 2016 data. Replace the code in that chunk so that it filters polls_us_election_2016 to national polls (state equal to \"U.S.\") ending on or after \"2016-11-02\" among likely voters (population equal to \"lv\"), defines spread as (rawpoll_clinton - rawpoll_trump) / 100, and computes n_polls, total_n, sample-size-weighted theta_hat, moe, 95% confidence bounds low and high, and actual equal to 0.021. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-4-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(
+    n_polls = n(),
+    total_n = sum(samplesize),
+    theta_hat = sum(spread * samplesize) / sum(samplesize)
+  ) |>
+  mutate(
+    p_hat = (theta_hat + 1) / 2,
+    moe = 2 * 1.96 * sqrt(p_hat * (1 - p_hat) / total_n),
+    low = theta_hat - moe,
+    high = theta_hat + moe,
+    actual = 0.021
+  )
+```
+
+###
+
+Across `50` late national likely-voter polls totaling `264,436` interviews, the naive urn model reports a `3.59%` Clinton lead with a tiny `0.38%` margin of error (`[3.21%, 3.97%]`), completely missing the actual `2.1%` national popular vote margin.
+
+### Exercise 5
+
+Replace the code in that chunk so that it plots a histogram of `spread` with bin width `0.01` and black bar outlines across those 50 late 2016 national likely-voter polls. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots a histogram of spread with bin width 0.01 and black bar outlines across those 50 late 2016 national likely-voter polls. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-5-answer
+#| echo: true
+#| fig-alt: "Histogram of Clinton-minus-Trump spread across 50 final-week 2016 US likely-voter polls using 0.01-wide bins. Spreads range widely from -0.06 to +0.07 with a detached cluster of negative spreads near -0.05 and a main cluster between +0.01 and +0.06, violating a tight normal sampling curve."
+polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  ggplot(aes(x = spread)) +
+  geom_histogram(binwidth = 0.01, color = "black", fill = "steelblue")
+```
+
+###
+
+Instead of clustering tightly around a single bell curve, the 50 spreads stretch from roughly `-0.06` to `+0.07` with multiple modes, proving that between-poll dispersion far exceeds `0.0038`.
+
+### Exercise 6
+
+Investigate why those spreads disagree so sharply. Replace the code in that chunk so that it filters those 50 national likely-voter polls to pollsters that conducted at least 5 polls in the final week, computing each pollster's poll count `n_polls`, median sample size `median_n`, theoretical within-poll standard error $2\sqrt{\hat{p}(1-\hat{p})/\text{median}(N)}$ (using $\hat{p} = 0.5179$), empirical `mean_spread`, and empirical `sd_spread`, sorted by `mean_spread`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-6
+#| echo: false
+learnr2::question(
+  "Investigate why those spreads disagree so sharply. Replace the code in that chunk so that it filters those 50 national likely-voter polls to pollsters that conducted at least 5 polls in the final week, computing each pollster's poll count n_polls, median sample size median_n, theoretical within-poll standard error (using p_hat = 0.5179), empirical mean_spread, and empirical sd_spread, sorted by mean_spread. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-6-answer
+#| echo: true
+polls <- polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100)
+
+p_hat <- (sum(polls$spread * polls$samplesize) / sum(polls$samplesize) + 1) / 2
+
+polls |>
+  group_by(pollster) |>
+  filter(n() >= 5) |>
+  summarize(
+    n_polls = n(),
+    median_n = median(samplesize),
+    theory_se = 2 * sqrt(p_hat * (1 - p_hat) / median(samplesize)),
+    mean_spread = mean(spread),
+    sd_spread = sd(spread)
+  ) |>
+  arrange(mean_spread)
+```
+
+###
+
+Theoretical single-poll standard errors sit between `0.0183` and `0.0333`, yet `USC Dornsife/LA Times` averages `-0.0457` (a 4.6-point Trump lead across 6 tracking polls) while `The Times-Picayune/Lucid` averages `+0.0517` (a 5.2-point Clinton lead)—systematic *house effects* that no simple urn model can explain.
+
+### Exercise 7
+
+Replace the code in that chunk so that it plots jittered points of `spread` against `pollster` (with horizontal coordinate flip) for all pollsters with at least 5 final-week national likely-voter polls. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots jittered points of spread against pollster (with horizontal coordinate flip) for all pollsters with at least 5 final-week national likely-voter polls. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-7-answer
+#| echo: true
+#| fig-alt: "Horizontal strip plot of poll spreads across the five pollsters with five or more late-2016 US likely-voter surveys. Within each pollster spreads cluster within roughly two percentage points, but pollster centers span nearly ten percentage points from USC Dornsife/LA Times around -0.046 to The Times-Picayune/Lucid around +0.052."
+set.seed(1)
+polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  filter(n() >= 5) |>
+  ungroup() |>
+  ggplot(aes(x = pollster, y = spread)) +
+  geom_jitter(width = 0.08, height = 0) +
+  coord_flip()
+```
+
+###
+
+Daily tracking polls from the same organization barely budge from day to day (`sd_spread` under `0.014`), so treating 6 waves from the same pollster as 6 independent samples artificially inflates sample size while ignoring persistent house bias.
+
+### Exercise 8
+
+Build the chapter's data-driven pollster model instead. Replace the code in that chunk so that it keeps only each pollster's single latest poll (`enddate` maximum without ties) among those 2016 national likely-voter surveys and summarizes `n_pollsters`, sample mean spread `avg`, sample standard deviation `s` (dividing by $N - 1$), standard error `se`, and normal-theory 95% confidence bounds `start` and `end`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-8
+#| echo: false
+learnr2::question(
+  "Build the chapter's data-driven pollster model instead. Replace the code in that chunk so that it keeps only each pollster's single latest poll (enddate maximum without ties) among those 2016 national likely-voter surveys and summarizes n_pollsters, sample mean spread avg, sample standard deviation s (dividing by N - 1), standard error se, and normal-theory 95% confidence bounds start and end. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-8-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(
+    n_pollsters = n(),
+    avg = mean(spread),
+    s = sd(spread),
+    se = sd(spread) / sqrt(n())
+  ) |>
+  mutate(
+    start = avg - 1.96 * se,
+    end = avg + 1.96 * se
+  )
+```
+
+###
+
+Modeling the `20` distinct pollsters as draws $Y_1, \dots, Y_{20}$ from a pollster-level distribution estimates $\bar{Y} = 0.0303$ (`3.03%`) and $s = 0.0222$ (`2.22%`), widening the 95% confidence interval to `[2.06%, 4.00%]`—which captures the actual `2.1%` national margin while still excluding `0%`.
+
+### Exercise 9
+
+Replace the code in that chunk so that it produces a two-row comparison tibble contrasting `"Simple urn (50 pooled polls)"` and `"Data-driven (20 pollsters)"` on `units`, `estimate_pct`, `se_pct`, `low_pct`, `high_pct`, and `covers_actual` (checking whether `2.1` falls inside `[low_pct, high_pct]`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it produces a two-row comparison tibble contrasting \"Simple urn (50 pooled polls)\" and \"Data-driven (20 pollsters)\" on units, estimate_pct, se_pct, low_pct, high_pct, and covers_actual (checking whether 2.1 falls inside [low_pct, high_pct]). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-9-answer
+#| echo: true
+polls <- polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100)
+
+naive_row <- polls |>
+  summarize(
+    units = n(),
+    theta_hat = sum(spread * samplesize) / sum(samplesize),
+    total_n = sum(samplesize)
+  ) |>
+  mutate(
+    p_hat = (theta_hat + 1) / 2,
+    se = 2 * sqrt(p_hat * (1 - p_hat) / total_n),
+    model = "Simple urn (50 pooled polls)",
+    estimate_pct = 100 * theta_hat,
+    se_pct = 100 * se,
+    low_pct = 100 * (theta_hat - 1.96 * se),
+    high_pct = 100 * (theta_hat + 1.96 * se)
+  ) |>
+  select(model, units, estimate_pct, se_pct, low_pct, high_pct)
+
+dd_row <- polls |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(
+    model = "Data-driven (20 pollsters)",
+    units = n(),
+    estimate_pct = 100 * mean(spread),
+    se_pct = 100 * sd(spread) / sqrt(n())
+  ) |>
+  mutate(
+    low_pct = estimate_pct - 1.96 * se_pct,
+    high_pct = estimate_pct + 1.96 * se_pct
+  )
+
+bind_rows(naive_row, dd_row) |>
+  mutate(covers_actual = low_pct <= 2.1 & high_pct >= 2.1)
+```
+
+###
+
+Accounting for house effects multiplies the standard error more than two-and-a-half-fold—from `0.194` percentage points under the misspecified voter urn to `0.496` percentage points across pollsters—turning an overconfident miss (`FALSE`) into an interval that covers `2.1%` (`TRUE`).
+
+### Exercise 10
+
+Create a polished plot of pollster house effects to finish this section. Replace the code in that chunk so that it plots `spread` across the 5 regular final-week national pollsters (`n >= 5`), ordering pollsters by mean spread, formatting the spread axis as percentages, marking `0%` with a solid line and the actual `+2.1%` result with a dashed line, overlaying each pollster's mean alongside its individual polls, and adding a clear title, subtitle, axis labels, source caption, and minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-10
+#| echo: false
+learnr2::question(
+  "Create a polished plot of pollster house effects to finish this section. Replace the code in that chunk so that it plots spread across the 5 regular final-week national pollsters (n >= 5), ordering pollsters by mean spread, formatting the spread axis as percentages, marking 0% with a solid line and the actual +2.1% result with a dashed line, overlaying each pollster's mean alongside its individual polls, and adding a clear title, subtitle, axis labels, source caption, and minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poll-aggregation-and-house-effects-10-answer
+#| echo: true
+#| fig-alt: "Polished horizontal dot plot showing late-2016 US presidential poll spreads for five high-frequency pollsters ordered from USC Dornsife/LA Times (-4.6% mean) to The Times-Picayune/Lucid (+5.2% mean). Individual survey points cluster tightly around each pollster's diamond mean while spanning nearly 10 percentage points across organizations around the dashed +2.1% actual margin."
+set.seed(1)
+polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  filter(n() >= 5) |>
+  ungroup() |>
+  mutate(pollster = fct_reorder(pollster, spread, .fun = mean)) |>
+  ggplot(aes(x = spread, y = pollster)) +
+  geom_vline(xintercept = 0, color = "gray40") +
+  geom_vline(xintercept = 0.021, linetype = "dashed", color = "#D55E00", linewidth = 0.7) +
+  geom_jitter(height = 0.12, width = 0, alpha = 0.7, size = 2.4, color = "#0072B2") +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 4.2, color = "#D55E00") +
+  scale_x_continuous(labels = label_percent(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "House Effects Across Frequent 2016 National Pollsters",
+    subtitle = "Pollster means (orange diamonds) span nearly 10 percentage points around the +2.1% actual margin (dashed)",
+    x = "Estimated Popular Vote Spread (Clinton Minus Trump)",
+    y = NULL,
+    caption = "Source: FiveThirtyEight 2016 US election polls via dslabs::polls_us_election_2016 (likely voters, Nov 2–8, 2016)"
+  )
+```
+
+###
+
+Visualizing within-pollster consistency alongside across-pollster divergence makes clear why modern election forecasters estimate and adjust for each polling firm's systematic house effect rather than pooling raw interviews.
+
+### Exercise 11
+
+Commit and push your `analysis.qmd` work for this section with a clear commit message such as:
+
+```default
+Analyze poll aggregation and 2016 pollster house effects
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: poll-aggregation-and-house-effects-11
+#| echo: false
+learnr2::question(
+  "Commit and push your analysis.qmd work for this section with a clear commit message such as: Analyze poll aggregation and 2016 pollster house effects In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9b4e2c1 Analyze poll aggregation and 2016 pollster house effects
+4a18f03 Load tidyverse, dslabs, and scales
+1c7d09e Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Saving clean checkpoints after each modeling stage keeps your version history reproducible as you move from normal approximations to small-sample $t$-distributions.
+
+## The t-Distribution and Population Sampling
+
+Replacing the unknown pollster standard deviation $\sigma$ with its sample estimate $s$ introduces extra uncertainty, especially when the number of independent units $N$ is modest. When the underlying observations are approximately normal, the standardized statistic $t = (\bar{Y} - \theta) / (s / \sqrt{N})$ follows Student's $t$-distribution with $N - 1$ degrees of freedom. This section applies $t$-intervals to the 2016 national and Wisconsin polls and verifies coverage across sample sizes using `heights`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that takes the `20` deduplicated final-week 2016 national pollsters (`one_poll_per_pollster`) and compares the normal 97.5th quantile (`z_crit`) against the Student's $t$ 97.5th quantile with $N - 1$ degrees of freedom (`t_crit`), reporting `n`, `z_crit`, `t_crit`, `z_low_pct`, `z_high_pct`, `t_low_pct`, and `t_high_pct`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that takes the 20 deduplicated final-week 2016 national pollsters (one_poll_per_pollster) and compares the normal 97.5th quantile (z_crit) against the Student's t 97.5th quantile with N - 1 degrees of freedom (t_crit), reporting n, z_crit, t_crit, z_low_pct, z_high_pct, t_low_pct, and t_high_pct. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-1-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(
+    n = n(),
+    avg = mean(spread),
+    se = sd(spread) / sqrt(n())
+  ) |>
+  mutate(
+    z_crit = qnorm(0.975),
+    t_crit = qt(0.975, df = n - 1),
+    z_low_pct = 100 * (avg - z_crit * se),
+    z_high_pct = 100 * (avg + z_crit * se),
+    t_low_pct = 100 * (avg - t_crit * se),
+    t_high_pct = 100 * (avg + t_crit * se)
+  ) |>
+  select(n, z_crit, t_crit, z_low_pct, z_high_pct, t_low_pct, t_high_pct)
+```
+
+###
+
+With `20` pollsters (`19` degrees of freedom), the critical value rises from `1.96` under the normal approximation to `2.09` under Student's $t$, widening the 95% confidence interval from `[2.06%, 4.00%]` to `[1.99%, 4.07%]`.
+
+### Exercise 2
+
+Check whether the normality assumption behind that $t$-interval is reasonable for those 20 pollster spreads. Replace the code in that chunk so that it draws a normal quantile-quantile (Q-Q) plot with a Q-Q reference line for `spread` across the 20 deduplicated final-week pollsters. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-2
+#| echo: false
+learnr2::question(
+  "Check whether the normality assumption behind that t-interval is reasonable for those 20 pollster spreads. Replace the code in that chunk so that it draws a normal quantile-quantile (Q-Q) plot with a Q-Q reference line for spread across the 20 deduplicated final-week pollsters. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-2-answer
+#| echo: true
+#| fig-alt: "Normal quantile-quantile plot of final-week 2016 US poll spreads across 20 distinct pollsters with a straight theoretical reference line. Nineteen of the 20 pollster spreads track the diagonal closely between 0.00 and 0.06, while one low outlier near -0.04 dips below the lower tail."
+polls_us_election_2016 |>
+  filter(state == "U.S." & enddate >= "2016-11-02" & population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  ggplot(aes(sample = spread)) +
+  stat_qq() +
+  stat_qq_line()
+```
+
+###
+
+Aside from the single `USC Dornsife/LA Times` point in the lower-left tail near `-0.04`, the remaining 19 pollster spreads align well with the normal reference line, supporting a unimodal, roughly symmetric $t$-approximation.
+
+### Exercise 3
+
+Visualize how degrees of freedom govern tail thickness in Student's $t$-distribution. Replace the code in that chunk so that it evaluates density curves across 200 evenly spaced `x` values from `-5` to `5` for `"Normal"`, `"t (df = 3)"`, `"t (df = 5)"`, and `"t (df = 15)"`, plotting all four density curves colored by distribution. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-3
+#| echo: false
+learnr2::question(
+  "Visualize how degrees of freedom govern tail thickness in Student's t-distribution. Replace the code in that chunk so that it evaluates density curves across 200 evenly spaced x values from -5 to 5 for \"Normal\", \"t (df = 3)\", \"t (df = 5)\", and \"t (df = 15)\", plotting all four density curves colored by distribution. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-3-answer
+#| echo: true
+#| fig-alt: "Line plot comparing probability density functions across x from -5 to 5 for the standard normal distribution and Student's t-distributions with 3, 5, and 15 degrees of freedom. Lower degrees of freedom lower the central peak near zero from 0.40 to 0.37 and visibly lift the tails beyond plus or minus 2, while df = 15 nearly overlaps the normal curve."
+tibble(x = seq(-5, 5, length.out = 200)) |>
+  mutate(
+    Normal = dnorm(x),
+    `t (df = 3)` = dt(x, df = 3),
+    `t (df = 5)` = dt(x, df = 5),
+    `t (df = 15)` = dt(x, df = 15)
+  ) |>
+  pivot_longer(-x, names_to = "distribution", values_to = "density") |>
+  ggplot(aes(x = x, y = density, color = distribution)) +
+  geom_line(linewidth = 0.9) +
+  labs(y = "f(x)")
+```
+
+###
+
+At `3` and `5` degrees of freedom, noticeably heavier tails place much higher probability on deviations past $\pm 2.5$, whereas by `15` degrees of freedom the $t$-density tracks the standard normal bell curve closely.
+
+### Exercise 4
+
+See why FiveThirtyEight models state-level polling errors with $t$-distributions using the chapter's 2016 Wisconsin example. Replace the code in that chunk so that it filters `polls_us_election_2016` to `"Wisconsin"` polls with `enddate > "2016-11-01"`, `population` equal to `"lv"`, and `grade` in `"A+"`, `"A"`, `"A-"`, `"B+"`, or `"B"`, joins `results_us_election_2016` by `state`, computes poll margin `rawpoll_clinton - rawpoll_trump` and actual margin `clinton - trump`, and summarizes `n`, mean `estimate`, sample SD `s`, `actual`, `residual`, standardized distance `z_abs`, two-sided normal tail probability `p_normal`, and two-sided $t_{n-1}$ tail probability `p_t`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-4
+#| echo: false
+learnr2::question(
+  "See why FiveThirtyEight models state-level polling errors with t-distributions using the chapter's 2016 Wisconsin example. Replace the code in that chunk so that it filters polls_us_election_2016 to \"Wisconsin\" polls with enddate > \"2016-11-01\", population equal to \"lv\", and grade in \"A+\", \"A\", \"A-\", \"B+\", or \"B\", joins results_us_election_2016 by state, computes poll margin rawpoll_clinton - rawpoll_trump and actual margin clinton - trump, and summarizes n, mean estimate, sample SD s, actual, residual, standardized distance z_abs, two-sided normal tail probability p_normal, and two-sided t_(n-1) tail probability p_t. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-4-answer
+#| echo: true
+polls_us_election_2016 |>
+  filter(
+    state == "Wisconsin" &
+      enddate > "2016-11-01" &
+      population == "lv" &
+      grade %in% c("A+", "A", "A-", "B+", "B")
+  ) |>
+  left_join(results_us_election_2016, by = "state") |>
+  mutate(
+    spread = rawpoll_clinton - rawpoll_trump,
+    actual = clinton - trump
+  ) |>
+  summarize(
+    n = n(),
+    estimate = mean(spread),
+    s = sd(spread),
+    actual = first(actual),
+    residual = first(actual) - mean(spread)
+  ) |>
+  mutate(
+    z_abs = abs(residual) / s,
+    p_normal = 2 * pnorm(-z_abs),
+    p_t = 2 * pt(-z_abs, df = n - 1)
+  )
+```
+
+###
+
+Six high-grade late Wisconsin polls averaged `+7.04` percentage points (`s = 3.00`), yet Trump won Wisconsin by `0.76` points—a `-7.81`-point residual (`2.60` standard deviations) whose two-sided tail probability is `0.048` under $t_5$ versus just `0.0092` under a normal model.
+
+### Exercise 5
+
+Now work through the chapter's population-sampling exercises using male student heights in `heights` as a completely known finite population. Replace the code in that chunk so that it extracts `height` for rows where `sex` equals `"Male"` and summarizes the population size `n_pop`, population mean `mu`, exact population standard deviation `sigma_pop` (dividing by $N$), and `sigma_sd` (dividing by $N - 1$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-5
+#| echo: false
+learnr2::question(
+  "Now work through the chapter's population-sampling exercises using male student heights in heights as a completely known finite population. Replace the code in that chunk so that it extracts height for rows where sex equals \"Male\" and summarizes the population size n_pop, population mean mu, exact population standard deviation sigma_pop (dividing by N), and sigma_sd (dividing by N - 1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-5-answer
+#| echo: true
+x_pop <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+tibble(
+  n_pop = length(x_pop),
+  mu = mean(x_pop),
+  sigma_pop = sqrt(mean((x_pop - mean(x_pop))^2)),
+  sigma_sd = sd(x_pop)
+)
+```
+
+###
+
+Across all `812` male students in `heights`, the true population mean is $\mu = 69.31$ inches and the population standard deviation is $\sigma = 3.61$ inches (at $N = 812$, dividing by $N$ versus $N - 1$ agrees to two decimal places: `3.609` vs `3.611`).
+
+### Exercise 6
+
+Suppose we can measure only `50` of those `812` male students. Replace the code in that chunk so that with random seed `1` it draws a sample of size `50` with replacement from the male heights population and reports `x_bar`, sample standard deviation `s`, plug-in standard error `se_hat`, true standard error `true_se`, 95% $t$-interval bounds `t_low` and `t_high` (`49` degrees of freedom), population mean `mu`, and `covers_mu`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-6
+#| echo: false
+learnr2::question(
+  "Suppose we can measure only 50 of those 812 male students. Replace the code in that chunk so that with random seed 1 it draws a sample of size 50 with replacement from the male heights population and reports x_bar, sample standard deviation s, plug-in standard error se_hat, true standard error true_se, 95% t-interval bounds t_low and t_high (49 degrees of freedom), population mean mu, and covers_mu. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-6-answer
+#| echo: true
+x_pop <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+mu <- mean(x_pop)
+sigma <- sqrt(mean((x_pop - mu)^2))
+
+set.seed(1)
+x_samp <- sample(x_pop, size = 50, replace = TRUE)
+x_bar <- mean(x_samp)
+s <- sd(x_samp)
+se_hat <- s / sqrt(50)
+t_crit <- qt(0.975, df = 49)
+
+tibble(
+  x_bar = x_bar,
+  s = s,
+  se_hat = se_hat,
+  true_se = sigma / sqrt(50),
+  t_low = x_bar - t_crit * se_hat,
+  t_high = x_bar + t_crit * se_hat,
+  mu = mu,
+  covers_mu = (x_bar - t_crit * se_hat) <= mu & (x_bar + t_crit * se_hat) >= mu
+)
+```
+
+###
+
+Seed `1` happens to draw an unusually tall sample (`x_bar = 70.47` inches, `s = 3.43`, `se_hat = 0.485`), producing a 95% $t$-interval of `[69.50, 71.45]` that misses $\mu = 69.31$ (`covers_mu = FALSE`)—a vivid reminder that 1 in 20 valid 95% intervals misses the truth by chance.
+
+### Exercise 7
+
+Verify that the long-run coverage rate at `N = 50` really is 95%. Replace the code in that chunk so that with random seed `1` it simulates `2,000` random samples of size `50` with replacement from the male heights population and reports empirical coverage rates and average interval widths for both the normal 95% interval (`normal_cov`, `normal_width`) and the $t_{49}$ 95% interval (`t_cov`, `t_width`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-7
+#| echo: false
+learnr2::question(
+  "Verify that the long-run coverage rate at N = 50 really is 95%. Replace the code in that chunk so that with random seed 1 it simulates 2,000 random samples of size 50 with replacement from the male heights population and reports empirical coverage rates and average interval widths for both the normal 95% interval (normal_cov, normal_width) and the t_49 95% interval (t_cov, t_width). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-7-answer
+#| echo: true
+x_pop <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+mu <- mean(x_pop)
+
+set.seed(1)
+sim_mat <- matrix(sample(x_pop, size = 50 * 2000, replace = TRUE), nrow = 50)
+x_bars <- colMeans(sim_mat)
+ses <- apply(sim_mat, 2, sd) / sqrt(50)
+
+z_crit <- qnorm(0.975)
+t_crit <- qt(0.975, df = 49)
+
+tibble(
+  reps = 2000L,
+  normal_cov = mean(abs(x_bars - mu) <= z_crit * ses),
+  t_cov = mean(abs(x_bars - mu) <= t_crit * ses),
+  normal_width = mean(2 * z_crit * ses),
+  t_width = mean(2 * t_crit * ses)
+)
+```
+
+###
+
+Across `2,000` repeated samples of `50` men, normal intervals cover $\mu = 69.31$ `95.0%` of the time (mean width `1.97` inches) and $t_{49}$ intervals cover `95.6%` of the time (mean width `2.02` inches), confirming that both methods hit nominal coverage when $N = 50$.
+
+### Exercise 8
+
+Now test what happens when sample sizes drop below `30`. Replace the code in that chunk so that with random seed `1` it runs `2,000` Monte Carlo samples at each sample size `5, 8, 12, 20, 30, 50` from the male heights population, reporting `sample_size`, `normal_coverage`, `t_coverage`, and the shortfall `normal_cov_gap = normal_coverage - 0.95`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-8
+#| echo: false
+learnr2::question(
+  "Now test what happens when sample sizes drop below 30. Replace the code in that chunk so that with random seed 1 it runs 2,000 Monte Carlo samples at each sample size 5, 8, 12, 20, 30, 50 from the male heights population, reporting sample_size, normal_coverage, t_coverage, and the shortfall normal_cov_gap = normal_coverage - 0.95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-8-answer
+#| echo: true
+x_pop <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+mu <- mean(x_pop)
+
+set.seed(1)
+map_df(c(5, 8, 12, 20, 30, 50), function(n_samp) {
+  sim_mat <- matrix(sample(x_pop, size = n_samp * 2000, replace = TRUE), nrow = n_samp)
+  x_bars <- colMeans(sim_mat)
+  ses <- apply(sim_mat, 2, sd) / sqrt(n_samp)
+  normal_cov <- mean(abs(x_bars - mu) <= qnorm(0.975) * ses)
+  t_cov <- mean(abs(x_bars - mu) <= qt(0.975, df = n_samp - 1) * ses)
+  tibble(
+    sample_size = n_samp,
+    normal_coverage = normal_cov,
+    t_coverage = t_cov,
+    normal_cov_gap = normal_cov - 0.95
+  )
+})
+```
+
+###
+
+At `sample_size = 5`, plug-in normal intervals undercover badly at `88.8%` (`-6.2` percentage points below target) and at `sample_size = 8` reach only `91.8%`, whereas Student's $t$-intervals hold right near `95%` (`94.6%` to `96.2%`) across every single sample size.
+
+### Exercise 9
+
+Examine the exact critical values behind the $N = 30$ rule of thumb from the chapter's final exercise. Replace the code in that chunk so that it builds a tibble for degrees of freedom `df` equal to `2, 3, 5, 10, 15, 20, 29, 50, 100`, computing `sample_size = df + 1`, `t_crit`, `z_crit`, and `pct_wider` (how much wider the $t$ critical value is than `1.96`, in percent). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-9
+#| echo: false
+learnr2::question(
+  "Examine the exact critical values behind the N = 30 rule of thumb from the chapter's final exercise. Replace the code in that chunk so that it builds a tibble for degrees of freedom df equal to 2, 3, 5, 10, 15, 20, 29, 50, 100, computing sample_size = df + 1, t_crit, z_crit, and pct_wider (how much wider the t critical value is than 1.96, in percent). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-9-answer
+#| echo: true
+tibble(df = c(2, 3, 5, 10, 15, 20, 29, 50, 100)) |>
+  mutate(
+    sample_size = df + 1,
+    t_crit = qt(0.975, df = df),
+    z_crit = qnorm(0.975),
+    pct_wider = 100 * (t_crit / z_crit - 1)
+  )
+```
+
+###
+
+When `sample_size = 3` (`df = 2`), the $t$ multiplier `4.30` is `119.5%` wider than `1.96`, and at `sample_size = 6` (`df = 5`) it is still `31.2%` wider (`2.57`), but by `sample_size = 30` (`df = 29`, `t_crit = 2.045`) the penalty drops to just `4.35%`.
+
+### Exercise 10
+
+Replace the code in that chunk so that it plots the 97.5th percentile of Student's $t$-distribution across `df` from `3` to `60`, adding a horizontal dashed line at the normal 97.5th percentile (`1.96`) and a vertical dotted line at `df = 29` (`N = 30`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots the 97.5th percentile of Student's t-distribution across df from 3 to 60, adding a horizontal dashed line at the normal 97.5th percentile (1.96) and a vertical dotted line at df = 29 (N = 30). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-10-answer
+#| echo: true
+#| fig-alt: "Curve of the 97.5th percentile of Student's t-distribution across degrees of freedom from 3 to 60 compared against a horizontal dashed asymptote at 1.96. The critical value drops steeply from 3.18 at df = 3 to 2.13 at df = 15, crosses the vertical dotted line at df = 29 near 2.05, and approaches 2.00 by df = 60."
+tibble(df = 3:60, t_crit = qt(0.975, df = 3:60)) |>
+  ggplot(aes(x = df, y = t_crit)) +
+  geom_hline(yintercept = qnorm(0.975), linetype = "dashed", color = "gray40") +
+  geom_vline(xintercept = 29, linetype = "dotted", color = "#D55E00") +
+  geom_line(linewidth = 0.9, color = "#0072B2")
+```
+
+###
+
+Most of the steep small-sample inflation occurs below `15` degrees of freedom (`3.18` down to `2.13`), flattening into a gentle asymptote near `1.96` once degrees of freedom reach `29` and above.
+
+### Exercise 11
+
+Create a polished publication-quality plot comparing Monte Carlo 95% interval coverage for `"Normal (Z)"` versus `"Student's t"` across sample sizes `5, 8, 12, 20, 30, 50` (`2,000` simulations per sample size from male heights in `heights`, using random seed `1`). Format the y-axis as percentages, include a dashed horizontal target line at `95%`, plot lines and points for both methods, and add an informative title, subtitle, axis and legend titles, source caption, and minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-11
+#| echo: false
+learnr2::question(
+  "Create a polished publication-quality plot comparing Monte Carlo 95% interval coverage for \"Normal (Z)\" versus \"Student's t\" across sample sizes 5, 8, 12, 20, 30, 50 (2,000 simulations per sample size from male heights in heights, using random seed 1). Format the y-axis as percentages, include a dashed horizontal target line at 95%, plot lines and points for both methods, and add an informative title, subtitle, axis and legend titles, source caption, and minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-11-answer
+#| echo: true
+#| fig-alt: "Line-and-point chart comparing empirical 95% confidence interval coverage across sample sizes 5, 8, 12, 20, 30, and 50 for Normal Z-intervals versus Student's t-intervals over 2,000 Monte Carlo draws of male heights. Normal Z coverage starts low at 88.8% for N = 5 and climbs gradually toward 95.6% at N = 50, whereas Student's t coverage stays tightly calibrated between 94.6% and 96.2% at every sample size."
+x_pop <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+mu <- mean(x_pop)
+
+set.seed(1)
+map_df(c(5, 8, 12, 20, 30, 50), function(n_samp) {
+  sim_mat <- matrix(sample(x_pop, size = n_samp * 2000, replace = TRUE), nrow = n_samp)
+  x_bars <- colMeans(sim_mat)
+  ses <- apply(sim_mat, 2, sd) / sqrt(n_samp)
+  tibble(
+    sample_size = n_samp,
+    `Normal (Z)` = mean(abs(x_bars - mu) <= qnorm(0.975) * ses),
+    `Student's t` = mean(abs(x_bars - mu) <= qt(0.975, df = n_samp - 1) * ses)
+  )
+}) |>
+  pivot_longer(-sample_size, names_to = "method", values_to = "coverage") |>
+  ggplot(aes(x = sample_size, y = coverage, color = method, shape = method)) +
+  geom_hline(yintercept = 0.95, linetype = "dashed", color = "gray35") +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.8) +
+  scale_x_continuous(breaks = c(5, 8, 12, 20, 30, 50)) +
+  scale_y_continuous(labels = label_percent(accuracy = 1), limits = c(0.86, 0.98)) +
+  theme_minimal() +
+  labs(
+    title = "Empirical 95% Confidence Interval Coverage: Student's t vs. Normal Z",
+    subtitle = "Estimating s adds small-sample uncertainty that undercovers under Z (88.8% at N = 5) but stays near 95% under t",
+    x = "Sample Size (N)",
+    y = "Empirical Coverage of Population Mean",
+    color = "Interval Method",
+    shape = "Interval Method",
+    caption = "Source: 2,000 Monte Carlo samples per N from dslabs::heights (812 male students, mu = 69.31 in)"
+  )
+```
+
+###
+
+Student's $t$-interval compensates cleanly for the random noise in $s$ across small samples (`95.0%` coverage even at $N = 5$), while converging seamlessly to the normal interval once sample sizes grow past `30`.
+
+### Exercise 12
+
+Commit and push your `analysis.qmd` work for this section with a clear commit message such as:
+
+```default
+Compare Student's t and normal intervals on polls and heights
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: the-t-distribution-and-population-sampling-12
+#| echo: false
+learnr2::question(
+  "Commit and push your analysis.qmd work for this section with a clear commit message such as: Compare Student's t and normal intervals on polls and heights In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+e31a8d4 Compare Student's t and normal intervals on polls and heights
+9b4e2c1 Analyze poll aggregation and 2016 pollster house effects
+4a18f03 Load tidyverse, dslabs, and scales
+```
+
+###
+
+With both pollster-level aggregation and small-sample $t$-calibration committed to Git, your repository documents the transition from idealized textbook urns to data-driven statistical modeling.
+
+## Summary
+
+This tutorial covered [Chapter 10: Data-Driven Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how poll aggregation reduces sampling error when surveys are unbiased, why pollster-to-pollster house effects invalidate naive pooled-urn confidence intervals, how modeling one observation per pollster incorporates between-pollster variability $\sigma$, and how Student's $t$-distribution accounts for estimating $\sigma$ with $s$ in small samples.
+
+To see how operational election models estimate house effects, correlated state errors, and heavy-tailed $t$-shocks in real time, read Andrew Gelman, Merlin Heidemanns, and Andrew Morris's 2020 article "[An Updated Dynamic Bayesian Forecasting Model for the US Presidential Election](https://doi.org/10.1162/99608f92.fc62f1e1)" in the *Harvard Data Science Review* and the [Pew Research Center Methods](https://www.pewresearch.org/methods/) guides on modern public opinion polling.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/data-driven-models/blob/main/analysis.qmd`.
+
+###
+
+Your finished `analysis.qmd` connects real 2016 presidential pollster biases to Monte Carlo calibration of Student's $t$-intervals.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/data-driven-models/`.
+
+###
+
+Data-driven pollster models still treat the true spread $\theta$ as a fixed constant, setting up the Bayesian framework in Chapter 11 where $\theta$ itself receives a prior probability distribution so forecasters can compute win probabilities directly.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-driven-models")
+```

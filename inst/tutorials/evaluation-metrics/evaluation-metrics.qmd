@@ -1,0 +1,1414 @@
+---
+title: "Performance Metrics"
+subtitle: "Confusion matrices, sensitivity, specificity, precision, the F1 score, ROC and precision-recall curves, prevalence effects, and squared-error loss."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 27
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(caret)
+library(dslabs)
+library(titanic)
+library(ggrepel)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 27: Performance Metrics](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/evaluation-metrics.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to evaluate classification and regression algorithms on held-out test sets using overall and balanced accuracy, confusion matrices, sensitivity, specificity, precision, the $F_1$ score, ROC and precision-recall curves, Bayes' rule under rare-event prevalence, and squared-error loss functions.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `evaluation-metrics`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Performance Metrics"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named evaluation-metrics. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Performance Metrics\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Before optimizing how we build a prediction algorithm, we must quantify what "better" means on new data that the algorithm never saw during development. Splitting a labeled dataset into a *training set* for building the rule and a *test set* reserved strictly for final evaluation mimics deployment on unseen observations.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[caret](https://topepo.github.io/caret/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[titanic](https://cran.r-project.org/package=titanic)**, **[ggrepel](https://ggrepel.slowkow.com/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, caret, dslabs, titanic, ggrepel, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(caret)
+library(dslabs)
+library(titanic)
+library(ggrepel)
+library(scales)
+```
+
+###
+
+In R machine learning workflows with **caret**, categorical outcomes should always be stored as factors, and **caret** treats the *first* factor level as the positive class ($Y = 1$) and the second level as the negative class ($Y = 0$). Because alphabetical ordering puts `"Female"` before `"Male"`, `heights` codes `"Female"` as $Y = 1$ by default, whereas `0`/`1` survival indicators must explicitly put `"1"` first so positive predictions correspond to survival.
+
+## Accuracy, confusion matrices, and the F1 score
+
+Overall accuracy—the proportion of test cases predicted correctly—is an intuitive starting point, yet class imbalance can make an accurate-looking classifier perform poorly on the minority class. This section builds the chapter's sex-from-height classifier on `heights` from **dslabs**, diagnoses prevalence bias with a confusion matrix, balances precision and recall with $F_\beta$ scores, and applies Bayes' rule to rare-disease screening.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that creates `heights_df` from `heights` in **dslabs** with factor outcome `y` (`sex` ordered `"Female"` then `"Male"`) and numeric predictor `x` (`height` in inches). With random seed `2010`, use **caret**'s stratified 50% data partition (`p = 0.5`) on `y` to split `heights_df` into `train_set` and `test_set`, then summarize row count `n`, female proportion `female_prev`, female mean height `mean_female_ht`, male mean height `mean_male_ht`, and overall height standard deviation `sd_ht` for each split. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that creates heights_df from heights in dslabs with factor outcome y (sex ordered \"Female\" then \"Male\") and numeric predictor x (height in inches). With random seed 2010, use caret's stratified 50% data partition (p = 0.5) on y to split heights_df into train_set and test_set, then summarize row count n, female proportion female_prev, female mean height mean_female_ht, male mean height mean_male_ht, and overall height standard deviation sd_ht for each split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-1-answer
+#| echo: true
+heights_df <- dslabs::heights |>
+  transmute(
+    y = factor(sex, levels = c("Female", "Male")),
+    x = height
+  )
+
+set.seed(2010)
+train_ind <- createDataPartition(heights_df$y, p = 0.5, list = FALSE)
+train_set <- heights_df[train_ind, ]
+test_set <- heights_df[-train_ind, ]
+
+bind_rows(
+  train_set |> mutate(split = "train_set"),
+  test_set |> mutate(split = "test_set")
+) |>
+  summarize(
+    n = n(),
+    female_prev = mean(y == "Female"),
+    mean_female_ht = mean(x[y == "Female"]),
+    mean_male_ht = mean(x[y == "Male"]),
+    sd_ht = sd(x),
+    .by = split
+  )
+```
+
+###
+
+Stratified partitioning assigns exactly `525` students and an identical `22.7%` female prevalence to both `train_set` and `test_set`. Males average `69.4` inches versus `64.8` inches for females in `train_set`, a `4.6`-inch gap that is modest relative to the `4.10`-inch overall standard deviation.
+
+### Exercise 2
+
+Compare two simple baseline rules evaluated on `test_set` (keeping `train_set` and `test_set` from random seed `2010`). Replace the code in that chunk so that, with random seed `2010` before sampling guesses, it compares `"Random guessing"` (sampling `"Female"` and `"Male"` with equal probability for each test row) against `"Training mean minus 2 SD"` (predicting `"Female"` whenever test height `x` is at or below the `train_set` mean minus two `train_set` standard deviations), returning a two-row table with `rule`, `cutoff`, and `test_accuracy`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-2
+#| echo: false
+learnr2::question(
+  "Compare two simple baseline rules evaluated on test_set (keeping train_set and test_set from random seed 2010). Replace the code in that chunk so that, with random seed 2010 before sampling guesses, it compares \"Random guessing\" (sampling \"Female\" and \"Male\" with equal probability for each test row) against \"Training mean minus 2 SD\" (predicting \"Female\" whenever test height x is at or below the train_set mean minus two train_set standard deviations), returning a two-row table with rule, cutoff, and test_accuracy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-2-answer
+#| echo: true
+set.seed(2010)
+guess_hat <- factor(
+  sample(c("Female", "Male"), nrow(test_set), replace = TRUE),
+  levels = c("Female", "Male")
+)
+
+cutoff_2sd <- mean(train_set$x) - 2 * sd(train_set$x)
+hat_2sd <- factor(
+  ifelse(test_set$x <= cutoff_2sd, "Female", "Male"),
+  levels = c("Female", "Male")
+)
+
+tibble(
+  rule = c("Random guessing", "Training mean minus 2 SD"),
+  cutoff = c(NA_real_, cutoff_2sd),
+  test_accuracy = c(
+    mean(guess_hat == test_set$y),
+    mean(hat_2sd == test_set$y)
+  )
+)
+```
+
+###
+
+Uninformed coin-flip guessing achieves `50.7%` test accuracy, whereas predicting `"Female"` at or below `60.1` inches jumps to `77.1%` test accuracy. Notice that `cutoff_2sd` was computed solely from `train_set` before touching `test_set`.
+
+### Exercise 3
+
+Tune the height cutoff systematically using *only* `train_set` so `test_set` stays untouched for honest evaluation. Replace the code in that chunk so that it evaluates every integer `cutoff` from `61` through `70` inches on `train_set` (predicting `"Female"` when `x <= cutoff` and `"Male"` otherwise) and returns a 10-row tibble of `cutoff` and `train_accuracy` sorted from highest `train_accuracy` to lowest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-3
+#| echo: false
+learnr2::question(
+  "Tune the height cutoff systematically using only train_set so test_set stays untouched for honest evaluation. Replace the code in that chunk so that it evaluates every integer cutoff from 61 through 70 inches on train_set (predicting \"Female\" when x <= cutoff and \"Male\" otherwise) and returns a 10-row tibble of cutoff and train_accuracy sorted from highest train_accuracy to lowest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-3-answer
+#| echo: true
+acc_tbl <- tibble(cutoff = 61:70) |>
+  mutate(
+    train_accuracy = map_dbl(cutoff, \(c_val) {
+      y_hat <- factor(
+        ifelse(train_set$x <= c_val, "Female", "Male"),
+        levels = c("Female", "Male")
+      )
+      mean(y_hat == train_set$y)
+    })
+  ) |>
+  arrange(desc(train_accuracy))
+
+acc_tbl
+```
+
+###
+
+Training accuracy peaks at `cutoff = 64` inches (`83.2%`), edging out `65` inches (`82.7%`) and falling steadily to `50.7%` by `70` inches. Wait—the average female in `train_set` is `64.8` inches tall, so why does a rule that predicts `"Male"` for an average-height woman maximize overall accuracy?
+
+### Exercise 4
+
+Freeze the `64`-inch decision rule selected on `train_set` and inspect its confusion matrix on `test_set`. Replace the code in that chunk so that it applies `best_acc_cutoff` (`64` inches) to `test_set`, builds a **caret** confusion matrix comparing predicted labels against `test_set$y`, prints the 2-by-2 cross-tabulation table, and summarizes `train_accuracy`, `test_accuracy`, and `overfitting_gap` (`train_accuracy - test_accuracy`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-4
+#| echo: false
+learnr2::question(
+  "Freeze the 64-inch decision rule selected on train_set and inspect its confusion matrix on test_set. Replace the code in that chunk so that it applies best_acc_cutoff (64 inches) to test_set, builds a caret confusion matrix comparing predicted labels against test_set$y, prints the 2-by-2 cross-tabulation table, and summarizes train_accuracy, test_accuracy, and overfitting_gap (train_accuracy - test_accuracy). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-4-answer
+#| echo: true
+best_acc_cutoff <- acc_tbl$cutoff[1]
+y_hat_64 <- factor(
+  ifelse(test_set$x <= best_acc_cutoff, "Female", "Male"),
+  levels = c("Female", "Male")
+)
+cm_64 <- confusionMatrix(data = y_hat_64, reference = test_set$y)
+
+cm_64$table
+
+tibble(
+  cutoff = best_acc_cutoff,
+  train_accuracy = max(acc_tbl$train_accuracy),
+  test_accuracy = cm_64$overall[["Accuracy"]],
+  overfitting_gap = train_accuracy - test_accuracy
+)
+```
+
+###
+
+Test accuracy is `82.1%`—`1.14` percentage points below the `83.2%` training accuracy because choosing the winning cutoff on `train_set` introduces slight overfitting, yet still far above random guessing. However, the 2-by-2 table exposes an alarming asymmetry: out of `119` actual females (`54 + 65`), `65` are misclassified as `"Male"`, whereas only `29` of `406` males (`29 + 377`) are misclassified as `"Female"`.
+
+### Exercise 5
+
+Extract the class-specific metrics derived from that `64`-inch confusion matrix to see how prevalence distorts overall accuracy. Replace the code in that chunk so that it builds a six-row summary tibble from `cm_64` reporting `Accuracy`, `Prevalence`, `Sensitivity` (true positive rate / recall), `Specificity` (true negative rate), `Pos Pred Value` (precision), and `Balanced Accuracy`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-5
+#| echo: false
+learnr2::question(
+  "Extract the class-specific metrics derived from that 64-inch confusion matrix to see how prevalence distorts overall accuracy. Replace the code in that chunk so that it builds a six-row summary tibble from cm_64 reporting Accuracy, Prevalence, Sensitivity (true positive rate / recall), Specificity (true negative rate), Pos Pred Value (precision), and Balanced Accuracy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-5-answer
+#| echo: true
+tibble(
+  metric = c(
+    "Accuracy",
+    "Prevalence",
+    "Sensitivity",
+    "Specificity",
+    "Pos Pred Value",
+    "Balanced Accuracy"
+  ),
+  value = c(
+    cm_64$overall[["Accuracy"]],
+    cm_64$byClass[["Prevalence"]],
+    cm_64$byClass[["Sensitivity"]],
+    cm_64$byClass[["Specificity"]],
+    cm_64$byClass[["Pos Pred Value"]],
+    cm_64$byClass[["Balanced Accuracy"]]
+  )
+)
+```
+
+###
+
+Sensitivity is only `45.4%` (`54 / 119`) while specificity is `92.9%` (`377 / 406`), pulling `Balanced Accuracy` down to `69.1%`. Because two of the three courses that supplied `heights` had predominantly male enrollment (`Prevalence = 22.7%` female), overall accuracy rewards high male specificity while shrugging off missed females.
+
+### Exercise 6
+
+Optimize the weighted harmonic average of precision and recall—the $F_\beta$ score—across integer cutoffs `61` through `70` on `train_set`. Replace the code in that chunk so that for each cutoff in `61:70`, it computes `train_accuracy` alongside **caret**'s $F_\beta$ measure for $\beta = 0.5$ (`F_0.5`, prioritizing precision), $\beta = 1$ (`F_1`, weighting precision and recall equally), and $\beta = 2$ (`F_2`, prioritizing recall). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-6
+#| echo: false
+learnr2::question(
+  "Optimize the weighted harmonic average of precision and recall—the F_beta score—across integer cutoffs 61 through 70 on train_set. Replace the code in that chunk so that for each cutoff in 61:70, it computes train_accuracy alongside caret's F_beta measure for beta = 0.5 (F_0.5, prioritizing precision), beta = 1 (F_1, weighting precision and recall equally), and beta = 2 (F_2, prioritizing recall). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-6-answer
+#| echo: true
+f_tbl <- tibble(cutoff = 61:70) |>
+  mutate(
+    train_accuracy = map_dbl(cutoff, \(c_val) {
+      yh <- factor(ifelse(train_set$x <= c_val, "Female", "Male"), levels = c("Female", "Male"))
+      mean(yh == train_set$y)
+    }),
+    F_0.5 = map_dbl(cutoff, \(c_val) {
+      yh <- factor(ifelse(train_set$x <= c_val, "Female", "Male"), levels = c("Female", "Male"))
+      F_meas(yh, train_set$y, beta = 0.5)
+    }),
+    F_1 = map_dbl(cutoff, \(c_val) {
+      yh <- factor(ifelse(train_set$x <= c_val, "Female", "Male"), levels = c("Female", "Male"))
+      F_meas(yh, train_set$y, beta = 1)
+    }),
+    F_2 = map_dbl(cutoff, \(c_val) {
+      yh <- factor(ifelse(train_set$x <= c_val, "Female", "Male"), levels = c("Female", "Male"))
+      F_meas(yh, train_set$y, beta = 2)
+    })
+  )
+
+f_tbl
+```
+
+###
+
+How you weight error costs determines the optimal threshold: `F_0.5` peaks at `64` inches (`0.633`) when false positives are costlier (as in criminal verdicts), `F_1` peaks at `66` inches (`0.617`) right near the midpoint between female and male average heights, and `F_2` peaks at `68` inches (`0.717`) when missed positives are costlier (as in aircraft safety inspections).
+
+### Exercise 7
+
+Compare the accuracy-optimal cutoff (`64` inches) and the $F_1$-optimal cutoff (`66` inches) side by side on `test_set`. Replace the code in that chunk so that it evaluates both cutoffs on `test_set` and reports `rule`, `cutoff`, `test_accuracy`, `balanced_accuracy`, `sensitivity`, `specificity`, `precision`, and `F_1`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-7
+#| echo: false
+learnr2::question(
+  "Compare the accuracy-optimal cutoff (64 inches) and the F_1-optimal cutoff (66 inches) side by side on test_set. Replace the code in that chunk so that it evaluates both cutoffs on test_set and reports rule, cutoff, test_accuracy, balanced_accuracy, sensitivity, specificity, precision, and F_1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-7-answer
+#| echo: true
+tibble(
+  rule = c("Max accuracy cutoff (64 in)", "Max F1 cutoff (66 in)"),
+  cutoff = c(64, 66)
+) |>
+  mutate(
+    metrics = map(cutoff, \(c_val) {
+      yh <- factor(
+        ifelse(test_set$x <= c_val, "Female", "Male"),
+        levels = c("Female", "Male")
+      )
+      cm <- confusionMatrix(yh, test_set$y)
+      tibble(
+        test_accuracy = cm$overall[["Accuracy"]],
+        balanced_accuracy = cm$byClass[["Balanced Accuracy"]],
+        sensitivity = cm$byClass[["Sensitivity"]],
+        specificity = cm$byClass[["Specificity"]],
+        precision = cm$byClass[["Pos Pred Value"]],
+        F_1 = F_meas(yh, test_set$y)
+      )
+    })
+  ) |>
+  unnest(metrics)
+```
+
+###
+
+Shifting the cutoff from `64` to `66` inches raises test-set sensitivity from `45.4%` to `67.2%`, balanced accuracy from `69.1%` to `75.5%`, and $F_1$ from `0.535` to `0.604`, at the modest cost of lowering specificity from `92.9%` to `83.7%` and overall accuracy from `82.1%` to `80.0%`.
+
+### Exercise 8
+
+Visualize how training overall accuracy and training $F_1$ diverge across height cutoffs. Replace the code in that chunk so that it reshapes `train_accuracy` and `F_1` from `f_tbl` into long format, plots both curves with points and lines against `cutoff` (`61` to `70` inches), and marks the two optimal cutoffs (`64` inches and `66` inches) with vertical dashed lines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-8
+#| echo: false
+learnr2::question(
+  "Visualize how training overall accuracy and training F_1 diverge across height cutoffs. Replace the code in that chunk so that it reshapes train_accuracy and F_1 from f_tbl into long format, plots both curves with points and lines against cutoff (61 to 70 inches), and marks the two optimal cutoffs (64 inches and 66 inches) with vertical dashed lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-8-answer
+#| echo: true
+#| fig-alt: "Line chart comparing training overall accuracy and training F1 score across height cutoffs from 61 to 70 inches, with dashed vertical lines at 64 and 66 inches. Overall accuracy peaks early at 64 inches (0.832) and drops steeply above 66 inches, whereas the F1 score climbs from 0.214 at 61 inches to a peak of 0.617 at 66 inches."
+f_tbl |>
+  select(cutoff, `Overall accuracy` = train_accuracy, `F1 score` = F_1) |>
+  pivot_longer(-cutoff, names_to = "metric", values_to = "score") |>
+  ggplot(aes(x = cutoff, y = score, color = metric)) +
+  geom_vline(xintercept = c(64, 66), linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.4) +
+  scale_x_continuous(breaks = 61:70) +
+  scale_y_continuous(labels = label_number(accuracy = 0.01)) +
+  labs(
+    title = "Training Accuracy Peaks at 64 Inches While F1 Peaks at 66 Inches",
+    subtitle = "Evaluated on the dslabs::heights training split (22.7% female prevalence)",
+    x = "Height cutoff for predicting Female (inches)",
+    y = "Metric value",
+    color = "Metric"
+  ) +
+  theme_minimal()
+```
+
+###
+
+At `61` inches, predicting almost everyone `"Male"` still scores `79.0%` overall accuracy because `77.3%` of the sample is male, whereas the harmonic mean $F_1$ penalizes the near-zero female recall (`F_1 = 0.214`) and pushes the optimal threshold to `66` inches.
+
+### Exercise 9
+
+Examine the chapter's rare-disease screening paradox using Bayes' rule, where an algorithm trained on a 50/50 case-control study achieves `TPR = 0.99` and `TNR = 0.99` (`FPR = 0.01`). Replace the code in that chunk so that it evaluates Bayes' formula for `precision` ($\text{TPR} \cdot p / [\text{TPR} \cdot p + \text{FPR} \cdot (1 - p)]$) and `false_discovery_rate` ($1 - \text{precision}$) across six population prevalences $p$: `0.001` (`"Very rare (0.1%)"`), `0.005` (`"Rare disease (0.5%)"`), `0.01` (`"Uncommon (1%)"`), `0.05` (`"Moderate (5%)"`), the `heights` female prevalence (`"Heights female (22.7%)"`), and `0.50` (`"Balanced study (50%)"`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-9
+#| echo: false
+learnr2::question(
+  "Examine the chapter's rare-disease screening paradox using Bayes' rule, where an algorithm trained on a 50/50 case-control study achieves TPR = 0.99 and TNR = 0.99 (FPR = 0.01). Replace the code in that chunk so that it evaluates Bayes' formula for precision (TPR * p / [TPR * p + FPR * (1 - p)]) and false_discovery_rate (1 - precision) across six population prevalences p: 0.001 (\"Very rare (0.1%)\"), 0.005 (\"Rare disease (0.5%)\"), 0.01 (\"Uncommon (1%)\"), 0.05 (\"Moderate (5%)\"), the heights female prevalence (\"Heights female (22.7%)\"), and 0.50 (\"Balanced study (50%)\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-9-answer
+#| echo: true
+tpr <- 0.99
+fpr <- 0.01
+
+tibble(
+  setting = c(
+    "Very rare (0.1%)",
+    "Rare disease (0.5%)",
+    "Uncommon (1%)",
+    "Moderate (5%)",
+    "Heights female (22.7%)",
+    "Balanced study (50%)"
+  ),
+  prevalence = c(0.001, 0.005, 0.01, 0.05, mean(test_set$y == "Female"), 0.50)
+) |>
+  mutate(
+    precision = (tpr * prevalence) / (tpr * prevalence + fpr * (1 - prevalence)),
+    false_discovery_rate = 1 - precision
+  )
+```
+
+###
+
+A classifier that boasts `99.0%` precision in a balanced 50/50 case-control study plummets to `33.2%` precision (`66.8%` false positives!) when deployed in a general population with `0.5%` disease prevalence, and down to `9.0%` precision at `0.1%` prevalence. Sensitivity (`TPR`) and specificity (`TNR`) do not depend on prevalence, whereas positive predictive value (`precision`) depends critically on it.
+
+### Exercise 10
+
+Quantify how high specificity (`TNR`) must climb for a screening test with `TPR = 0.99` to become clinically reliable when disease prevalence is `0.005` (`0.5%`). Replace the code in that chunk so that across `tnr` values `0.95`, `0.99`, `0.995`, `0.999`, and `0.9995`, it computes `fpr` (`1 - tnr`), expected true positives per 10,000 people screened (`tp_per_10k`), expected false positives per 10,000 (`fp_per_10k`), and `precision`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-10
+#| echo: false
+learnr2::question(
+  "Quantify how high specificity (TNR) must climb for a screening test with TPR = 0.99 to become clinically reliable when disease prevalence is 0.005 (0.5%). Replace the code in that chunk so that across tnr values 0.95, 0.99, 0.995, 0.999, and 0.9995, it computes fpr (1 - tnr), expected true positives per 10,000 people screened (tp_per_10k), expected false positives per 10,000 (fp_per_10k), and precision. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-10-answer
+#| echo: true
+prev_rare <- 0.005
+
+tibble(tnr = c(0.95, 0.99, 0.995, 0.999, 0.9995)) |>
+  mutate(
+    fpr = 1 - tnr,
+    tp_per_10k = 10000 * prev_rare * 0.99,
+    fp_per_10k = 10000 * (1 - prev_rare) * fpr,
+    precision = (0.99 * prev_rare) / (0.99 * prev_rare + fpr * (1 - prev_rare))
+  )
+```
+
+###
+
+Among 10,000 screened individuals, only `50` carry the disease (`49.5` detected at `TPR = 0.99`), so a `1%` false positive rate (`TNR = 0.99`) generates `99.5` false alarms—twice as many false positives as true cases! Cutting the false positive rate tenfold to `0.1%` (`TNR = 0.999`) trims false positives to `9.95` per 10,000 and raises precision from `33.2%` to `83.3%`.
+
+### Exercise 11
+
+Build a polished publication-quality plot showing how `Precision` (positive predictive value) varies continuously with `Prevalence` from `0` to `1` when `TPR = 0.99` across three specificity tiers (`TNR = 0.95`, `TNR = 0.99`, and `TNR = 0.999`). Highlight and label the chapter's rare-disease point (`Prevalence = 0.5%`, `Precision = 33.2%` at `TNR = 0.99`), format both axes as percentages, and include an informative title, subtitle, and caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-11
+#| echo: false
+learnr2::question(
+  "Build a polished publication-quality plot showing how Precision (positive predictive value) varies continuously with Prevalence from 0 to 1 when TPR = 0.99 across three specificity tiers (TNR = 0.95, TNR = 0.99, and TNR = 0.999). Highlight and label the chapter's rare-disease point (Prevalence = 0.5%, Precision = 33.2% at TNR = 0.99), format both axes as percentages, and include an informative title, subtitle, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-11-answer
+#| echo: true
+#| fig-alt: "Three concave curves plotting positive predictive value (precision) from 0% to 100% against disease prevalence from 0% to 100% for tests with 99% sensitivity and specificities of 95%, 99%, and 99.9%. An annotated point at 0.5% prevalence on the 99% specificity curve shows precision dropping to just 33.2%, whereas 99.9% specificity climbs much more steeply near zero prevalence."
+rare_pt <- tibble(
+  prevalence = 0.005,
+  precision = (0.99 * 0.005) / (0.99 * 0.005 + 0.01 * 0.995),
+  spec_label = "TNR = 99.0% (FPR = 1%)"
+)
+
+expand_grid(
+  prevalence = seq(0, 1, length.out = 400),
+  tnr = c(0.95, 0.99, 0.999)
+) |>
+  mutate(
+    fpr = 1 - tnr,
+    precision = if_else(
+      prevalence == 0,
+      0,
+      (0.99 * prevalence) / (0.99 * prevalence + fpr * (1 - prevalence))
+    ),
+    spec_label = factor(
+      case_when(
+        tnr == 0.95 ~ "TNR = 95.0% (FPR = 5%)",
+        tnr == 0.99 ~ "TNR = 99.0% (FPR = 1%)",
+        tnr == 0.999 ~ "TNR = 99.9% (FPR = 0.1%)"
+      ),
+      levels = c(
+        "TNR = 95.0% (FPR = 5%)",
+        "TNR = 99.0% (FPR = 1%)",
+        "TNR = 99.9% (FPR = 0.1%)"
+      )
+    )
+  ) |>
+  ggplot(aes(x = prevalence, y = precision, color = spec_label)) +
+  geom_line(linewidth = 1) +
+  geom_point(data = rare_pt, size = 3, show.legend = FALSE) +
+  annotate(
+    "text",
+    x = 0.04,
+    y = 0.30,
+    hjust = 0,
+    size = 3.5,
+    label = "0.5% prevalence, TNR = 99%:\nPrecision = 33.2% (2 in 3 positives false)"
+  ) +
+  scale_x_continuous(labels = label_percent()) +
+  scale_y_continuous(labels = label_percent(), limits = c(0, 1)) +
+  labs(
+    title = "Rare-Disease Screening Demands Extremely High Specificity",
+    subtitle = "Positive predictive value via Bayes' rule across population prevalence when sensitivity (TPR) = 99%",
+    x = "Population prevalence Pr(Y = 1)",
+    y = "Precision / positive predictive value Pr(Y = 1 | Y_hat = 1)",
+    color = "Specificity tier",
+    caption = "Source: Exact Bayes' rule calculation from Chapter 27 of Irizarry, Introduction to Data Science (Part 2)."
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+###
+
+Even near-perfect `99%` sensitivity and `99%` specificity collapse near the left edge of the chart whenever healthy individuals outnumber true cases by 200 to 1. Always ask whether your training sample's class prevalence matches the real-world deployment population before trusting test-set precision or accuracy.
+
+### Exercise 12
+
+Commit and push your work from this section with a clear message:
+
+```default
+Evaluate confusion matrices, F1 cutoffs, and prevalence effects
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: accuracy-confusion-matrices-and-the-f1-score-12
+#| echo: false
+learnr2::question(
+  "Commit and push your work from this section with a clear message: Evaluate confusion matrices, F1 cutoffs, and prevalence effects In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 Evaluate confusion matrices, F1 cutoffs, and prevalence effects
+7b10d3f Load packages and configure YAML
+2f8e41c Initial setup with .gitignore and analysis.qmd
+```
+
+###
+
+Every classification threshold implicitly trades false positives against false negatives. Next, we compare entire families of thresholds at once with ROC and precision-recall curves, test multivariable logistic classification on `titanic_train`, and connect discrete error rates to continuous loss functions.
+
+## ROC curves, precision-recall curves, and loss functions
+
+Comparing two algorithms at a single arbitrary threshold can miss the bigger picture because changing the cutoff changes both sensitivity and specificity. This section constructs ROC and precision-recall curves on `heights`, benchmarks single-predictor versus multivariable logistic classification on `titanic_train` from **titanic**, and evaluates squared-error and absolute-error loss functions on binary and continuous outcomes.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that builds the ROC curve coordinates on `test_set` from `heights_df` (using the same random seed `2010` partition from Section 1) for two competing approaches: `"Height cutoff"` across cutoffs `50`, `60` through `75`, and `80` inches, and `"Guessing"` (with random seed `1`, sampling `"Male"` with probability $p$ and `"Female"` with probability $1 - p$ across 11 evenly spaced probabilities from `0` to `1`). Display the rows where `label` is `"62"`, `"64"`, `"66"`, `"68"`, `"0.2"`, `"0.5"`, or `"0.8"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that builds the ROC curve coordinates on test_set from heights_df (using the same random seed 2010 partition from Section 1) for two competing approaches: \"Height cutoff\" across cutoffs 50, 60 through 75, and 80 inches, and \"Guessing\" (with random seed 1, sampling \"Male\" with probability p and \"Female\" with probability 1 - p across 11 evenly spaced probabilities from 0 to 1). Display the rows where label is \"62\", \"64\", \"66\", \"68\", \"0.2\", \"0.5\", or \"0.8\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-1-answer
+#| echo: true
+set.seed(1)
+probs <- seq(0, 1, length.out = 11)
+
+roc_guess <- map_dfr(probs, \(p) {
+  yh <- factor(
+    sample(c("Male", "Female"), nrow(test_set), replace = TRUE, prob = c(p, 1 - p)),
+    levels = c("Female", "Male")
+  )
+  tibble(
+    method = "Guessing",
+    label = as.character(round(p, 1)),
+    FPR = 1 - specificity(yh, test_set$y),
+    TPR = sensitivity(yh, test_set$y)
+  )
+})
+
+cutoffs_roc <- c(50, 60:75, 80)
+roc_cutoff <- map_dfr(cutoffs_roc, \(c_val) {
+  yh <- factor(
+    ifelse(test_set$x <= c_val, "Female", "Male"),
+    levels = c("Female", "Male")
+  )
+  tibble(
+    method = "Height cutoff",
+    label = as.character(c_val),
+    FPR = 1 - specificity(yh, test_set$y),
+    TPR = sensitivity(yh, test_set$y)
+  )
+})
+
+roc_heights <- bind_rows(roc_cutoff, roc_guess)
+
+roc_heights |>
+  filter(label %in% c("62", "64", "66", "68", "0.2", "0.5", "0.8"))
+```
+
+###
+
+At `cutoff = 66`, the height rule reaches `TPR = 0.672` at `FPR = 0.163`, whereas biased coin guessing with `p = 0.8` (`20%` chance of calling `"Female"`) sits near the diagonal at `FPR = 0.241` and `TPR = 0.160`. Raising the probability of guessing `"Male"` lowers `FPR` only by sacrificing `TPR` one-for-one.
+
+### Exercise 2
+
+Plot the chapter's ROC curve comparing `"Height cutoff"` and `"Guessing"` from `roc_heights`, adding a dashed 45-degree identity line and **ggrepel** point labels for representative cutoffs (`62`, `64`, `66`, `68`, `70`, `0.2`, `0.5`, `0.8`) so the labels stay legible. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-2
+#| echo: false
+learnr2::question(
+  "Plot the chapter's ROC curve comparing \"Height cutoff\" and \"Guessing\" from roc_heights, adding a dashed 45-degree identity line and ggrepel point labels for representative cutoffs (62, 64, 66, 68, 70, 0.2, 0.5, 0.8) so the labels stay legible. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-2-answer
+#| echo: true
+#| fig-alt: "Receiver operating characteristic (ROC) plot of true positive rate (sensitivity) versus false positive rate (1 minus specificity) comparing the height-cutoff rule and random guessing on test_set. The height-cutoff curve bows strongly toward the upper-left corner (reaching TPR = 0.672 at FPR = 0.163 for 66 inches), while the random-guessing curve tracks the dashed 45-degree diagonal."
+roc_labels <- roc_heights |>
+  filter(label %in% c("62", "64", "66", "68", "70", "0.2", "0.5", "0.8"))
+
+roc_heights |>
+  ggplot(aes(x = FPR, y = TPR, color = method)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray60") +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2) +
+  geom_text_repel(
+    data = roc_labels,
+    aes(label = label),
+    size = 3.3,
+    show.legend = FALSE
+  ) +
+  labs(
+    title = "ROC Curve: Height Cutoff Dominates Random Guessing Everywhere",
+    subtitle = "Labels show height cutoffs (inches) or probability of guessing Male on heights test_set",
+    x = "False positive rate (1 - specificity)",
+    y = "True positive rate (sensitivity)",
+    color = "Method"
+  ) +
+  theme_minimal()
+```
+
+###
+
+Because `"Height cutoff"` sits strictly above `"Guessing"` across the entire horizontal axis, it achieves higher sensitivity at *every* specificity level. Notice, however, that neither axis of an ROC curve uses class prevalence.
+
+### Exercise 3
+
+Demonstrate how precision-recall metrics respond to class prevalence when we flip which sex is coded as the positive class ($Y = 1$). Replace the code in that chunk so that across integer cutoffs `60` through `75` on `test_set`, it computes `recall` and `precision` first with `"Female"` as the positive class (`x <= cutoff` predicts `"Female"`) and then with `"Male"` re-leveled as the positive class (`x > cutoff` predicts `"Male"`), summarizing `min_precision`, `median_precision`, `max_precision`, `precision_at_66`, and `recall_at_66` for each positive-class definition. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-3
+#| echo: false
+learnr2::question(
+  "Demonstrate how precision-recall metrics respond to class prevalence when we flip which sex is coded as the positive class (Y = 1). Replace the code in that chunk so that across integer cutoffs 60 through 75 on test_set, it computes recall and precision first with \"Female\" as the positive class (x <= cutoff predicts \"Female\") and then with \"Male\" re-leveled as the positive class (x > cutoff predicts \"Male\"), summarizing min_precision, median_precision, max_precision, precision_at_66, and recall_at_66 for each positive-class definition. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-3-answer
+#| echo: true
+pr_female <- map_dfr(60:75, \(c_val) {
+  yh <- factor(ifelse(test_set$x <= c_val, "Female", "Male"), levels = c("Female", "Male"))
+  tibble(
+    positive_class = "Y = 1 if Female",
+    cutoff = c_val,
+    recall = sensitivity(yh, test_set$y),
+    precision = precision(yh, test_set$y)
+  )
+})
+
+test_male_pos <- test_set |>
+  mutate(y = factor(y, levels = c("Male", "Female")))
+
+pr_male <- map_dfr(60:75, \(c_val) {
+  yh <- factor(ifelse(test_male_pos$x > c_val, "Male", "Female"), levels = c("Male", "Female"))
+  tibble(
+    positive_class = "Y = 1 if Male",
+    cutoff = c_val,
+    recall = sensitivity(yh, test_male_pos$y),
+    precision = precision(yh, test_male_pos$y)
+  )
+})
+
+bind_rows(pr_female, pr_male) |>
+  summarize(
+    min_precision = min(precision, na.rm = TRUE),
+    median_precision = median(precision, na.rm = TRUE),
+    max_precision = max(precision, na.rm = TRUE),
+    precision_at_66 = precision[cutoff == 66],
+    recall_at_66 = recall[cutoff == 66],
+    .by = positive_class
+  )
+```
+
+###
+
+Even though the underlying classifier is identical, median precision jumps from `42.9%` (`54.8%` at `66` inches) when `"Female"` is $Y = 1$ to `89.5%` (`89.7%` at `66` inches) when `"Male"` is $Y = 1$, purely because males make up `77.3%` of the dataset. Whenever class imbalance matters in deployment, inspect a precision-recall curve alongside the ROC curve.
+
+### Exercise 4
+
+Turn to the chapter's end-of-chapter case study on `titanic_train` from **titanic**. Replace the code in that chunk so that it creates `titanic_clean` by selecting `Survived`, `Pclass`, `Sex`, `Age`, and `Fare`, dropping rows with missing values, converting `Survived` to a factor with level `"1"` first and `"0"` second (so survival is $Y = 1$), and converting `Pclass` and `Sex` to factors. Then, with random seed `42`, split `titanic_clean` 80% into `train_titanic` and 20% into `test_titanic` via **caret**'s stratified partition, and summarize `n`, `survived_prev`, `median_fare`, and `mean_fare` for each split. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-4
+#| echo: false
+learnr2::question(
+  "Turn to the chapter's end-of-chapter case study on titanic_train from titanic. Replace the code in that chunk so that it creates titanic_clean by selecting Survived, Pclass, Sex, Age, and Fare, dropping rows with missing values, converting Survived to a factor with level \"1\" first and \"0\" second (so survival is Y = 1), and converting Pclass and Sex to factors. Then, with random seed 42, split titanic_clean 80% into train_titanic and 20% into test_titanic via caret's stratified partition, and summarize n, survived_prev, median_fare, and mean_fare for each split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-4-answer
+#| echo: true
+titanic_clean <- titanic::titanic_train |>
+  select(Survived, Pclass, Sex, Age, Fare) |>
+  drop_na() |>
+  mutate(
+    Survived = factor(Survived, levels = c(1, 0)),
+    Pclass = factor(Pclass),
+    Sex = factor(Sex)
+  )
+
+set.seed(42)
+tit_ind <- createDataPartition(titanic_clean$Survived, p = 0.8, list = FALSE)
+train_titanic <- titanic_clean[tit_ind, ]
+test_titanic <- titanic_clean[-tit_ind, ]
+
+bind_rows(
+  train_titanic |> mutate(split = "train_titanic"),
+  test_titanic |> mutate(split = "test_titanic")
+) |>
+  summarize(
+    n = n(),
+    survived_prev = mean(Survived == "1"),
+    median_fare = median(Fare),
+    mean_fare = mean(Fare),
+    .by = split
+  )
+```
+
+###
+
+After dropping incomplete rows, `714` passengers remain: `572` in `train_titanic` (`40.6%` survival) and `142` in `test_titanic` (`40.8%` survival). Notice that `mean_fare` (`\$36.18` in training) is more than double `median_fare` (`\$15.37`) because first-class luxury tickets skew `Fare` heavily to the right.
+
+### Exercise 5
+
+Evaluate ticket-price (`Fare`) classification rules on `train_titanic` and `test_titanic` (keeping the random seed `42` split). Replace the code in that chunk so that it compares three rules—`"All-zero baseline"` (predicting `"0"` for everyone), `"Median Fare cutoff"` (predicting `"1"` when `Fare` exceeds the training median fare), and `"Optimized Fare quantile cutoff"` (selecting the cutoff among the 10 training quantiles from `0.05` to `0.95` in steps of `0.10` that maximizes training accuracy)—and reports `rule`, `train_accuracy`, `test_accuracy`, and test-set `sensitivity`, `specificity`, and `precision`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-5
+#| echo: false
+learnr2::question(
+  "Evaluate ticket-price (Fare) classification rules on train_titanic and test_titanic (keeping the random seed 42 split). Replace the code in that chunk so that it compares three rules—\"All-zero baseline\" (predicting \"0\" for everyone), \"Median Fare cutoff\" (predicting \"1\" when Fare exceeds the training median fare), and \"Optimized Fare quantile cutoff\" (selecting the cutoff among the 10 training quantiles from 0.05 to 0.95 in steps of 0.10 that maximizes training accuracy)—and reports rule, train_accuracy, test_accuracy, and test-set sensitivity, specificity, and precision. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-5-answer
+#| echo: true
+med_fare <- median(train_titanic$Fare)
+fare_grid <- quantile(train_titanic$Fare, probs = seq(0.05, 0.95, 0.10))
+fare_acc <- map_dbl(fare_grid, \(fc) {
+  yh <- factor(ifelse(train_titanic$Fare > fc, 1, 0), levels = c(1, 0))
+  mean(yh == train_titanic$Survived)
+})
+best_fare_cutoff <- unname(fare_grid[which.max(fare_acc)])
+
+eval_tit_rule <- function(yh_train, yh_test, label) {
+  tibble(
+    rule = label,
+    train_accuracy = mean(yh_train == train_titanic$Survived),
+    test_accuracy = mean(yh_test == test_titanic$Survived),
+    sensitivity = sensitivity(yh_test, test_titanic$Survived),
+    specificity = specificity(yh_test, test_titanic$Survived),
+    precision = posPredValue(yh_test, test_titanic$Survived)
+  )
+}
+
+bind_rows(
+  eval_tit_rule(
+    factor(rep(0, nrow(train_titanic)), levels = c(1, 0)),
+    factor(rep(0, nrow(test_titanic)), levels = c(1, 0)),
+    "All-zero baseline"
+  ),
+  eval_tit_rule(
+    factor(ifelse(train_titanic$Fare > med_fare, 1, 0), levels = c(1, 0)),
+    factor(ifelse(test_titanic$Fare > med_fare, 1, 0), levels = c(1, 0)),
+    "Median Fare cutoff"
+  ),
+  eval_tit_rule(
+    factor(ifelse(train_titanic$Fare > best_fare_cutoff, 1, 0), levels = c(1, 0)),
+    factor(ifelse(test_titanic$Fare > best_fare_cutoff, 1, 0), levels = c(1, 0)),
+    "Optimized Fare quantile cutoff"
+  )
+)
+```
+
+###
+
+Predicting nobody survives already scores `59.2%` test accuracy (`0%` sensitivity, `100%` specificity, and `NA` precision because zero positive calls are made). Using the median fare (`\$15.37`) reaches `66.9%` test accuracy (`74.1%` sensitivity), whereas the accuracy-optimal 75th-percentile cutoff (`\$34.38`) nudges test accuracy to `67.6%` by sacrificing sensitivity (`37.9%`) for high specificity (`88.1%`) among wealthy first-class passengers.
+
+### Exercise 6
+
+Fit a multivariable logistic regression model on `train_titanic` predicting survival (`Survived == "1"`) from `Pclass`, `Sex`, `Age`, and `Fare` (binomial family), classify passengers as `"1"` when their predicted survival probability exceeds `0.5`, and compare `train_accuracy`, `test_accuracy`, `sensitivity`, `specificity`, `precision`, and `F_1` on `test_titanic` against the `"Best Fare cutoff"` rule. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-6
+#| echo: false
+learnr2::question(
+  "Fit a multivariable logistic regression model on train_titanic predicting survival (Survived == \"1\") from Pclass, Sex, Age, and Fare (binomial family), classify passengers as \"1\" when their predicted survival probability exceeds 0.5, and compare train_accuracy, test_accuracy, sensitivity, specificity, precision, and F_1 on test_titanic against the \"Best Fare cutoff\" rule. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-6-answer
+#| echo: true
+glm_fit <- glm(
+  Survived == "1" ~ Pclass + Sex + Age + Fare,
+  family = binomial,
+  data = train_titanic
+)
+
+p_hat_train <- predict(glm_fit, newdata = train_titanic, type = "response")
+p_hat_test <- predict(glm_fit, newdata = test_titanic, type = "response")
+
+yh_glm_train <- factor(ifelse(p_hat_train > 0.5, 1, 0), levels = c(1, 0))
+yh_glm_test <- factor(ifelse(p_hat_test > 0.5, 1, 0), levels = c(1, 0))
+yh_fare_train <- factor(ifelse(train_titanic$Fare > best_fare_cutoff, 1, 0), levels = c(1, 0))
+yh_fare_test <- factor(ifelse(test_titanic$Fare > best_fare_cutoff, 1, 0), levels = c(1, 0))
+
+bind_rows(
+  eval_tit_rule(yh_fare_train, yh_fare_test, "Best Fare cutoff") |>
+    mutate(F_1 = F_meas(yh_fare_test, test_titanic$Survived)),
+  eval_tit_rule(yh_glm_train, yh_glm_test, "Logistic regression (p > 0.5)") |>
+    mutate(F_1 = F_meas(yh_glm_test, test_titanic$Survived))
+)
+```
+
+###
+
+Incorporating passenger class, sex, and age alongside fare lifts test accuracy from `67.6%` to `74.6%`, sensitivity from `37.9%` to `63.8%`, precision from `68.7%` to `71.2%`, and $F_1$ from `0.489` to `0.673`. Notice also that logistic regression shows a `5.3`-point drop from training accuracy (`79.9%`) to test accuracy (`74.6%`) because estimating multiple regression parameters fits training-sample fluctuations more closely than a single scalar cutoff.
+
+### Exercise 7
+
+Compare the full threshold trade-off on `test_titanic` across 19 probability cutoffs (`0.05` to `0.95` in steps of `0.05`) for `"Logistic regression"` versus 19 `train_titanic` `Fare` quantile cutoffs (`0.05` to `0.95` in steps of `0.05`) for `"Ticket fare cutoff"`. Replace the code in that chunk so that it builds `roc_titanic` containing `model`, `threshold`, `FPR`, and `TPR`, then summarizes `n_points`, trapezoidal area under the ROC curve (`approx_auc`, anchored at `(0, 0)` and `(1, 1)`), and `tpr_near_fpr20` (the `TPR` at the point closest to `FPR = 0.20`) for each model. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-7
+#| echo: false
+learnr2::question(
+  "Compare the full threshold trade-off on test_titanic across 19 probability cutoffs (0.05 to 0.95 in steps of 0.05) for \"Logistic regression\" versus 19 train_titanic Fare quantile cutoffs (0.05 to 0.95 in steps of 0.05) for \"Ticket fare cutoff\". Replace the code in that chunk so that it builds roc_titanic containing model, threshold, FPR, and TPR, then summarizes n_points, trapezoidal area under the ROC curve (approx_auc, anchored at (0, 0) and (1, 1)), and tpr_near_fpr20 (the TPR at the point closest to FPR = 0.20) for each model. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-7-answer
+#| echo: true
+trap_auc <- function(fpr, tpr) {
+  ord <- order(fpr, tpr)
+  x <- c(0, fpr[ord], 1)
+  y <- c(0, tpr[ord], 1)
+  sum(diff(x) * (head(y, -1) + tail(y, -1)) / 2)
+}
+
+prob_grid <- seq(0.05, 0.95, 0.05)
+
+roc_glm <- map_dfr(prob_grid, \(thr) {
+  yh <- factor(ifelse(p_hat_test > thr, 1, 0), levels = c(1, 0))
+  tibble(
+    model = "Logistic regression",
+    threshold = thr,
+    FPR = 1 - specificity(yh, test_titanic$Survived),
+    TPR = sensitivity(yh, test_titanic$Survived)
+  )
+})
+
+fare_q_grid <- quantile(train_titanic$Fare, probs = prob_grid)
+roc_fare <- map_dfr(seq_along(fare_q_grid), \(i) {
+  fc <- unname(fare_q_grid[i])
+  yh <- factor(ifelse(test_titanic$Fare > fc, 1, 0), levels = c(1, 0))
+  tibble(
+    model = "Ticket fare cutoff",
+    threshold = fc,
+    FPR = 1 - specificity(yh, test_titanic$Survived),
+    TPR = sensitivity(yh, test_titanic$Survived)
+  )
+})
+
+roc_titanic <- bind_rows(roc_glm, roc_fare)
+
+roc_titanic |>
+  summarize(
+    n_points = n(),
+    approx_auc = trap_auc(FPR, TPR),
+    tpr_near_fpr20 = TPR[which.min(abs(FPR - 0.20))],
+    fpr_near_20 = FPR[which.min(abs(FPR - 0.20))],
+    .by = model
+  )
+```
+
+###
+
+Multivariable logistic regression improves approximate test-set AUC from `0.756` (ticket fare alone) to `0.842`, and near a `20%` false positive rate it captures `65.5%` of survivors compared with `51.7%` for ticket fare alone.
+
+### Exercise 8
+
+Connect binary classification error to the chapter's *mean squared error* ($\widehat{\text{MSE}} = \frac{1}{N}\sum_{i=1}^N (\hat{y}_i - y_i)^2$) on `test_titanic`. Replace the code in that chunk so that for three models—`"Null prevalence"` (predicting the training survival proportion), `"Fare-only logistic"` (binomial regression on `Fare` alone), and `"Full 4-predictor logistic"`—it computes `prob_mse_brier` (mean squared error using predicted probabilities $\hat{p}_i$ against numeric `0`/`1` outcomes), `hard_class_mse` (mean squared error using hard `0`/`1` classifications at cutoff `0.5`), and `one_minus_accuracy` (`1` minus test accuracy). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-8
+#| echo: false
+learnr2::question(
+  "Connect binary classification error to the chapter's mean squared error on test_titanic. Replace the code in that chunk so that for three models—\"Null prevalence\" (predicting the training survival proportion), \"Fare-only logistic\" (binomial regression on Fare alone), and \"Full 4-predictor logistic\"—it computes prob_mse_brier (mean squared error using predicted probabilities p_hat against numeric 0/1 outcomes), hard_class_mse (mean squared error using hard 0/1 classifications at cutoff 0.5), and one_minus_accuracy (1 minus test accuracy). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-8-answer
+#| echo: true
+y_num_test <- as.numeric(test_titanic$Survived == "1")
+glm_fare <- glm(Survived == "1" ~ Fare, family = binomial, data = train_titanic)
+p_fare_test <- predict(glm_fare, newdata = test_titanic, type = "response")
+prev_train <- mean(train_titanic$Survived == "1")
+
+tibble(
+  model = c("Null prevalence", "Fare-only logistic", "Full 4-predictor logistic"),
+  prob_mse_brier = c(
+    mean((prev_train - y_num_test)^2),
+    mean((p_fare_test - y_num_test)^2),
+    mean((p_hat_test - y_num_test)^2)
+  ),
+  hard_class_mse = c(
+    mean((0 - y_num_test)^2),
+    mean((as.numeric(p_fare_test > 0.5) - y_num_test)^2),
+    mean((as.numeric(p_hat_test > 0.5) - y_num_test)^2)
+  ),
+  one_minus_accuracy = c(
+    1 - mean(0 == y_num_test),
+    1 - mean(as.numeric(p_fare_test > 0.5) == y_num_test),
+    1 - mean(as.numeric(p_hat_test > 0.5) == y_num_test)
+  )
+)
+```
+
+###
+
+For hard `0`/`1` predictions, $(\hat{y}_i - y_i)^2$ equals `0` when right and `1` when wrong, making `hard_class_mse` algebraically identical to `one_minus_accuracy` (`0.408`, `0.338`, and `0.254`). Probability-scale squared error (the Brier score) drops smoothly from `0.242` to `0.213` to `0.155`, rewarding well-calibrated survival probabilities even before choosing a hard cutoff.
+
+### Exercise 9
+
+Evaluate continuous loss functions—mean squared error (`MSE`), root mean squared error (`RMSE`), and mean absolute error (`MAE`)—when predicting continuous `height` (`x`, in inches) on `heights_df` (`train_set` and `test_set`). Replace the code in that chunk so that it compares `"Overall training mean"` (predicting the overall `train_set` mean height for every test student) against `"Sex-specific training mean"` (predicting each sex's `train_set` mean height) on `test_set`, reporting `model`, `MSE`, `RMSE`, and `MAE`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-9
+#| echo: false
+learnr2::question(
+  "Evaluate continuous loss functions—mean squared error (MSE), root mean squared error (RMSE), and mean absolute error (MAE)—when predicting continuous height (x, in inches) on heights_df (train_set and test_set). Replace the code in that chunk so that it compares \"Overall training mean\" (predicting the overall train_set mean height for every test student) against \"Sex-specific training mean\" (predicting each sex's train_set mean height) on test_set, reporting model, MSE, RMSE, and MAE. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-9-answer
+#| echo: true
+overall_mean_ht <- mean(train_set$x)
+sex_means <- train_set |>
+  summarize(sex_pred = mean(x), .by = y)
+
+test_ht_preds <- test_set |>
+  left_join(sex_means, by = "y") |>
+  mutate(null_pred = overall_mean_ht)
+
+tibble(
+  model = c("Overall training mean", "Sex-specific training mean"),
+  MSE = c(
+    mean((test_ht_preds$null_pred - test_ht_preds$x)^2),
+    mean((test_ht_preds$sex_pred - test_ht_preds$x)^2)
+  ),
+  RMSE = sqrt(MSE),
+  MAE = c(
+    mean(abs(test_ht_preds$null_pred - test_ht_preds$x)),
+    mean(abs(test_ht_preds$sex_pred - test_ht_preds$x))
+  )
+)
+```
+
+###
+
+Conditioning on sex reduces test `MSE` from `16.4` to `13.4` square inches, `RMSE` from `4.05` to `3.67` inches, and `MAE` from `3.12` to `2.72` inches. Practitioners usually report `RMSE` alongside `MSE` because taking the square root puts typical prediction error back in the original outcome units (inches).
+
+### Exercise 10
+
+Contrast squared-error loss (`MSE` / `RMSE`) with absolute-error loss (`MAE`) when predicting a heavily right-skewed continuous outcome: ticket price `Fare` (in dollars, with luxury suite outliers above \$500) on `test_titanic`. Replace the code in that chunk so that it compares `"Training median Fare"`, `"Training mean Fare"`, and `"Linear model (Pclass + Sex + Age)"` fitted on `train_titanic`, reporting `predictor`, `MSE`, `RMSE`, and `MAE` on `test_titanic`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-10
+#| echo: false
+learnr2::question(
+  "Contrast squared-error loss (MSE / RMSE) with absolute-error loss (MAE) when predicting a heavily right-skewed continuous outcome: ticket price Fare (in dollars, with luxury suite outliers above $500) on test_titanic. Replace the code in that chunk so that it compares \"Training median Fare\", \"Training mean Fare\", and \"Linear model (Pclass + Sex + Age)\" fitted on train_titanic, reporting predictor, MSE, RMSE, and MAE on test_titanic. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-10-answer
+#| echo: true
+lm_fare <- lm(Fare ~ Pclass + Sex + Age, data = train_titanic)
+pred_lm_fare <- predict(lm_fare, newdata = test_titanic)
+mean_fare_tr <- mean(train_titanic$Fare)
+med_fare_tr <- median(train_titanic$Fare)
+
+tibble(
+  predictor = c(
+    "Training median Fare",
+    "Training mean Fare",
+    "Linear model (Pclass + Sex + Age)"
+  ),
+  MSE = c(
+    mean((med_fare_tr - test_titanic$Fare)^2),
+    mean((mean_fare_tr - test_titanic$Fare)^2),
+    mean((pred_lm_fare - test_titanic$Fare)^2)
+  ),
+  RMSE = sqrt(MSE),
+  MAE = c(
+    mean(abs(med_fare_tr - test_titanic$Fare)),
+    mean(abs(mean_fare_tr - test_titanic$Fare)),
+    mean(abs(pred_lm_fare - test_titanic$Fare))
+  )
+)
+```
+
+###
+
+Notice the reversal between the two constant baselines: `"Training mean Fare"` (`\$36.18`) wins on `RMSE` (`\$30.4` vs `\$32.4`) because the mean minimizes squared errors, whereas `"Training median Fare"` (`\$15.37`) wins handily on `MAE` (`\$18.5` vs `\$24.5`) because the median minimizes absolute errors! Conditioning on `Pclass`, `Sex`, and `Age` improves both metrics substantially (`RMSE = \$24.8` and `MAE = \$16.4`).
+
+### Exercise 11
+
+Create a polished publication-quality ROC plot from `roc_titanic` comparing `"Logistic regression"` (`Pclass + Sex + Age + Fare`) and `"Ticket fare cutoff"` (`Fare` alone) on `test_titanic`. Anchor each curve at `(0, 0)` and `(1, 1)`, include the dashed random-guessing diagonal, label a few representative thresholds with **ggrepel** (`0.3`, `0.5`, and `0.7` for logistic regression, plus approximate dollar cutoffs for the 25th, 50th, and 75th fare quantiles), format axes as percentages, and report both test-set AUCs in the subtitle. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-11
+#| echo: false
+learnr2::question(
+  "Create a polished publication-quality ROC plot from roc_titanic comparing \"Logistic regression\" (Pclass + Sex + Age + Fare) and \"Ticket fare cutoff\" (Fare alone) on test_titanic. Anchor each curve at (0, 0) and (1, 1), include the dashed random-guessing diagonal, label a few representative thresholds with ggrepel (0.3, 0.5, and 0.7 for logistic regression, plus approximate dollar cutoffs for the 25th, 50th, and 75th fare quantiles), format axes as percentages, and report both test-set AUCs in the subtitle. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-11-answer
+#| echo: true
+#| fig-alt: "Publication-quality ROC curve on the Titanic test split comparing multivariable logistic regression (AUC = 0.842) against a ticket-fare-only cutoff rule (AUC = 0.756) and the dashed 45-degree guessing diagonal. Logistic regression lies well above the fare-only curve across almost the entire false-positive-rate range, reaching 63.8% sensitivity at an 17.9% false positive rate when p > 0.5."
+roc_endpoints <- expand_grid(
+  model = c("Logistic regression", "Ticket fare cutoff"),
+  pt = c("start", "end")
+) |>
+  transmute(
+    model,
+    threshold = NA_real_,
+    FPR = if_else(pt == "start", 0, 1),
+    TPR = if_else(pt == "start", 0, 1)
+  )
+
+roc_plot_df <- bind_rows(roc_titanic, roc_endpoints) |>
+  arrange(model, FPR, TPR)
+
+roc_callouts <- bind_rows(
+  roc_glm |>
+    filter(round(threshold, 2) %in% c(0.30, 0.50, 0.70)) |>
+    mutate(callout = paste0("p > ", format(threshold, nsmall = 2))),
+  roc_fare |>
+    slice(c(5, 10, 15)) |>
+    mutate(callout = paste0("Fare > $", round(threshold, 1)))
+)
+
+roc_plot_df |>
+  ggplot(aes(x = FPR, y = TPR, color = model)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray60") +
+  geom_line(linewidth = 1) +
+  geom_point(data = roc_titanic, size = 2) +
+  geom_text_repel(
+    data = roc_callouts,
+    aes(label = callout),
+    size = 3.2,
+    show.legend = FALSE
+  ) +
+  scale_x_continuous(labels = label_percent()) +
+  scale_y_continuous(labels = label_percent()) +
+  labs(
+    title = "Multivariable Logistic Regression Outperforms Ticket Fare Across Cutoffs",
+    subtitle = "Held-out Titanic test split (n = 142): approximate AUC = 0.842 (logistic) vs. 0.756 (Fare alone)",
+    x = "False positive rate (1 - specificity)",
+    y = "True positive rate (sensitivity)",
+    color = "Classifier",
+    caption = "Source: titanic::titanic_train complete cases (80/20 stratified split, seed 42)."
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+###
+
+Combining passenger class, sex, age, and fare dominates ticket price alone across virtually every operating point (`AUC = 0.842` vs `0.756`), lifting sensitivity by roughly `14` to `26` percentage points throughout the low-false-positive region where practical classifiers operate.
+
+### Exercise 12
+
+Commit and push your work from this section with a clear message:
+
+```default
+Compare ROC curves, precision-recall shifts, and loss functions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: roc-curves-precision-recall-curves-and-loss-functions-12
+#| echo: false
+learnr2::question(
+  "Commit and push your work from this section with a clear message: Compare ROC curves, precision-recall shifts, and loss functions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9e3b71a Compare ROC curves, precision-recall shifts, and loss functions
+a4c91e2 Evaluate confusion matrices, F1 cutoffs, and prevalence effects
+7b10d3f Load packages and configure YAML
+```
+
+###
+
+Because empirical test-set estimates like $\widehat{\text{MSE}}$ and test-set AUC still fluctuate from one random split to another, upcoming chapters introduce smoothing and cross-validation to estimate out-of-sample error more reliably.
+
+## Summary
+
+This tutorial covered [Chapter 27: Performance Metrics](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/evaluation-metrics.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to evaluate categorical and continuous predictions on held-out test sets using overall and balanced accuracy, confusion matrices, sensitivity, specificity, precision, weighted $F_\beta$ scores, ROC and precision-recall curves, Bayes' rule across varying prevalences, and squared or absolute error loss functions.
+
+For deeper coverage of classification thresholds, class imbalance, and predictive loss functions, read Max Kuhn and Kjell Johnson's [*Applied Predictive Modeling*](http://appliedpredictivemodeling.com/) alongside the official **[caret documentation](https://topepo.github.io/caret/)**, as well as Takaya Saito and Marc Rehmsmeier's benchmark study [*The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets*](https://doi.org/10.1371/journal.pone.0118432).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/evaluation-metrics/blob/main/analysis.qmd`.
+
+###
+
+Keeping threshold tuning strictly inside `train_set` and reporting confusion-matrix breakdowns alongside `RMSE` or `MAE` on `test_set` prevents optimistic overfitting and class-prevalence blind spots from distorting model selection.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/evaluation-metrics/`.
+
+###
+
+No single performance metric suits every problem: choose sensitivity, specificity, precision, $F_\beta$, `RMSE`, or `MAE` to match the real-world cost of each type of prediction error and the prevalence of your target population.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "evaluation-metrics")
+```

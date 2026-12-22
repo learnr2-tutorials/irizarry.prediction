@@ -1,0 +1,1231 @@
+---
+title: "Conditional Expectations and Smoothing"
+subtitle: "Estimating conditional probabilities, Bayes decision boundaries, bin and kernel smoothers, and local weighted regression."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 28
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(MASS)
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 28: Conditional Expectations and Smoothing](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/conditionals-and-smoothing.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how conditional probabilities and conditional expectations define optimal predictions under squared error loss, why linear decision boundaries fall short when class probabilities curve across predictor space, and how bin smoothers, Gaussian kernel smoothers, and local weighted regression recover smooth signals from noisy observations.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `conditionals-smoothing`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Conditional Expectations and Smoothing"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named conditionals-smoothing. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Conditional Expectations and Smoothing\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Perfect prediction is rarely possible in machine learning because distinct observations can share identical predictor values while having different outcomes. Modeling the conditional probability $\Pr(Y = k \mid \mathbf{X} = \mathbf{x})$ summarizes the best prediction rule any algorithm can hope to achieve.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[MASS](https://cran.r-project.org/package=MASS)**, **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[broom](https://broom.tidymodels.org/)**, and **[scales](https://scales.r-lib.org/)** in that order (so **dplyr** verbs stay unmasked), with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads MASS, tidyverse, dslabs, broom, and scales in that order (so dplyr verbs stay unmasked), with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(MASS)
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(scales)
+```
+
+###
+
+**dslabs** supplies all three empirical datasets examined in Chapter 28: student heights (`heights`), the two-feature handwritten digit benchmark (`mnist_27`), the 2008 presidential popular-vote polls (`polls_2008`), and daily mortality counts in Puerto Rico (`pr_death_counts`).
+
+## Conditional Probabilities and Decision Boundaries
+
+For a binary outcome coded as $0$ and $1$, the conditional probability equals the conditional expectation, $\mathrm{E}[Y \mid \mathbf{X} = \mathbf{x}] = \Pr(Y = 1 \mid \mathbf{X} = \mathbf{x})$, which also minimizes expected squared prediction error $\mathrm{E}[(\hat{Y} - Y)^2 \mid \mathbf{X} = \mathbf{x}]$. In this section, we estimate conditional probabilities and expectations by stratification on `heights` and simulated bivariate normal data, and then test linear versus smooth probability surfaces on the `mnist_27` digit-classification benchmark.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that rounds `height` in `heights` to the nearest whole inch as `height_in`, summarizes the sample size `n` and conditional proportion of male students `prop_male` for each rounded inch, and filters to `height_in` values `50`, `60`, `66`, `70`, `75`, and `80` sorted by `height_in`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that rounds height in heights to the nearest whole inch as height_in, summarizes the sample size n and conditional proportion of male students prop_male for each rounded inch, and filters to height_in values 50, 60, 66, 70, 75, and 80 sorted by height_in. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-1-answer
+#| echo: true
+heights |>
+  mutate(height_in = round(height)) |>
+  summarize(
+    n = n(),
+    prop_male = mean(sex == "Male"),
+    .by = height_in
+  ) |>
+  filter(height_in %in% c(50, 60, 66, 70, 75, 80)) |>
+  arrange(height_in)
+```
+
+###
+
+At `66` inches (`n = 79`), `prop_male` is `0.684`, proving no rule based solely on height can classify every student at that height without error. Meanwhile, the extreme stratum at `50` inches has only `n = 2` observations and jumps erratically to `prop_male = 1.00`, showing how fixed-width bins become noisy where data are sparse.
+
+### Exercise 2
+
+Replace the code in that chunk so that it cuts `height` in `heights` into 10 quantile groups from `0` to `1` by `0.1` (including the lowest value) as `height_bin`, and summarizes `n`, `mean_height`, and `prop_male` for each bin, sorted by `mean_height`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it cuts height in heights into 10 quantile groups from 0 to 1 by 0.1 (including the lowest value) as height_bin, and summarizes n, mean_height, and prop_male for each bin, sorted by mean_height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-2-answer
+#| echo: true
+heights |>
+  mutate(
+    height_bin = cut(
+      height,
+      quantile(height, seq(0, 1, 0.1)),
+      include.lowest = TRUE
+    )
+  ) |>
+  summarize(
+    n = n(),
+    mean_height = mean(height),
+    prop_male = mean(sex == "Male"),
+    .by = height_bin
+  ) |>
+  arrange(mean_height)
+```
+
+###
+
+Grouping by deciles guarantees substantial sample sizes in every stratum (from `n = 44` to `n = 175` because of tied inch values), stabilizing the shortest group `[50,63]` (`n = 113`, `mean_height = 60.8`) at `prop_male = 0.336`. Across the deciles, estimated male probability climbs smoothly from `0.336` to `0.983` in `(70.1,72]`.
+
+### Exercise 3
+
+Replace the code in that chunk so that, with random seed `1`, it simulates `10,000` bivariate normal pairs with columns `x` and `y`, mean vector `(69, 69)`, and covariance matrix equal to `9` times the 2-by-2 matrix with `1` on the diagonal and `0.5` off the diagonal, cuts `x` into 10 decile bins (`x_bin`, including the lowest value), and summarizes `n`, `mean_x`, `mean_y`, and the theoretical conditional expectation `theo_y` equal to `69 + 0.5 * (mean_x - 69)`, sorted by `mean_x`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 1, it simulates 10,000 bivariate normal pairs with columns x and y, mean vector (69, 69), and covariance matrix equal to 9 times the 2-by-2 matrix with 1 on the diagonal and 0.5 off the diagonal, cuts x into 10 decile bins (x_bin, including the lowest value), and summarizes n, mean_x, mean_y, and the theoretical conditional expectation theo_y equal to 69 + 0.5 * (mean_x - 69), sorted by mean_x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-3-answer
+#| echo: true
+set.seed(1)
+Sigma <- 9 * matrix(c(1.0, 0.5, 0.5, 1.0), 2, 2)
+
+MASS::mvrnorm(n = 10000, mu = c(69, 69), Sigma = Sigma) |>
+  as_tibble(.name_repair = ~ c("x", "y")) |>
+  mutate(x_bin = cut(x, quantile(x, seq(0, 1, 0.1)), include.lowest = TRUE)) |>
+  summarize(
+    n = n(),
+    mean_x = mean(x),
+    mean_y = mean(y),
+    theo_y = 69 + 0.5 * (mean_x - 69),
+    .by = x_bin
+  ) |>
+  arrange(mean_x)
+```
+
+###
+
+With `n = 1,000` simulated pairs per decile, the empirical stratum averages `mean_y` match the theoretical conditional expectation `theo_y` within `0.2` units across the entire range, rising from `66.2` (theoretical `66.3`) at `mean_x = 63.7` to `71.8` (theoretical `71.6`) at `mean_x = 74.2`. When $(X, Y)$ are bivariate normal, $f(x) = \mathrm{E}[Y \mid X = x]$ is exactly linear, though real machine learning problems rarely follow a straight line.
+
+### Exercise 4
+
+Replace the code in that chunk so that it stacks `mnist_27$train` and `mnist_27$test` with a `split` column (`"train"` and `"test"`), and summarizes observation count `n`, count of sevens `n_seven`, proportion of sevens `prop_seven`, `mean_x1` (upper-left quadrant dark-pixel share), and `mean_x2` (lower-right quadrant dark-pixel share) by `split`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it stacks mnist_27$train and mnist_27$test with a split column (\"train\" and \"test\"), and summarizes observation count n, count of sevens n_seven, proportion of sevens prop_seven, mean_x1 (upper-left quadrant dark-pixel share), and mean_x2 (lower-right quadrant dark-pixel share) by split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-4-answer
+#| echo: true
+bind_rows(
+  mnist_27$train |> mutate(split = "train"),
+  mnist_27$test |> mutate(split = "test")
+) |>
+  summarize(
+    n = n(),
+    n_seven = sum(y == "7"),
+    prop_seven = mean(y == "7"),
+    mean_x1 = mean(x_1),
+    mean_x2 = mean(x_2),
+    .by = split
+  )
+```
+
+###
+
+Both splits of `mnist_27` are nearly balanced between `2`s and `7`s, with `prop_seven = 0.499` (`399` of `800`) in `train` and `0.520` (`104` of `200`) in `test`. Average dark-pixel proportions also match closely across splits at roughly `0.187` for `x_1` and `0.288` for `x_2`.
+
+### Exercise 5
+
+Replace the code in that chunk so that it plots `x_2` against `x_1` in `mnist_27$train` as a scatterplot colored by digit label `y`, using a clean minimal theme and descriptive title and axis labels. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots x_2 against x_1 in mnist_27$train as a scatterplot colored by digit label y, using a clean minimal theme and descriptive title and axis labels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of lower-right pixel share x_2 versus upper-left pixel share x_1 for 800 training digits colored by class 2 or 7. Digits with x_1 above 0.30 are predominantly 7s, whereas for smaller x_1 values between 0.05 and 0.20, 2s cluster at middle x_2 values around 0.20 to 0.35."
+mnist_27$train |>
+  ggplot(aes(x = x_1, y = x_2, color = y)) +
+  geom_point(alpha = 0.75, size = 1.8) +
+  theme_minimal() +
+  labs(
+    title = "Training Digits in Two-Quadrant Feature Space",
+    x = "Upper-Left Dark-Pixel Share (x_1)",
+    y = "Lower-Right Dark-Pixel Share (x_2)",
+    color = "Digit"
+  )
+```
+
+###
+
+Digits with large `x_1` (heavy ink in the upper-left quadrant, above `0.30`) are almost always `7`s, whereas for smaller `x_1` values (`0.05` to `0.20`), `2`s concentrate in midrange `x_2` values (`0.20` to `0.35`) with `7`s appearing both above and below them. That curved pocket of `2`s warns that a single straight line cannot separate the classes cleanly.
+
+### Exercise 6
+
+Because `mnist_27` was extracted from the 60,000-image MNIST population, its `true_p` table stores the true conditional probability $\Pr(Y = 7 \mid X_1 = x_1, X_2 = x_2)$ across a dense grid. Replace the code in that chunk so that it clamps `p` in `mnist_27$true_p` to `[0, 1]` as `p_clamped`, and summarizes grid size `n_grid`, the share of grid points where Bayes' rule predicts `"7"` (`prop_predict_7`, meaning `p_clamped > 0.5`), the share in the high-overlap band between `0.25` and `0.75` (`prop_uncertain`), and the average pointwise Bayes error rate `mean_bayes_error` (the mean of the smaller of `p_clamped` and `1 - p_clamped`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-6
+#| echo: false
+learnr2::question(
+  "Because mnist_27 was extracted from the 60,000-image MNIST population, its true_p table stores the true conditional probability Pr(Y = 7 | X_1 = x_1, X_2 = x_2) across a dense grid. Replace the code in that chunk so that it clamps p in mnist_27$true_p to [0, 1] as p_clamped, and summarizes grid size n_grid, the share of grid points where Bayes' rule predicts \"7\" (prop_predict_7, meaning p_clamped > 0.5), the share in the high-overlap band between 0.25 and 0.75 (prop_uncertain), and the average pointwise Bayes error rate mean_bayes_error (the mean of the smaller of p_clamped and 1 - p_clamped). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-6-answer
+#| echo: true
+mnist_27$true_p |>
+  mutate(p_clamped = pmin(pmax(p, 0), 1)) |>
+  summarize(
+    n_grid = n(),
+    prop_predict_7 = mean(p_clamped > 0.5),
+    prop_uncertain = mean(p_clamped >= 0.25 & p_clamped <= 0.75),
+    mean_bayes_error = mean(pmin(p_clamped, 1 - p_clamped))
+  )
+```
+
+###
+
+Across the `15,625` grid points (`125` by `125`), Bayes' rule predicts `"7"` on `82.4%` of the square, while `21.0%` of locations have true probabilities between `0.25` and `0.75`. Even an oracle knowing the exact $p(\mathbf{x})$ suffers an average pointwise misclassification rate of `0.148` across the grid because handwritten `2`s and `7`s genuinely overlap on these two summary features.
+
+### Exercise 7
+
+Replace the code in that chunk so that it fits a binomial logistic regression of `y` on `x_1` and `x_2` using `mnist_27$train` and returns its tidy regression table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a binomial logistic regression of y on x_1 and x_2 using mnist_27$train and returns its tidy regression table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-7-answer
+#| echo: true
+glm(y ~ x_1 + x_2, data = mnist_27$train, family = binomial) |>
+  tidy()
+```
+
+###
+
+Both predictors are strongly associated with the log-odds of a `"7"`, with $\hat{\beta}_1 = 24.9$ ($p = 2.30 \times 10^{-46}$) and $\hat{\beta}_2 = -8.33$ ($p = 3.74 \times 10^{-12}$) alongside intercept $\hat{\beta}_0 = -2.25$. Because $\hat{p}(\mathbf{x}) = 0.5$ corresponds to zero log-odds, logistic regression forces the linear boundary $x_2 = -\hat{\beta}_0 / \hat{\beta}_2 - (\hat{\beta}_1 / \hat{\beta}_2) x_1 = -0.270 + 2.99 x_1$.
+
+### Exercise 8
+
+Replace the code in that chunk so that it fits that binomial logistic regression on `mnist_27$train`, predicts probabilities on both `mnist_27$train` and `mnist_27$test`, classifies digits with predicted probability above `0.5` as `"7"` and `"2"` otherwise, and summarizes `n`, overall `accuracy`, `acc_two` (proportion of actual `"2"`s classified as `"2"`), and `acc_seven` (proportion of actual `"7"`s classified as `"7"`) for each split. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits that binomial logistic regression on mnist_27$train, predicts probabilities on both mnist_27$train and mnist_27$test, classifies digits with predicted probability above 0.5 as \"7\" and \"2\" otherwise, and summarizes n, overall accuracy, acc_two (proportion of actual \"2\"s classified as \"2\"), and acc_seven (proportion of actual \"7\"s classified as \"7\") for each split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-8-answer
+#| echo: true
+fit_glm <- glm(y ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+
+bind_rows(
+  mnist_27$train |> mutate(split = "train"),
+  mnist_27$test |> mutate(split = "test")
+) |>
+  mutate(
+    p_hat = predict(fit_glm, newdata = pick(x_1, x_2), type = "response"),
+    y_hat = if_else(p_hat > 0.5, "7", "2")
+  ) |>
+  summarize(
+    n = n(),
+    accuracy = mean(y_hat == y),
+    acc_two = mean(y_hat[y == "2"] == "2"),
+    acc_seven = mean(y_hat[y == "7"] == "7"),
+    .by = split
+  )
+```
+
+###
+
+Logistic regression achieves `0.785` accuracy on the training set and `0.775` accuracy on the `200`-digit test set (`0.771` on `"2"`s and `0.779` on `"7"`s), beating random guessing (`0.50`) by more than 27 percentage points. Still, its rigid hyperplane boundary leaves substantial accuracy on the table wherever the true boundary bends.
+
+### Exercise 9
+
+Suppose we try to predict `y` using only the second covariate `x_2` (Chapter 28, Exercise 6). Replace the code in that chunk so that it fits both a binomial logistic regression of `y` on `x_2` and a degree-1 local polynomial regression of the numeric indicator `y == "7"` on `x_2` (with span `0.5`) using `mnist_27$train`, and returns a two-row summary comparing the logistic slope p-value (`NA` for local regression), training accuracy, and test accuracy on `mnist_27$test` (removing any boundary `NA` predictions). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-9
+#| echo: false
+learnr2::question(
+  "Suppose we try to predict y using only the second covariate x_2 (Chapter 28, Exercise 6). Replace the code in that chunk so that it fits both a binomial logistic regression of y on x_2 and a degree-1 local polynomial regression of the numeric indicator y == \"7\" on x_2 (with span 0.5) using mnist_27$train, and returns a two-row summary comparing the logistic slope p-value (NA for local regression), training accuracy, and test accuracy on mnist_27$test (removing any boundary NA predictions). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-9-answer
+#| echo: true
+fit_glm_x2 <- glm(y ~ x_2, data = mnist_27$train, family = binomial)
+fit_loess_x2 <- loess(
+  as.numeric(y == "7") ~ x_2,
+  data = mnist_27$train,
+  degree = 1,
+  span = 0.5
+)
+
+tibble(
+  model = c("Logistic regression (x_2 only)", "Loess degree 1 (x_2 only)"),
+  slope_p_value = c(tidy(fit_glm_x2)$p.value[2], NA_real_),
+  train_acc = c(
+    mean((predict(fit_glm_x2, type = "response") > 0.5) == (mnist_27$train$y == "7")),
+    mean((fitted(fit_loess_x2) > 0.5) == (mnist_27$train$y == "7"))
+  ),
+  test_acc = c(
+    mean((predict(fit_glm_x2, newdata = mnist_27$test, type = "response") > 0.5) == (mnist_27$test$y == "7")),
+    mean((predict(fit_loess_x2, newdata = mnist_27$test) > 0.5) == (mnist_27$test$y == "7"), na.rm = TRUE)
+  )
+)
+```
+
+###
+
+In logistic regression on `x_2` alone, the slope is statistically indistinguishable from zero ($p = 0.623$) and test accuracy is `0.510`, no better than a coin toss. Local polynomial smoothing uncovers the non-monotonic U-shaped relationship—`"2"`s dominate middle `x_2` values while `"7"`s dominate both extremes—lifting test accuracy by nearly 15 percentage points to `0.658`.
+
+### Exercise 10
+
+Replace the code in that chunk so that it compares two-predictor binomial logistic regression (`y ~ x_1 + x_2`) against two-predictor degree-1 local polynomial regression of `y == "7"` on `x_1` and `x_2` (with span `0.5`) trained on `mnist_27$train`, reporting `train_acc`, `test_acc` on `mnist_27$test`, and `grid_rmse` against the true conditional probability `p` across `mnist_27$true_p` (converting predicted matrices to numeric vectors and ignoring boundary `NA`s). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it compares two-predictor binomial logistic regression (y ~ x_1 + x_2) against two-predictor degree-1 local polynomial regression of y == \"7\" on x_1 and x_2 (with span 0.5) trained on mnist_27$train, reporting train_acc, test_acc on mnist_27$test, and grid_rmse against the true conditional probability p across mnist_27$true_p (converting predicted matrices to numeric vectors and ignoring boundary NAs). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-10-answer
+#| echo: true
+fit_glm <- glm(y ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+fit_loess_2d <- loess(
+  as.numeric(y == "7") ~ x_1 + x_2,
+  data = mnist_27$train,
+  degree = 1,
+  span = 0.5
+)
+
+p_glm_grid <- predict(fit_glm, newdata = mnist_27$true_p, type = "response")
+p_loess_grid <- as.numeric(predict(fit_loess_2d, newdata = mnist_27$true_p))
+
+tibble(
+  model = c("Logistic regression", "2D loess (degree = 1, span = 0.5)"),
+  train_acc = c(
+    mean((predict(fit_glm, type = "response") > 0.5) == (mnist_27$train$y == "7")),
+    mean((fitted(fit_loess_2d) > 0.5) == (mnist_27$train$y == "7"))
+  ),
+  test_acc = c(
+    mean((predict(fit_glm, newdata = mnist_27$test, type = "response") > 0.5) == (mnist_27$test$y == "7")),
+    mean((as.numeric(predict(fit_loess_2d, newdata = mnist_27$test)) > 0.5) == (mnist_27$test$y == "7"), na.rm = TRUE)
+  ),
+  grid_rmse = c(
+    sqrt(mean((mnist_27$true_p$p - p_glm_grid)^2)),
+    sqrt(mean((mnist_27$true_p$p - p_loess_grid)^2, na.rm = TRUE))
+  )
+)
+```
+
+###
+
+Allowing the conditional probability surface to bend locally raises test accuracy from `0.775` to `0.834` and cuts root mean squared error against the true population probability surface `p` by 37% (from `0.315` down to `0.197`). Flexible smoothing estimates $\hat{p}(\mathbf{x})$ much closer to $p(\mathbf{x})$ without memorizing individual training digits.
+
+### Exercise 11
+
+Replace the code in that chunk so that it creates a polished side-by-side raster and contour plot across `mnist_27$true_p` comparing `"True Conditional Probability"` (`p` clamped to `[0, 1]`) and `"Logistic Regression"` predicted probabilities, using a diverging fill gradient from `"#F8766D"` through `"white"` to `"#00BFC4"` with percentage labels, a black contour line at `0.5` marking each decision boundary, equal coordinate aspect ratio, a clean minimal theme, and informative title, subtitle, axis labels, legend title, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates a polished side-by-side raster and contour plot across mnist_27$true_p comparing \"True Conditional Probability\" (p clamped to [0, 1]) and \"Logistic Regression\" predicted probabilities, using a diverging fill gradient from \"#F8766D\" through \"white\" to \"#00BFC4\" with percentage labels, a black contour line at 0.5 marking each decision boundary, equal coordinate aspect ratio, a clean minimal theme, and informative title, subtitle, axis labels, legend title, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-11-answer
+#| echo: true
+#| fig-alt: "Two-panel raster heatmap of x_2 versus x_1 comparing the true conditional probability Pr(Y = 7 | x_1, x_2) on the left with the logistic regression probability surface on the right, each overlaid with a black p = 0.5 decision contour. The true 0.5 contour curves around the pocket of 2s at low x_1 and midrange x_2, whereas logistic regression draws a straight diagonal line x_2 = -0.27 + 2.99 x_1."
+fit_glm <- glm(y ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+
+mnist_27$true_p |>
+  mutate(
+    `True Conditional Probability` = pmin(pmax(p, 0), 1),
+    `Logistic Regression` = predict(fit_glm, newdata = mnist_27$true_p, type = "response")
+  ) |>
+  pivot_longer(
+    c(`True Conditional Probability`, `Logistic Regression`),
+    names_to = "surface",
+    values_to = "prob"
+  ) |>
+  mutate(
+    surface = factor(
+      surface,
+      levels = c("True Conditional Probability", "Logistic Regression")
+    )
+  ) |>
+  ggplot(aes(x = x_1, y = x_2, z = prob)) +
+  geom_raster(aes(fill = prob)) +
+  stat_contour(breaks = 0.5, color = "black", linewidth = 0.7) +
+  scale_fill_gradientn(
+    colors = c("#F8766D", "white", "#00BFC4"),
+    limits = c(0, 1),
+    labels = label_percent(accuracy = 1)
+  ) +
+  facet_wrap(~ surface) +
+  coord_fixed() +
+  theme_minimal() +
+  labs(
+    title = "True Bayes Decision Boundary vs. Logistic Regression on mnist_27",
+    subtitle = "Logistic regression forces a linear p = 0.5 contour (77.5% test accuracy), missing the curved pocket of 2s",
+    x = "Upper-Left Dark-Pixel Share (x_1)",
+    y = "Lower-Right Dark-Pixel Share (x_2)",
+    fill = "Pr(Digit = 7)",
+    caption = "Source: MNIST 2-vs-7 benchmark, dslabs::mnist_27 (800 training digits, 125 x 125 grid)"
+  )
+```
+
+###
+
+The left panel reveals an S-curved `0.5` decision boundary wrapping around the coral-colored pocket where `2`s outnumber `7`s (`x_1 < 0.25` and `x_2` near `0.20` to `0.40`). The right panel shows why logistic regression stalls at `77.5%` test accuracy: its log-odds specification restricts the `0.5` contour to a single straight line across the plane.
+
+### Exercise 12
+
+Commit and push your `analysis.qmd` with a clear commit message such as:
+
+```default
+Finish conditional probabilities and mnist_27 boundary section
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: conditional-probabilities-and-decision-boundaries-12
+#| echo: false
+learnr2::question(
+  "Commit and push your analysis.qmd with a clear commit message such as: Finish conditional probabilities and mnist_27 boundary section In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 Finish conditional probabilities and mnist_27 boundary section
+7b10d3f Load packages and configure YAML header
+2e84f01 Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Saving clean checkpoints after each completed visual analysis keeps your repository reproducible before moving on to local smoothing estimators.
+
+## Local Smoothing Methods
+
+Under the signal-plus-noise model $Y_i = f(x_i) + \varepsilon_i$, local smoothers estimate $f(x_0) = \mathrm{E}[Y \mid X = x_0]$ by borrowing strength from nearby observations where $f(x)$ varies gradually. In this section, we progress from constant bin smoothers and Gaussian kernel smoothers to Taylor-motivated local weighted regression (`loess`) on the 2008 presidential polls (`polls_2008`) and daily mortality records in Puerto Rico (`pr_death_counts`).
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that fits an ordinary linear regression of popular-vote `margin` (Obama minus McCain) on `day` (days until Election Day) using `polls_2008`, and summarizes total polling days `n`, the linear `slope`, overall residual root mean squared error `rmse_lm`, the mean residual during the post-convention window (`day` from `-62` through `-45`), and the mean residual during the final two weeks (`day >= -14`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that fits an ordinary linear regression of popular-vote margin (Obama minus McCain) on day (days until Election Day) using polls_2008, and summarizes total polling days n, the linear slope, overall residual root mean squared error rmse_lm, the mean residual during the post-convention window (day from -62 through -45), and the mean residual during the final two weeks (day >= -14). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-1-answer
+#| echo: true
+lm_polls <- lm(margin ~ day, data = polls_2008)
+
+polls_2008 |>
+  mutate(resid = resid(lm_polls)) |>
+  summarize(
+    n = n(),
+    slope = coef(lm_polls)[["day"]],
+    rmse_lm = sqrt(mean(resid^2)),
+    mean_resid_post_conv = mean(resid[day >= -62 & day <= -45]),
+    mean_resid_final_2wk = mean(resid[day >= -14])
+  )
+```
+
+###
+
+Across the `131` polling days (`day = -155` to `-1`), a straight line (`slope = 0.000152`, `rmse_lm = 0.0281`) systematically misses campaign turning points. Following the September 4 Republican Convention (`day = -62`), residuals average `-0.0391` (`-3.91` percentage points below the line), whereas in the final two weeks residuals average `+0.0214` above it.
+
+### Exercise 2
+
+Bin smoothing assumes $f(x)$ is roughly constant within a one-week window $|x_i - x_0| \le 3.5$ around target day $x_0$. Replace the code in that chunk so that it crosses `polls_2008` with target days `center` equal to `-125` and `-55`, filters to observations satisfying `|day - center| <= 3.5`, and summarizes window sample size `n_window`, `min_day`, `max_day`, the local average `bin_mean`, and the global linear prediction `lm_pred` at `center`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-2
+#| echo: false
+learnr2::question(
+  "Bin smoothing assumes f(x) is roughly constant within a one-week window |x_i - x_0| <= 3.5 around target day x_0. Replace the code in that chunk so that it crosses polls_2008 with target days center equal to -125 and -55, filters to observations satisfying |day - center| <= 3.5, and summarizes window sample size n_window, min_day, max_day, the local average bin_mean, and the global linear prediction lm_pred at center. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-2-answer
+#| echo: true
+lm_polls <- lm(margin ~ day, data = polls_2008)
+
+polls_2008 |>
+  crossing(center = c(-125, -55)) |>
+  filter(abs(day - center) <= 3.5) |>
+  summarize(
+    n_window = n(),
+    min_day = min(day),
+    max_day = max(day),
+    bin_mean = mean(margin),
+    lm_pred = first(predict(lm_polls, newdata = tibble(day = center))),
+    .by = center
+  )
+```
+
+###
+
+Around `center = -125` (`5` polling days from `-128` to `-122`), the local bin mean is `0.0490` (`+4.90` percentage points), above the linear fit of `0.0345`. One week after the Republican Convention at `center = -55` (`7` consecutive days from `-58` to `-52`), `bin_mean` drops to `0.00212` (a virtual tie), whereas the global line predicts `0.0451`.
+
+### Exercise 3
+
+Replace the code in that chunk so that it computes kernel-smoothed fits on `polls_2008` evaluated at every observed `day` with full window `bandwidth = 7` using both a `"box"` (boxcar) kernel and a `"normal"` (Gaussian) kernel, and summarizes for each kernel its residual `rmse` against `margin` and its day-to-day roughness `mean_abs_step` (the mean absolute consecutive difference of fitted values). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes kernel-smoothed fits on polls_2008 evaluated at every observed day with full window bandwidth = 7 using both a \"box\" (boxcar) kernel and a \"normal\" (Gaussian) kernel, and summarizes for each kernel its residual rmse against margin and its day-to-day roughness mean_abs_step (the mean absolute consecutive difference of fitted values). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-3-answer
+#| echo: true
+ks_box <- with(polls_2008, ksmooth(day, margin, kernel = "box", bandwidth = 7, x.points = day))
+ks_norm <- with(polls_2008, ksmooth(day, margin, kernel = "normal", bandwidth = 7, x.points = day))
+
+tibble(
+  kernel = c("Boxcar (bandwidth = 7)", "Gaussian normal (bandwidth = 7)"),
+  rmse = c(
+    sqrt(mean((polls_2008$margin - ks_box$y)^2)),
+    sqrt(mean((polls_2008$margin - ks_norm$y)^2))
+  ),
+  mean_abs_step = c(
+    mean(abs(diff(ks_box$y))),
+    mean(abs(diff(ks_norm$y)))
+  )
+)
+```
+
+###
+
+Both 7-day kernel smoothers achieve nearly identical residual fit (`rmse = 0.0163` and `0.0164`, down from `0.0281` for ordinary regression). Replacing the discontinuous boxcar weights with smooth Gaussian decay cuts day-to-day step roughness by 33%, from `0.00414` down to `0.00277`.
+
+### Exercise 4
+
+To see how kernel functions assign weights $w_0(x_i)$ around a target day, replace the code in that chunk so that it filters `polls_2008` to days within $h = 10.5$ days of `x_0 = -125`, computes scaled distance `u = (day - (-125)) / 10.5`, computes normalized weights summing to `1` for uniform boxcar (`w_box`), Gaussian density evaluated at `2 * u` (`w_gauss`), and the Tukey tri-weight $(1 - |u|^3)^3$ (`w_tri`), and displays rows `1`, `5`, `7`, `9`, and `13`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-4
+#| echo: false
+learnr2::question(
+  "To see how kernel functions assign weights w_0(x_i) around a target day, replace the code in that chunk so that it filters polls_2008 to days within h = 10.5 days of x_0 = -125, computes scaled distance u = (day - (-125)) / 10.5, computes normalized weights summing to 1 for uniform boxcar (w_box), Gaussian density evaluated at 2 * u (w_gauss), and the Tukey tri-weight (1 - |u|^3)^3 (w_tri), and displays rows 1, 5, 7, 9, and 13. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-4-answer
+#| echo: true
+polls_2008 |>
+  filter(abs(day - (-125)) <= 10.5) |>
+  mutate(
+    u = (day - (-125)) / 10.5,
+    w_box = 1 / n(),
+    w_gauss = dnorm(2 * u) / sum(dnorm(2 * u)),
+    w_tri = (1 - abs(u)^3)^3 / sum((1 - abs(u)^3)^3)
+  ) |>
+  select(day, margin, u, w_box, w_gauss, w_tri) |>
+  slice(c(1, 5, 7, 9, 13))
+```
+
+###
+
+Across the `13` days in the window, the boxcar assigns equal weight `0.0769` everywhere, whereas the Tukey tri-weight gives a flat-topped plateau near the center (`0.137` at `day = -125` and `0.134` at `day = -127`) while tapering smoothly to nearly zero at the edges (`0.000345` at `day = -135`). That flat central plateau lets `loess` pool more nearby points at nearly full weight while still vanishing cleanly outside the window.
+
+### Exercise 5
+
+By Taylor's theorem, any smooth curve looks approximately linear over a moderate neighborhood, allowing local weighted regression (`loess` with `degree = 1`) to use a wider 3-week window (`21` days) than a constant smoother. Replace the code in that chunk so that it sets `span_21` to `21` divided by the range of `day` in `polls_2008`, fits degree-1 `loess` of `margin` on `day` with `span = span_21`, and compares `rmse` and `mean_abs_step` across ordinary linear regression, the 7-day boxcar smoother, the 7-day Gaussian kernel smoother, and 21-day degree-1 `loess`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-5
+#| echo: false
+learnr2::question(
+  "By Taylor's theorem, any smooth curve looks approximately linear over a moderate neighborhood, allowing local weighted regression (loess with degree = 1) to use a wider 3-week window (21 days) than a constant smoother. Replace the code in that chunk so that it sets span_21 to 21 divided by the range of day in polls_2008, fits degree-1 loess of margin on day with span = span_21, and compares rmse and mean_abs_step across ordinary linear regression, the 7-day boxcar smoother, the 7-day Gaussian kernel smoother, and 21-day degree-1 loess. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-5-answer
+#| echo: true
+lm_polls <- lm(margin ~ day, data = polls_2008)
+ks_box <- with(polls_2008, ksmooth(day, margin, kernel = "box", bandwidth = 7, x.points = day))
+ks_norm <- with(polls_2008, ksmooth(day, margin, kernel = "normal", bandwidth = 7, x.points = day))
+span_21 <- 21 / diff(range(polls_2008$day))
+fit_loess <- loess(margin ~ day, degree = 1, span = span_21, data = polls_2008)
+
+tibble(
+  method = c(
+    "Linear regression",
+    "Boxcar smoother (7-day)",
+    "Gaussian kernel (7-day)",
+    "Loess degree 1 (21-day span)"
+  ),
+  rmse = c(
+    sqrt(mean(resid(lm_polls)^2)),
+    sqrt(mean((polls_2008$margin - ks_box$y)^2)),
+    sqrt(mean((polls_2008$margin - ks_norm$y)^2)),
+    sqrt(mean(resid(fit_loess)^2))
+  ),
+  mean_abs_step = c(
+    mean(abs(diff(fitted(lm_polls)))),
+    mean(abs(diff(ks_box$y))),
+    mean(abs(diff(ks_norm$y))),
+    mean(abs(diff(fitted(fit_loess))))
+  )
+)
+```
+
+###
+
+With `span_21 = 21 / 154 = 0.136`, degree-1 `loess` reduces day-to-day step roughness to `0.00174`—37% smoother than the 7-day Gaussian kernel (`0.00277`) and 58% smoother than the boxcar (`0.00414`)—while keeping residual `rmse` low at `0.0182`. Fitting local lines instead of local constants lets us widen the window without flattening genuine slopes.
+
+### Exercise 6
+
+Replace the code in that chunk so that it evaluates degree-1 `loess` of `margin` on `day` in `polls_2008` across the four chapter spans `0.66`, `0.25`, `0.15`, and `0.10`, summarizing for each `span` the approximate local sample size `n_local` (rounded `span` times the row count of `polls_2008`), residual `rmse`, `mean_abs_step`, and the fitted poll margin at `day = -55` (`fitted_day_m55`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it evaluates degree-1 loess of margin on day in polls_2008 across the four chapter spans 0.66, 0.25, 0.15, and 0.10, summarizing for each span the approximate local sample size n_local (rounded span times the row count of polls_2008), residual rmse, mean_abs_step, and the fitted poll margin at day = -55 (fitted_day_m55). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-6-answer
+#| echo: true
+map(c(0.66, 0.25, 0.15, 0.10), function(s) {
+  fit <- loess(margin ~ day, degree = 1, span = s, data = polls_2008)
+  tibble(
+    span = s,
+    n_local = round(s * nrow(polls_2008)),
+    rmse = sqrt(mean(resid(fit)^2)),
+    mean_abs_step = mean(abs(diff(fitted(fit)))),
+    fitted_day_m55 = as.numeric(predict(fit, newdata = tibble(day = -55)))
+  )
+}) |>
+  list_rbind()
+```
+
+###
+
+Shrinking `span` illustrates the bias-variance trade-off directly: `span = 0.66` (`86` points per fit) oversmooths the post-convention race (`fitted_day_m55 = 0.0291`, `rmse = 0.0220`), whereas `span = 0.15` (`20` points) captures the near-tie (`0.00129`) with moderate step roughness (`0.00150`). Pushing down to `span = 0.10` (`13` points) inflates day-to-day wiggles by 67% (`mean_abs_step = 0.00251`) to chase transient polling noise.
+
+### Exercise 7
+
+Replace the code in that chunk so that it plots `margin` versus `day` in `polls_2008` as semi-transparent grey points faceted across the four spans (`0.66`, `0.25`, `0.15`, and `0.10`), overlaying each span's degree-1 `loess` curve in red with a clean minimal theme and clear labels. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: local-smoothing-methods-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots margin versus day in polls_2008 as semi-transparent grey points faceted across the four spans (0.66, 0.25, 0.15, and 0.10), overlaying each span's degree-1 loess curve in red with a clean minimal theme and clear labels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-7-answer
+#| echo: true
+#| fig-alt: "Four-panel faceted plot of 2008 Obama-versus-McCain poll margin against days until Election Day (-155 to -1), comparing degree-1 loess curves for spans 0.66, 0.25, 0.15, and 0.10. Span 0.66 blurs away the September convention dip around day -55, span 0.15 captures the dip and October surge smoothly, and span 0.10 introduces noisy oscillations."
+map(c(0.66, 0.25, 0.15, 0.10), function(s) {
+  fit <- loess(margin ~ day, degree = 1, span = s, data = polls_2008)
+  polls_2008 |>
+    mutate(
+      span_label = paste("span =", format(s, nsmall = 2)),
+      fitted = fitted(fit)
+    )
+}) |>
+  list_rbind() |>
+  mutate(span_label = fct_inorder(span_label)) |>
+  ggplot(aes(x = day, y = margin)) +
+  geom_point(color = "grey50", alpha = 0.6, size = 1.8) +
+  geom_line(aes(y = fitted), color = "#D55E00", linewidth = 0.9) +
+  scale_y_continuous(labels = label_percent(accuracy = 1)) +
+  facet_wrap(~ span_label) +
+  theme_minimal() +
+  labs(
+    title = "Effect of Loess Span on 2008 Presidential Poll Margin Estimates",
+    x = "Days Until Election Day",
+    y = "Popular-Vote Poll Margin (Obama - McCain)"
+  )
+```
+
+###
+
+Visual inspection confirms why default smoothing settings (`span = 0.75` in base `loess`) should never be accepted blindly: `span = 0.66` washes out McCain's early-September surge, whereas `span = 0.15` tracks the summer plateau, post-convention tie, and autumn Obama rebound without overfitting individual polls.
+
+### Exercise 8
+
+By default, `loess` fits local parabolas (`degree = 2`) using least squares (`family = "gaussian"`), though it also supports local lines (`degree = 1`) and outlier-resistant iterative reweighting (`family = "symmetric"`). Replace the code in that chunk so that it sets `span_28` to `28` divided by the range of `day` in `polls_2008` and compares three `loess` specifications—degree 1 Gaussian, degree 2 Gaussian, and degree 1 symmetric—reporting `rmse`, `mean_abs_step`, and `max_fitted`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-8
+#| echo: false
+learnr2::question(
+  "By default, loess fits local parabolas (degree = 2) using least squares (family = \"gaussian\"), though it also supports local lines (degree = 1) and outlier-resistant iterative reweighting (family = \"symmetric\"). Replace the code in that chunk so that it sets span_28 to 28 divided by the range of day in polls_2008 and compares three loess specifications—degree 1 Gaussian, degree 2 Gaussian, and degree 1 symmetric—reporting rmse, mean_abs_step, and max_fitted. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-8-answer
+#| echo: true
+span_28 <- 28 / diff(range(polls_2008$day))
+fit_deg1 <- loess(margin ~ day, degree = 1, span = span_28, data = polls_2008)
+fit_deg2 <- loess(margin ~ day, degree = 2, span = span_28, data = polls_2008)
+fit_sym <- loess(margin ~ day, degree = 1, span = span_28, family = "symmetric", data = polls_2008)
+
+tibble(
+  specification = c(
+    "Degree 1 (local lines)",
+    "Degree 2 (default parabolas)",
+    "Degree 1 (robust symmetric)"
+  ),
+  rmse = c(
+    sqrt(mean(resid(fit_deg1)^2)),
+    sqrt(mean(resid(fit_deg2)^2)),
+    sqrt(mean((polls_2008$margin - fitted(fit_sym))^2))
+  ),
+  mean_abs_step = c(
+    mean(abs(diff(fitted(fit_deg1)))),
+    mean(abs(diff(fitted(fit_deg2)))),
+    mean(abs(diff(fitted(fit_sym))))
+  ),
+  max_fitted = c(
+    max(fitted(fit_deg1)),
+    max(fitted(fit_deg2)),
+    max(fitted(fit_sym))
+  )
+)
+```
+
+###
+
+Over the same 4-week window (`span_28 = 0.182`), default quadratic `degree = 2` increases day-to-day step roughness by 69% (`0.00220` vs `0.00130`) and pushes peak fitted margin up to `0.0801` vs `0.0738` for local lines. Robust symmetric reweighting trims roughness even further to `0.00110` by downweighting extreme single-day polling outliers.
+
+### Exercise 9
+
+Now apply local linear smoothing to daily mortality records in Puerto Rico (`pr_death_counts`, Chapter 28, Exercise 4). Replace the code in that chunk so that it filters `pr_death_counts` to dates before `"2018-05-01"` with non-missing `deaths`, sets `span_60` to `60` divided by the date range in days, fits a degree-1 `loess` of `deaths` on numeric `date` with `span = span_60`, and summarizes by calendar year `yr` the day count `n`, `mean_deaths`, `peak_raw`, and `peak_smooth`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-9
+#| echo: false
+learnr2::question(
+  "Now apply local linear smoothing to daily mortality records in Puerto Rico (pr_death_counts, Chapter 28, Exercise 4). Replace the code in that chunk so that it filters pr_death_counts to dates before \"2018-05-01\" with non-missing deaths, sets span_60 to 60 divided by the date range in days, fits a degree-1 loess of deaths on numeric date with span = span_60, and summarizes by calendar year yr the day count n, mean_deaths, peak_raw, and peak_smooth. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-9-answer
+#| echo: true
+pr_clean <- pr_death_counts |>
+  filter(date < as.Date("2018-05-01"), !is.na(deaths))
+
+span_60 <- 60 / as.numeric(diff(range(pr_clean$date)))
+fit_pr <- loess(deaths ~ as.numeric(date), degree = 1, span = span_60, data = pr_clean)
+
+pr_clean |>
+  mutate(
+    smooth = fitted(fit_pr),
+    yr = year(date)
+  ) |>
+  summarize(
+    n = n(),
+    mean_deaths = mean(deaths),
+    peak_raw = max(deaths),
+    peak_smooth = max(smooth),
+    .by = yr
+  )
+```
+
+###
+
+Across `1,201` days from January 1, 2015 through April 15, 2018 (`span_60 = 0.0500`), annual winter mortality peaks in `2015` and `2016` reach smoothed highs of `94.3` and `95.2` deaths per day. In `2017`, raw daily deaths spike to `137` and the 60-day smooth climbs to `104.6` following Hurricane Maria.
+
+### Exercise 10
+
+Replace the code in that chunk so that, using that same 60-day degree-1 `loess` smooth on `pr_death_counts` before `"2018-05-01"`, it filters to calendar years `2015` through `2017` and days of the year `263` through `305` (September 20, Hurricane Maria's landfall, through November 1), summarizing `n_days`, `mean_raw`, `mean_smooth`, `max_smooth` by `yr`, plus `excess_per_day` relative to the 2015–2016 baseline average of `mean_raw`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, using that same 60-day degree-1 loess smooth on pr_death_counts before \"2018-05-01\", it filters to calendar years 2015 through 2017 and days of the year 263 through 305 (September 20, Hurricane Maria's landfall, through November 1), summarizing n_days, mean_raw, mean_smooth, max_smooth by yr, plus excess_per_day relative to the 2015-2016 baseline average of mean_raw. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-10-answer
+#| echo: true
+pr_clean <- pr_death_counts |>
+  filter(date < as.Date("2018-05-01"), !is.na(deaths))
+
+span_60 <- 60 / as.numeric(diff(range(pr_clean$date)))
+fit_pr <- loess(deaths ~ as.numeric(date), degree = 1, span = span_60, data = pr_clean)
+
+pr_clean |>
+  mutate(
+    smooth = fitted(fit_pr),
+    yr = year(date),
+    doy = yday(date)
+  ) |>
+  filter(yr %in% 2015:2017, doy >= 263, doy <= 305) |>
+  summarize(
+    n_days = n(),
+    mean_raw = mean(deaths),
+    mean_smooth = mean(smooth),
+    max_smooth = max(smooth),
+    .by = yr
+  ) |>
+  mutate(excess_per_day = mean_raw - mean(mean_raw[yr %in% 2015:2016]))
+```
+
+###
+
+During late September and October (`43` days), Puerto Rico averaged `76.3` daily deaths in `2015` and `77.0` in `2016`, typically the lowest-mortality season of the year. In `2017`, post-Maria daily mortality jumped to `103.7` (`mean_smooth = 99.3`), an excess of `27.0` deaths per day—over `1,160` excess deaths in just six weeks.
+
+### Exercise 11
+
+Replace the code in that chunk so that it creates a polished seasonal mortality plot of `pr_death_counts` before `"2018-05-01"` against day of the year (`1` to `366`, Chapter 28, Exercise 5), displaying raw daily death counts as subtle grey points, overlaying the 60-day degree-1 `loess` smooth curves colored by year (`2015`–`2018`) with an accessible colorblind-safe palette, adding a vertical dashed line at day `263` (September 20, Hurricane Maria landfall), and using a clean minimal theme with informative title, subtitle, axis labels, legend title, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: local-smoothing-methods-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it creates a polished seasonal mortality plot of pr_death_counts before \"2018-05-01\" against day of the year (1 to 366, Chapter 28, Exercise 5), displaying raw daily death counts as subtle grey points, overlaying the 60-day degree-1 loess smooth curves colored by year (2015-2018) with an accessible colorblind-safe palette, adding a vertical dashed line at day 263 (September 20, Hurricane Maria landfall), and using a clean minimal theme with informative title, subtitle, axis labels, legend title, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: local-smoothing-methods-11-answer
+#| echo: true
+#| fig-alt: "Daily death counts in Puerto Rico plotted against day of the year (1 to 366) with grey daily points and four colored 60-day degree-1 loess curves for 2015 through 2018, plus a vertical dashed line at day 263. While 2015, 2016, and early 2018 follow a gentle seasonal dip to roughly 76 deaths per day in autumn, the 2017 curve surges sharply after day 263 to 104.6 deaths per day."
+pr_clean <- pr_death_counts |>
+  filter(date < as.Date("2018-05-01"), !is.na(deaths))
+
+span_60 <- 60 / as.numeric(diff(range(pr_clean$date)))
+fit_pr <- loess(deaths ~ as.numeric(date), degree = 1, span = span_60, data = pr_clean)
+
+pr_clean |>
+  mutate(
+    smooth = fitted(fit_pr),
+    year = factor(year(date)),
+    day_of_year = yday(date)
+  ) |>
+  ggplot(aes(x = day_of_year, y = deaths)) +
+  geom_point(color = "grey70", alpha = 0.35, size = 1.1) +
+  geom_vline(xintercept = 263, linetype = "dashed", color = "grey30", linewidth = 0.6) +
+  geom_line(aes(y = smooth, color = year), linewidth = 1.1) +
+  scale_color_manual(
+    values = c("2015" = "#0072B2", "2016" = "#009E73", "2017" = "#D55E00", "2018" = "#CC79A7")
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Smoothed Daily Mortality in Puerto Rico by Day of Year (2015–2018)",
+    subtitle = "60-day degree-1 loess reveals a sharp post-Hurricane Maria surge after day 263 (Sept 20, 2017)",
+    x = "Day of the Year",
+    y = "Deaths per Day",
+    color = "Year",
+    caption = "Source: Puerto Rico Demographic Registry via dslabs::pr_death_counts (Jan 2015–Apr 2018)"
+  )
+```
+
+###
+
+Plotting all four smoothed trajectories on a common day-of-year axis separates noisy day-to-day Poisson fluctuations (`60` to `125` deaths) from the underlying seasonal cycle: mortality normally peaks in January around `93`–`95` deaths per day and troughs in September–October around `76`, making the `2017` post-Maria surge past `104` unmistakable and persisting well into winter.
+
+### Exercise 12
+
+Commit and push your `analysis.qmd` with a clear commit message such as:
+
+```default
+Finish local smoothing methods and Puerto Rico mortality section
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: local-smoothing-methods-12
+#| echo: false
+learnr2::question(
+  "Commit and push your analysis.qmd with a clear commit message such as: Finish local smoothing methods and Puerto Rico mortality section In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9f21c8b Finish local smoothing methods and Puerto Rico mortality section
+a4c91e2 Finish conditional probabilities and mnist_27 boundary section
+7b10d3f Load packages and configure YAML header
+```
+
+###
+
+Your repository now documents how local smoothing bridges statistical curve fitting and flexible machine learning classification.
+
+## Summary
+
+This tutorial covered [Chapter 28: Conditional Expectations and Smoothing](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/conditionals-and-smoothing.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how conditional expectations unify classification probabilities and regression predictions, why logistic regression imposes a hyperplane decision boundary on the 2-or-7 digit challenge, and how boxcar, Gaussian kernel, and Tukey tri-weight local linear smoothers trade bias against variance across window spans.
+
+For deeper mathematical treatment of kernel smoothers, local polynomial regression, and the bias-variance trade-off, read Chapter 6 of [*The Elements of Statistical Learning*](https://hastie.su.domains/ElemStatLearn/) by Trevor Hastie, Robert Tibshirani, and Jerome Friedman, and William S. Cleveland's foundational 1979 paper "[Robust Locally Weighted Regression and Smoothing Scatterplots](https://doi.org/10.1080/01621459.1979.10481038)" in the *Journal of the American Statistical Association*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/conditionals-smoothing/blob/main/analysis.qmd`.
+
+###
+
+Your completed report pairs a two-dimensional Bayes decision-boundary comparison on MNIST digits with a seasonal local-regression analysis of Hurricane Maria excess mortality in Puerto Rico.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/conditionals-smoothing/`.
+
+###
+
+Estimating $f(\mathbf{x}) = \mathrm{E}[Y \mid \mathbf{X} = \mathbf{x}]$ smoothly in local neighborhoods provides the conceptual foundation for $k$-nearest neighbors, cross-validation bandwidth tuning, and nonparametric machine learning algorithms in the chapters ahead.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "conditionals-smoothing")
+```

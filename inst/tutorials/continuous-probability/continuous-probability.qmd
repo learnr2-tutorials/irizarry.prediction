@@ -1,0 +1,1175 @@
+---
+title: "Continuous Probability"
+subtitle: "Cumulative distribution functions, probability density integrals, normal approximations, and extreme-value Monte Carlo simulations."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 6
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 6: Continuous Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/continuous-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how cumulative distribution functions and probability density functions assign probabilities to intervals rather than individual points, how unit-invariant standardization and normal models approximate rounded empirical data, and how Monte Carlo simulations estimate extreme-value probabilities across continuous distributions.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `continuous-probability`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Continuous Probability"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named continuous-probability. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Continuous Probability\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Because a continuous scale contains infinitely many possible values, any single exact outcome has probability zero, so continuous probability models assign probabilities to intervals of values instead of individual points.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+The `heights` dataset in **dslabs** records `1,050` self-reported adult student heights (`812` men and `238` women), providing the chapter's running testbed for comparing empirical proportions against smooth continuous models.
+
+## Cumulative Distributions and Density Functions
+
+The cumulative distribution function $F(a) = \Pr(X \le a)$ is the theoretical counterpart of the empirical cumulative distribution function, and for continuous outcomes its interval probability $F(b) - F(a) = \int_a^b f(x)\,dx$ equals the area under the probability density function $f(x)$. This section compares empirical height proportions against smooth density integrals, normal approximations, standardized $Z$-scores, and theoretical quantiles.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that filters `heights` to `"Male"` students and summarizes sample size `n`, average height `mean_in`, standard deviation `sd_in`, empirical cumulative proportion `ecdf_le_70_5` at or below `70.5` inches, empirical upper-tail proportion `prop_gt_70_5` strictly above `70.5` inches, and the normal upper-tail probability `norm_gt_70_5` above `70.5` inches based on `mean_in` and `sd_in`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that filters heights to \"Male\" students and summarizes sample size n, average height mean_in, standard deviation sd_in, empirical cumulative proportion ecdf_le_70_5 at or below 70.5 inches, empirical upper-tail proportion prop_gt_70_5 strictly above 70.5 inches, and the normal upper-tail probability norm_gt_70_5 above 70.5 inches based on mean_in and sd_in. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-1-answer
+#| echo: true
+heights |>
+  filter(sex == "Male") |>
+  summarize(
+    n = n(),
+    mean_in = mean(height),
+    sd_in = sd(height),
+    ecdf_le_70_5 = mean(height <= 70.5),
+    prop_gt_70_5 = mean(height > 70.5),
+    norm_gt_70_5 = 1 - pnorm(70.5, mean_in, sd_in)
+  )
+```
+
+###
+
+Across `812` male students (`mean_in = 69.3` inches, `sd_in = 3.61` inches), `36.3%` are taller than `70.5` inches (`1 - 0.637`), and the two-parameter normal CDF estimates `37.1%` without needing the individual observations.
+
+### Exercise 2
+
+Examine why smooth continuous approximations handle rounded self-reported measurements well across whole-inch intervals yet diverge on narrow sub-inch slices. Replace the code in that chunk so that, using `"Male"` heights in `heights`, it builds a five-row table for intervals `"(67.5, 68.5]"`, `"(68.5, 69.5]"`, `"(69.5, 70.5]"`, `"(69.9, 70.1]"`, and `"(70.1, 70.9]"`, reporting endpoints `a` and `b`, empirical interval proportion `empirical` ($F_n(b) - F_n(a)$), normal CDF probability `normal_cdf` ($F(b) - F(a)$), and absolute discrepancy `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-2
+#| echo: false
+learnr2::question(
+  "Examine why smooth continuous approximations handle rounded self-reported measurements well across whole-inch intervals yet diverge on narrow sub-inch slices. Replace the code in that chunk so that, using \"Male\" heights in heights, it builds a five-row table for intervals \"(67.5, 68.5]\", \"(68.5, 69.5]\", \"(69.5, 70.5]\", \"(69.9, 70.1]\", and \"(70.1, 70.9]\", reporting endpoints a and b, empirical interval proportion empirical, normal CDF probability normal_cdf, and absolute discrepancy abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-2-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m_male <- mean(male_heights)
+s_male <- sd(male_heights)
+
+tibble(
+  interval = c("(67.5, 68.5]", "(68.5, 69.5]", "(69.5, 70.5]", "(69.9, 70.1]", "(70.1, 70.9]"),
+  a = c(67.5, 68.5, 69.5, 69.9, 70.1),
+  b = c(68.5, 69.5, 70.5, 70.1, 70.9)
+) |>
+  rowwise() |>
+  mutate(
+    empirical = mean(male_heights <= b) - mean(male_heights <= a),
+    normal_cdf = pnorm(b, m_male, s_male) - pnorm(a, m_male, s_male),
+    abs_diff = abs(empirical - normal_cdf)
+  ) |>
+  ungroup()
+```
+
+###
+
+On 1-inch bins centered at `68`, `69`, and `70` inches, `empirical` (`0.115`, `0.119`, `0.122`) agrees with `normal_cdf` (`0.103`, `0.110`, `0.108`) within `0.014`, whereas rounding piles `11.6%` of men onto `"(69.9, 70.1]"` (`normal_cdf = 0.0217`) and leaves only `2.22%` inside `"(70.1, 70.9]"` (`normal_cdf = 0.0836`).
+
+### Exercise 3
+
+Verify numerically how discrete bar sums converge to the probability density integral $\int_{0.5}^{1.5} f(x)\,dx$ in the chapter's $\text{Gamma}(\text{shape} = 2, \text{rate} = 2)$ example as bar widths shrink toward zero. Replace the code in that chunk so that, for grid step sizes `width` equal to `0.25`, `0.075`, `0.01`, and `0.001` spanning `0` to `20`, it computes `grid_prob` as the sum of $\text{Gamma}(2, 2)$ density values in `(0.5, 1.5]` divided by the total grid density sum, alongside the exact gamma CDF difference `exact_integral` and `abs_error`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-3
+#| echo: false
+learnr2::question(
+  "Verify numerically how discrete bar sums converge to the probability density integral over (0.5, 1.5] in the chapter's Gamma(shape = 2, rate = 2) example as bar widths shrink toward zero. Replace the code in that chunk so that, for grid step sizes width equal to 0.25, 0.075, 0.01, and 0.001 spanning 0 to 20, it computes grid_prob as the sum of Gamma(2, 2) density values in (0.5, 1.5] divided by the total grid density sum, alongside the exact gamma CDF difference exact_integral and abs_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-3-answer
+#| echo: true
+exact_gamma <- pgamma(1.5, shape = 2, rate = 2) - pgamma(0.5, shape = 2, rate = 2)
+
+tibble(width = c(0.25, 0.075, 0.01, 0.001)) |>
+  rowwise() |>
+  mutate(
+    grid_prob = {
+      gx <- seq(0, 20, by = width)
+      gy <- dgamma(gx, shape = 2, rate = 2)
+      sum(gy[gx > 0.5 & gx <= 1.5]) / sum(gy)
+    },
+    exact_integral = exact_gamma,
+    abs_error = abs(grid_prob - exact_integral)
+  ) |>
+  ungroup()
+```
+
+###
+
+As bar widths narrow from `0.25` to the chapter figure's `0.075` and down to `0.001`, the normalized bar sum converges steadily toward the exact integral `0.537` (`abs_error` drops from `0.0466` to `0.0213`, `0.00217`, and `0.000218`).
+
+### Exercise 4
+
+Solve Exercises 1 through 3 at the end of Chapter 6, which model female heights as $\text{Normal}(\mu = 64, \sigma = 3)$ inches, and compare those theoretical answers with the `"Female"` students in `heights`. Replace the code in that chunk so that it summarizes female student count `n`, `obs_mean`, `obs_sd`, observed and $\text{Normal}(64, 3)$ probabilities at or below 5 feet (`60` inches, `obs_le_60` and `norm64_le_60`), at or above 6 feet (`72` inches, `obs_ge_72` and `norm64_ge_72`), and between `61` and `67` inches (`obs_61_to_67` and `norm64_61_to_67`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-4
+#| echo: false
+learnr2::question(
+  "Solve Exercises 1 through 3 at the end of Chapter 6, which model female heights as Normal(mean = 64, sd = 3) inches, and compare those theoretical answers with the \"Female\" students in heights. Replace the code in that chunk so that it summarizes female student count n, obs_mean, obs_sd, observed and Normal(64, 3) probabilities at or below 5 feet (60 inches, obs_le_60 and norm64_le_60), at or above 6 feet (72 inches, obs_ge_72 and norm64_ge_72), and between 61 and 67 inches (obs_61_to_67 and norm64_61_to_67). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-4-answer
+#| echo: true
+heights |>
+  filter(sex == "Female") |>
+  summarize(
+    n = n(),
+    obs_mean = mean(height),
+    obs_sd = sd(height),
+    obs_le_60 = mean(height <= 60),
+    norm64_le_60 = pnorm(60, mean = 64, sd = 3),
+    obs_ge_72 = mean(height >= 72),
+    norm64_ge_72 = 1 - pnorm(72, mean = 64, sd = 3),
+    obs_61_to_67 = mean(height > 61 & height <= 67),
+    norm64_61_to_67 = pnorm(67, mean = 64, sd = 3) - pnorm(61, mean = 64, sd = 3)
+  )
+```
+
+###
+
+Under $\text{Normal}(64, 3)$, `9.12%` of women are 5 feet or shorter, `0.383%` are 6 feet or taller, and `68.3%` fall within `61` to `67` inches, closely matching the `238` female students on the lower and middle ranges (`8.82%` and `65.5%`) while `9` self-reported heights at or above `72` inches lift `obs_ge_72` to `3.78%`.
+
+### Exercise 5
+
+Check Exercises 4 through 6 of Chapter 6 on unit conversion (`2.54` centimeters per inch) and standard normal $Z$-units $Z = (X - \mu) / \sigma$. Replace the code in that chunk so that it constructs a three-row table for `"Inches N(64, 3)"` on `[61, 67]`, `"Centimeters N(162.56, 7.62)"` on `[154.94, 170.18]`, and `"Standard Normal N(0, 1)"` on `[-1, 1]`, computing `z_lower`, `z_upper`, direct normal interval probability `prob_direct`, and standardized interval probability `prob_std`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-5
+#| echo: false
+learnr2::question(
+  "Check Exercises 4 through 6 of Chapter 6 on unit conversion (2.54 centimeters per inch) and standard normal Z-units Z = (X - mu) / sigma. Replace the code in that chunk so that it constructs a three-row table for \"Inches N(64, 3)\" on [61, 67], \"Centimeters N(162.56, 7.62)\" on [154.94, 170.18], and \"Standard Normal N(0, 1)\" on [-1, 1], computing z_lower, z_upper, direct normal interval probability prob_direct, and standardized interval probability prob_std. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-5-answer
+#| echo: true
+tibble(
+  scale_name = c("Inches N(64, 3)", "Centimeters N(162.56, 7.62)", "Standard Normal N(0, 1)"),
+  mean_val = c(64, 64 * 2.54, 0),
+  sd_val = c(3, 3 * 2.54, 1),
+  lower = c(61, 61 * 2.54, -1),
+  upper = c(67, 67 * 2.54, 1)
+) |>
+  mutate(
+    z_lower = (lower - mean_val) / sd_val,
+    z_upper = (upper - mean_val) / sd_val,
+    prob_direct = pnorm(upper, mean_val, sd_val) - pnorm(lower, mean_val, sd_val),
+    prob_std = pnorm(z_upper) - pnorm(z_lower)
+  )
+```
+
+###
+
+Multiplying both the measurements and the standard deviation by `2.54` cancels out in $(a - \mu)/\sigma$, leaving `z_lower = -1`, `z_upper = 1`, and an identical `0.683` (`68.3%`) probability across inches, centimeters, and dimensionless $Z$-scores.
+
+### Exercise 6
+
+Test that standardization identity across five upper-tail height cutoffs (`66`, `69`, `70.5`, `72`, and `75` inches) among `"Male"` students in `heights`. Replace the code in that chunk so that, for each `cutoff_in`, it reports standardized score `z_score`, empirical proportion strictly above the cutoff (`empirical_gt`), direct normal upper-tail probability `normal_gt`, and standard normal upper-tail probability `std_normal_gt`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-6
+#| echo: false
+learnr2::question(
+  "Test that standardization identity across five upper-tail height cutoffs (66, 69, 70.5, 72, and 75 inches) among \"Male\" students in heights. Replace the code in that chunk so that, for each cutoff_in, it reports standardized score z_score, empirical proportion strictly above the cutoff (empirical_gt), direct normal upper-tail probability normal_gt, and standard normal upper-tail probability std_normal_gt. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-6-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m_male <- mean(male_heights)
+s_male <- sd(male_heights)
+
+tibble(cutoff_in = c(66, 69, 70.5, 72, 75)) |>
+  rowwise() |>
+  mutate(
+    z_score = (cutoff_in - m_male) / s_male,
+    empirical_gt = mean(male_heights > cutoff_in),
+    normal_gt = 1 - pnorm(cutoff_in, m_male, s_male),
+    std_normal_gt = 1 - pnorm(z_score)
+  ) |>
+  ungroup()
+```
+
+###
+
+Columns `normal_gt` and `std_normal_gt` match identically at every threshold (`0.821` at `66` inches down to `0.0577` at `75` inches), while whole-inch boundary ties at `72` inches (`6` feet exactly) make `empirical_gt` (`0.159`) sit slightly below the smooth curve (`0.229`).
+
+### Exercise 7
+
+Invert the cumulative distribution function to solve Exercise 7 of Chapter 6—finding the 99th percentile of adult male height under $\text{Normal}(69, 3)$—and compare theoretical normal quantiles against empirical percentiles in `heights`. Replace the code in that chunk so that, for `percentile` values `0.01`, `0.10`, `0.50`, `0.90`, and `0.99`, it reports `norm_69_3` under $\text{Normal}(69, 3)$, observed `"Male"` quantile `male_obs`, and fitted normal quantile `male_fit` using the observed male mean and standard deviation. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-7
+#| echo: false
+learnr2::question(
+  "Invert the cumulative distribution function to solve Exercise 7 of Chapter 6—finding the 99th percentile of adult male height under Normal(69, 3)—and compare theoretical normal quantiles against empirical percentiles in heights. Replace the code in that chunk so that, for percentile values 0.01, 0.10, 0.50, 0.90, and 0.99, it reports norm_69_3 under Normal(69, 3), observed \"Male\" quantile male_obs, and fitted normal quantile male_fit using the observed male mean and standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-7-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m_male <- mean(male_heights)
+s_male <- sd(male_heights)
+
+tibble(percentile = c(0.01, 0.10, 0.50, 0.90, 0.99)) |>
+  mutate(
+    norm_69_3 = qnorm(percentile, mean = 69, sd = 3),
+    male_obs = unname(quantile(male_heights, percentile)),
+    male_fit = qnorm(percentile, mean = m_male, sd = s_male)
+  )
+```
+
+###
+
+Under $\text{Normal}(69, 3)$, a man at the 99th percentile stands `76.0` inches tall (`6` feet `4` inches), whereas the slightly wider spread in `heights` (`sd = 3.61`) puts the fitted 99th percentile at `77.7` inches right beside the observed `78.0` inches.
+
+### Exercise 8
+
+Evaluate the chapter's 68–95 normal coverage benchmark across both `"Male"` and `"Female"` students in `heights`. Replace the code in that chunk so that, grouped by `sex`, it computes `n`, `mean_h`, `sd_h`, empirical proportion within 1 standard deviation of the group mean (`prop_within_1sd`), and empirical proportion within 2 standard deviations (`prop_within_2sd`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-8
+#| echo: false
+learnr2::question(
+  "Evaluate the chapter's 68–95 normal coverage benchmark across both \"Male\" and \"Female\" students in heights. Replace the code in that chunk so that, grouped by sex, it computes n, mean_h, sd_h, empirical proportion within 1 standard deviation of the group mean (prop_within_1sd), and empirical proportion within 2 standard deviations (prop_within_2sd). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-8-answer
+#| echo: true
+heights |>
+  summarize(
+    n = n(),
+    mean_h = mean(height),
+    sd_h = sd(height),
+    prop_within_1sd = mean(abs(height - mean(height)) <= sd(height)),
+    prop_within_2sd = mean(abs(height - mean(height)) <= 2 * sd(height)),
+    .by = sex
+  )
+```
+
+###
+
+Both groups hit the normal 95% two-SD benchmark almost identically (`0.950` for both men and women), while tighter central clustering and whole-inch rounding lift 1-SD coverage to `0.760` for men and `0.752` for women versus `0.683` under an exact normal curve.
+
+### Exercise 9
+
+Plot a density-scale histogram (`binwidth = 1`) of `"Male"` heights in `heights` overlaid with the fitted normal probability density curve using the observed male mean and standard deviation. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-9
+#| echo: false
+learnr2::question(
+  "Plot a density-scale histogram (binwidth = 1) of \"Male\" heights in heights overlaid with the fitted normal probability density curve using the observed male mean and standard deviation. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-9-answer
+#| echo: true
+#| fig-alt: "Density histogram with 1-inch bins of 812 male student heights from 50 to 83 inches overlaid with a smooth normal density curve centered at 69.3 inches. The bell curve tracks the overall shape closely, peaking near a density of 0.11 around 69 to 70 inches while smoothing across minor spikes at rounded heights."
+male_df <- heights |>
+  filter(sex == "Male")
+
+m_male <- mean(male_df$height)
+s_male <- sd(male_df$height)
+
+ggplot(male_df, aes(x = height)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 1, color = "white", fill = "grey70") +
+  stat_function(fun = dnorm, args = list(mean = m_male, sd = s_male), linewidth = 1)
+```
+
+###
+
+Scaling bar heights to density so total bar area equals `1` puts the discrete 1-inch histogram and the continuous normal PDF $f(x)$ on the exact same vertical axis, peaking at `0.110` per inch around `69.3` inches.
+
+### Exercise 10
+
+Compare the step-function empirical CDF against the smooth theoretical normal CDF for both `"Female"` and `"Male"` students in `heights`. Replace the code in that chunk so that it plots empirical CDF step curves alongside fitted normal CDF curves faceted or colored by `sex` across the observed height range. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-10
+#| echo: false
+learnr2::question(
+  "Compare the step-function empirical CDF against the smooth theoretical normal CDF for both \"Female\" and \"Male\" students in heights. Replace the code in that chunk so that it plots empirical CDF step curves alongside fitted normal CDF curves faceted or colored by sex across the observed height range. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-10-answer
+#| echo: true
+#| fig-alt: "Empirical cumulative distribution step curves and smooth fitted normal CDF curves for 238 Female and 812 Male students across heights from 50 to 83 inches. The Female S-curve rises past 0.50 near 65 inches and the Male S-curve rises past 0.50 near 69.3 inches, with vertical whole-inch steps hugging the smooth normal curves closely."
+cdf_curves <- heights |>
+  summarize(m = mean(height), s = sd(height), .by = sex) |>
+  reframe(
+    height = seq(50, 84, length.out = 300),
+    cdf = pnorm(height, mean = m, sd = s),
+    .by = sex
+  )
+
+ggplot(heights, aes(x = height, color = sex)) +
+  stat_ecdf(geom = "step", linewidth = 0.8) +
+  geom_line(data = cdf_curves, aes(y = cdf), linetype = "dashed", linewidth = 0.9)
+```
+
+###
+
+Each vertical jump in the empirical step curve marks rounded whole-inch reports (such as `64`, `68`, `70`, and `72` inches), while the dashed normal S-curves interpolate smoothly right through the middle of those steps.
+
+### Exercise 11
+
+Build a polished faceted figure comparing the empirical density histogram (`binwidth = 1`) and fitted normal PDF curve for `"Female"` and `"Male"` students in `heights`. Add vertical dashed lines at each group's mean (`64.9` and `69.3` inches), a clear title, a subtitle reporting both group means, standard deviations, and `95.0%` two-SD coverage, labeled axes, a minimal theme, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-11
+#| echo: false
+learnr2::question(
+  "Build a polished faceted figure comparing the empirical density histogram (binwidth = 1) and fitted normal PDF curve for \"Female\" and \"Male\" students in heights. Add vertical dashed lines at each group's mean (64.9 and 69.3 inches), a clear title, a subtitle reporting both group means, standard deviations, and 95.0% two-SD coverage, labeled axes, a minimal theme, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-11-answer
+#| echo: true
+#| fig-alt: "Two-panel faceted plot of density histograms with 1-inch bins and overlaid fitted normal probability density curves for Female (mean 64.9 in, SD 3.76 in) and Male (mean 69.3 in, SD 3.61 in) students in dslabs::heights. Dashed vertical lines mark each group mean, showing how two numbers per sex capture the bell-shaped bulk and 95.0% two-SD range despite whole-inch rounding."
+sex_stats <- heights |>
+  summarize(mean_h = mean(height), sd_h = sd(height), .by = sex)
+
+pdf_grid <- sex_stats |>
+  reframe(
+    height = seq(50, 84, length.out = 400),
+    density = dnorm(height, mean = mean_h, sd = sd_h),
+    .by = sex
+  )
+
+ggplot(heights, aes(x = height)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    binwidth = 1,
+    fill = "#9ecae1",
+    color = "white"
+  ) +
+  geom_line(data = pdf_grid, aes(y = density), color = "#08519c", linewidth = 1) +
+  geom_vline(
+    data = sex_stats,
+    aes(xintercept = mean_h),
+    linetype = "dashed",
+    color = "#cb181d",
+    linewidth = 0.7
+  ) +
+  facet_wrap(~sex, ncol = 2) +
+  theme_minimal() +
+  labs(
+    title = "Empirical Height Densities vs. Fitted Normal PDFs by Sex",
+    subtitle = "Female (mean = 64.9 in, SD = 3.76) and Male (mean = 69.3 in, SD = 3.61) both have 95.0% of heights within 2 SD",
+    x = "Self-Reported Height (inches)",
+    y = "Probability Density",
+    caption = "Source: Self-reported student heights, dslabs::heights (n = 1,050)"
+  )
+```
+
+###
+
+Summarizing `238` female and `812` male heights with just two parameters per group reproduces the location, spread, and `95.0%` two-SD interval while smoothing away self-reporting artifacts.
+
+### Exercise 12
+
+Commit and push your `analysis.qmd` work from this section with a clear commit message such as:
+
+```default
+Complete CDF, PDF, and normal approximation section
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: cumulative-distributions-and-density-functions-12
+#| echo: false
+learnr2::question(
+  "Commit and push your analysis.qmd work from this section with a clear commit message such as: Complete CDF, PDF, and normal approximation section. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a1b2c3d Complete CDF, PDF, and normal approximation section
+e4f5g6h Add setup chunk and packages
+i7j8k9l Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Saving a clean commit after verifying your theoretical CDF and density comparisons gives you a reproducible checkpoint before starting Monte Carlo simulations.
+
+## Monte Carlo Simulations and Extreme Values
+
+In R, every built-in continuous distribution pairs four companion functions prefixed by `d` (density), `p` (cumulative distribution), `q` (quantile), and `r` (random generation). This section uses Monte Carlo random generation to mimic height data, estimate rare seven-footer and maximum-IQ probabilities, and test how tail heaviness alters extreme values.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that simulates `812` normally distributed male heights with random seed `1` using the observed `"Male"` mean and standard deviation from `heights`, then builds a two-row summary comparing `"Observed male heights"` and `"Simulated normal heights"` on `n`, `mean`, `sd`, `min`, `max`, and the proportion at or above 7 feet (`84` inches, `prop_ge_84`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that simulates 812 normally distributed male heights with random seed 1 using the observed \"Male\" mean and standard deviation from heights, then builds a two-row summary comparing \"Observed male heights\" and \"Simulated normal heights\" on n, mean, sd, min, max, and the proportion at or above 7 feet (84 inches, prop_ge_84). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-1-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+set.seed(1)
+sim_heights <- rnorm(length(male_heights), mean(male_heights), sd(male_heights))
+
+tibble(
+  source = c("Observed male heights", "Simulated normal heights"),
+  values = list(male_heights, sim_heights)
+) |>
+  rowwise() |>
+  mutate(
+    n = length(values),
+    mean = mean(values),
+    sd = sd(values),
+    min = min(values),
+    max = max(values),
+    prop_ge_84 = mean(values >= 84)
+  ) |>
+  ungroup() |>
+  select(-values)
+```
+
+###
+
+The simulated sample (`mean = 69.2`, `sd = 3.70`, `max = 83.1`) closely mirrors the observed heights (`mean = 69.3`, `sd = 3.61`, `max = 82.7`) except in the extreme lower tail (`min = 50.0` observed versus `58.5` simulated), and neither single group of `812` men reaches `84` inches (`prop_ge_84 = 0`).
+
+### Exercise 2
+
+Run the chapter's Monte Carlo experiment estimating how often a group of `800` randomly chosen adult men includes at least one seven-footer (`84` inches or taller). Replace the code in that chunk so that, with random seed `1`, it repeats `10,000` replications of generating `800` normal heights (with the observed `"Male"` mean and standard deviation) and recording the maximum, then reports `B`, `mean_max`, `sd_max`, Monte Carlo probability `mc_prob_7ft`, and exact independent-sample probability `exact_prob_7ft` ($1 - F(84)^{800}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-2
+#| echo: false
+learnr2::question(
+  "Run the chapter's Monte Carlo experiment estimating how often a group of 800 randomly chosen adult men includes at least one seven-footer (84 inches or taller). Replace the code in that chunk so that, with random seed 1, it repeats 10,000 replications of generating 800 normal heights (with the observed \"Male\" mean and standard deviation) and recording the maximum, then reports B, mean_max, sd_max, Monte Carlo probability mc_prob_7ft, and exact independent-sample probability exact_prob_7ft. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-2-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m_male <- mean(male_heights)
+s_male <- sd(male_heights)
+
+set.seed(1)
+tallest <- replicate(10000, max(rnorm(800, m_male, s_male)))
+
+tibble(
+  B = length(tallest),
+  mean_max = mean(tallest),
+  sd_max = sd(tallest),
+  mc_prob_7ft = mean(tallest >= 84),
+  exact_prob_7ft = 1 - pnorm(84, m_male, s_male)^800
+)
+```
+
+###
+
+Across `10,000` simulated groups of `800` men, the tallest man averages `80.8` inches (`6` feet `8.8` inches) with `sd_max = 1.30`, and a seven-footer appears in `2.14%` of groups (`mc_prob_7ft = 0.0214`), closely tracking the exact formula `1.89%` (`0.0189`).
+
+### Exercise 3
+
+Examine how the chance of seeing at least one seven-footer grows with pool size even though an individual man exceeds `84` inches with probability only `0.0000239`. Replace the code in that chunk so that, with random seed `1` and `2,000` Monte Carlo replications per row, it evaluates `group_size` values `100`, `400`, `800`, `2000`, and `5000`, comparing `mc_prob_7ft` against `exact_prob_7ft` ($1 - F(84)^{\text{group\_size}}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-3
+#| echo: false
+learnr2::question(
+  "Examine how the chance of seeing at least one seven-footer grows with pool size even though an individual man exceeds 84 inches with probability only 0.0000239. Replace the code in that chunk so that, with random seed 1 and 2,000 Monte Carlo replications per row, it evaluates group_size values 100, 400, 800, 2000, and 5000, comparing mc_prob_7ft against exact_prob_7ft. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-3-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m_male <- mean(male_heights)
+s_male <- sd(male_heights)
+
+set.seed(1)
+tibble(group_size = c(100, 400, 800, 2000, 5000)) |>
+  rowwise() |>
+  mutate(
+    mc_prob_7ft = mean(replicate(2000, max(rnorm(group_size, m_male, s_male))) >= 84),
+    exact_prob_7ft = 1 - pnorm(84, m_male, s_male)^group_size
+  ) |>
+  ungroup()
+```
+
+###
+
+As `group_size` scales from `100` to `5,000` men, the exact probability of finding at least one seven-footer rises nearly fiftyfold from `0.238%` (`mc_prob_7ft = 0.001`) to `11.2%` (`mc_prob_7ft = 0.129`).
+
+### Exercise 4
+
+Solve Exercise 8 of Chapter 6: simulate the highest IQ score across `B = 1,000` high school graduating classes of `10,000` students each when individual IQ scores follow $\text{Normal}(\mu = 100, \sigma = 15)$. Replace the code in that chunk so that, with random seed `1`, it simulates those `1,000` class maxima and summarizes `B`, `mean_max`, `median_max`, `sd_max`, 5th percentile `q05`, 95th percentile `q95`, Monte Carlo proportion `prop_ge_160` ($\ge 160$), and `exact_prob_ge_160`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-4
+#| echo: false
+learnr2::question(
+  "Solve Exercise 8 of Chapter 6: simulate the highest IQ score across B = 1,000 high school graduating classes of 10,000 students each when individual IQ scores follow Normal(mean = 100, sd = 15). Replace the code in that chunk so that, with random seed 1, it simulates those 1,000 class maxima and summarizes B, mean_max, median_max, sd_max, 5th percentile q05, 95th percentile q95, Monte Carlo proportion prop_ge_160 (at least 160), and exact_prob_ge_160. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-4-answer
+#| echo: true
+set.seed(1)
+max_iq <- replicate(1000, max(rnorm(10000, mean = 100, sd = 15)))
+
+tibble(
+  B = length(max_iq),
+  mean_max = mean(max_iq),
+  median_max = median(max_iq),
+  sd_max = sd(max_iq),
+  q05 = unname(quantile(max_iq, 0.05)),
+  q95 = unname(quantile(max_iq, 0.95)),
+  prop_ge_160 = mean(max_iq >= 160),
+  exact_prob_ge_160 = 1 - pnorm(160, mean = 100, sd = 15)^10000
+)
+```
+
+###
+
+Across `1,000` cohorts of `10,000` students, the top IQ centers near `158` (`median_max = 157`, 90% range `151` to `167`), and `30.7%` of graduating cohorts (`exact_prob_ge_160 = 27.1%`) include a score at or above `160` (`4` standard deviations above `100`).
+
+### Exercise 5
+
+Compare R's `d`, `p`, and `q` functions across three skewed positive continuous models named in Section 6.5: $\text{Exponential}(\text{rate} = 1)$, $\text{Gamma}(\text{shape} = 2, \text{rate} = 2)$, and $\text{Chi-square}(\text{df} = 4)$. Replace the code in that chunk so that it creates a three-row table reporting `dist`, density at `1` (`density_at_1`), cumulative probability at or below `1` (`cdf_at_1`), median (`median_q50`), and 95th percentile (`q95`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-5
+#| echo: false
+learnr2::question(
+  "Compare R's d, p, and q functions across three skewed positive continuous models named in Section 6.5: Exponential(rate = 1), Gamma(shape = 2, rate = 2), and Chi-square(df = 4). Replace the code in that chunk so that it creates a three-row table reporting dist, density at 1 (density_at_1), cumulative probability at or below 1 (cdf_at_1), median (median_q50), and 95th percentile (q95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-5-answer
+#| echo: true
+tibble(
+  dist = c("Exponential(rate = 1)", "Gamma(shape = 2, rate = 2)", "Chi-square(df = 4)"),
+  density_at_1 = c(dexp(1, rate = 1), dgamma(1, shape = 2, rate = 2), dchisq(1, df = 4)),
+  cdf_at_1 = c(pexp(1, rate = 1), pgamma(1, shape = 2, rate = 2), pchisq(1, df = 4)),
+  median_q50 = c(qexp(0.5, rate = 1), qgamma(0.5, shape = 2, rate = 2), qchisq(0.5, df = 4)),
+  q95 = c(qexp(0.95, rate = 1), qgamma(0.95, shape = 2, rate = 2), qchisq(0.95, df = 4))
+)
+```
+
+###
+
+Although both $\text{Exponential}(1)$ and $\text{Gamma}(2, 2)$ have theoretical mean `1`, right skewness pulls their medians below `1` (`0.693` and `0.839`) while pushing their 95th percentiles out to `3.00` and `2.37` (and `9.49` for $\chi^2_4$, whose median is `3.36`).
+
+### Exercise 6
+
+Inspect how Student's $t$ distribution approaches the standard normal as degrees of freedom increase (`df = 3`, `5`, `10`, `30`, and `Inf`). Replace the code in that chunk so that it reports `df`, label `distribution`, peak density at zero (`density_at_0`), upper-tail probabilities above `2` (`prob_gt_2`) and above `3` (`prob_gt_3`), and upper critical quantiles `q_975` and `q_995`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-6
+#| echo: false
+learnr2::question(
+  "Inspect how Student's t distribution approaches the standard normal as degrees of freedom increase (df = 3, 5, 10, 30, and Inf). Replace the code in that chunk so that it reports df, label distribution, peak density at zero (density_at_0), upper-tail probabilities above 2 (prob_gt_2) and above 3 (prob_gt_3), and upper critical quantiles q_975 and q_995. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-6-answer
+#| echo: true
+tibble(df = c(3, 5, 10, 30, Inf)) |>
+  mutate(
+    distribution = if_else(is.infinite(df), "Normal", paste0("t (df = ", df, ")")),
+    density_at_0 = dt(0, df = df),
+    prob_gt_2 = 1 - pt(2, df = df),
+    prob_gt_3 = 1 - pt(3, df = df),
+    q_975 = qt(0.975, df = df),
+    q_995 = qt(0.995, df = df)
+  )
+```
+
+###
+
+With `df = 3`, heavy tails make outcomes beyond `3` more than twenty times likelier than under a standard normal (`0.0288` versus `0.00135`) and stretch `q_995` from `2.58` to `5.84`, before converging closely toward the normal curve by `df = 30` (`q_975 = 2.04` versus `1.96`).
+
+### Exercise 7
+
+Test how much tail shape matters for extreme maxima even when two continuous distributions have the exact same mean (`100`) and standard deviation (`15`). Replace the code in that chunk so that, with random seed `1` across `1,000` simulated cohorts of `1,000` observations each, it compares cohort maxima from $\text{Normal}(100, 15)$ (`normal_max`) against a variance-matched $t_5$ distribution $100 + 15 \cdot t_5 / \sqrt{5/3}$ (`t5_max`), summarizing `mean_max`, `median_max`, `q95_max`, `max_observed`, and `prop_ge_160`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-7
+#| echo: false
+learnr2::question(
+  "Test how much tail shape matters for extreme maxima even when two continuous distributions have the exact same mean (100) and standard deviation (15). Replace the code in that chunk so that, with random seed 1 across 1,000 simulated cohorts of 1,000 observations each, it compares cohort maxima from Normal(100, 15) (normal_max) against a variance-matched t_5 distribution 100 + 15 * t_5 / sqrt(5/3) (t5_max), summarizing mean_max, median_max, q95_max, max_observed, and prop_ge_160. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-7-answer
+#| echo: true
+set.seed(1)
+tibble(
+  normal_max = replicate(1000, max(100 + 15 * rnorm(1000))),
+  t5_max = replicate(1000, max(100 + 15 * rt(1000, df = 5) / sqrt(5 / 3)))
+) |>
+  pivot_longer(everything(), names_to = "model", values_to = "max_score") |>
+  summarize(
+    mean_max = mean(max_score),
+    median_max = median(max_score),
+    q95_max = unname(quantile(max_score, 0.95)),
+    max_observed = max(max_score),
+    prop_ge_160 = mean(max_score >= 160),
+    .by = model
+  )
+```
+
+###
+
+Even with identical mean `100` and SD `15`, replacing Gaussian tails with $t_5$ tails in samples of `1,000` drives the cohort proportion reaching `160` from `3.6%` (`0.036`) to `83.8%` (`0.838`) and pushes `max_observed` from `170` to `410`.
+
+### Exercise 8
+
+Plot a histogram (`binwidth = 0.5`) of the `10,000` simulated tallest male heights across groups of `800` men (`set.seed` of `1`) with a vertical dashed line at the 7-foot mark (`84` inches), reproducing the chapter's extreme-height figure. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-8
+#| echo: false
+learnr2::question(
+  "Plot a histogram (binwidth = 0.5) of the 10,000 simulated tallest male heights across groups of 800 men (with random seed 1) with a vertical dashed line at the 7-foot mark (84 inches), reproducing the chapter's extreme-height figure. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-8-answer
+#| echo: true
+#| fig-alt: "Histogram with 0.5-inch bins showing the tallest height in each of 10,000 simulated groups of 800 men, with a dashed vertical line at 84 inches. The distribution is right-skewed with a peak near 80.5 inches and a long upper tail extending past 84 inches for roughly 2.1% of groups."
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+set.seed(1)
+tallest <- replicate(10000, max(rnorm(800, mean(male_heights), sd(male_heights))))
+
+tibble(tallest = tallest) |>
+  ggplot(aes(x = tallest)) +
+  geom_histogram(binwidth = 0.5, color = "white", fill = "grey45") +
+  geom_vline(xintercept = 84, linetype = "dashed", color = "firebrick")
+```
+
+###
+
+Even though individual heights are generated from a symmetric normal bell curve, the distribution of sample maxima is noticeably right-skewed, peaking just above `80` inches with a `2.14%` upper tail beyond `84` inches.
+
+### Exercise 9
+
+Plot overlaid probability density curves over `[-5, 5]` comparing `"Standard Normal"` against Student's `"t (df = 3)"` and `"t (df = 10)"` to visualize how lower central peak density trades off against heavier extreme tails. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-9
+#| echo: false
+learnr2::question(
+  "Plot overlaid probability density curves over [-5, 5] comparing \"Standard Normal\" against Student's \"t (df = 3)\" and \"t (df = 10)\" to visualize how lower central peak density trades off against heavier extreme tails. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-9-answer
+#| echo: true
+#| fig-alt: "Line chart of probability density curves over x from -5 to 5 for the Standard Normal, t with df = 10, and t with df = 3 distributions. Standard Normal has the highest central peak near 0.40 at x = 0 and the thinnest tails beyond |x| = 2.5, whereas t (df = 3) peaks lower at 0.37 and stays visibly elevated in both tails out to +/-5."
+expand_grid(
+  x = seq(-5, 5, length.out = 500),
+  df = c(3, 10, Inf)
+) |>
+  mutate(
+    model = factor(
+      if_else(is.infinite(df), "Standard Normal", paste0("t (df = ", df, ")")),
+      levels = c("Standard Normal", "t (df = 10)", "t (df = 3)")
+    ),
+    density = dt(x, df = df)
+  ) |>
+  ggplot(aes(x = x, y = density, color = model)) +
+  geom_line(linewidth = 1)
+```
+
+###
+
+Because every valid PDF integrates to `1`, lowering the peak at `x = 0` from `0.399` (Normal) to `0.368` ($t_3$) shifts probability mass outward beyond `|x| > 2`, multiplying extreme tail events dramatically.
+
+### Exercise 10
+
+Create the exploratory histogram requested in Exercise 8 of Chapter 6: simulate `B = 1,000` cohort maxima of `10,000` $\text{Normal}(100, 15)$ IQ scores with random seed `1` and plot a histogram of the maximum IQ values. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-10
+#| echo: false
+learnr2::question(
+  "Create the exploratory histogram requested in Exercise 8 of Chapter 6: simulate B = 1,000 cohort maxima of 10,000 Normal(100, 15) IQ scores with random seed 1 and plot a histogram of the maximum IQ values. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-10-answer
+#| echo: true
+#| fig-alt: "Histogram with 1.5-point bins of the maximum IQ score across 1,000 simulated graduating classes of 10,000 students from a Normal(100, 15) distribution. Class maxima range from about 148 to 180 with a right-skewed peak around 156 to 158."
+set.seed(1)
+max_iq <- replicate(1000, max(rnorm(10000, mean = 100, sd = 15)))
+
+tibble(max_iq = max_iq) |>
+  ggplot(aes(x = max_iq)) +
+  geom_histogram(binwidth = 1.5, color = "white", fill = "steelblue")
+```
+
+###
+
+Every single simulated cohort of `10,000` students produces a highest IQ above `147` (`3.1` SD above the mean), clustering around `156` to `158` with a right-skewed tail reaching `180`.
+
+### Exercise 11
+
+Polish the Chapter 6 Exercise 8 maximum-IQ histogram (`1,000` cohorts of `10,000` students from $\text{Normal}(100, 15)$ with random seed `1`). Color bars by whether the class maximum reaches `160` (`4` SD above the mean), add a vertical dashed line at the cohort-maximum mean (`158`), format the y-axis clearly, and add an informative title, subtitle citing `mean = 158`, 90% interval `[151, 167]`, and `30.7%` of cohorts reaching `160+`, axis and legend labels, minimal theme, and caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-11
+#| echo: false
+learnr2::question(
+  "Polish the Chapter 6 Exercise 8 maximum-IQ histogram (1,000 cohorts of 10,000 students from Normal(100, 15) with random seed 1). Color bars by whether the class maximum reaches 160 (4 SD above the mean), add a vertical dashed line at the cohort-maximum mean (158), format the y-axis clearly, and add an informative title, subtitle citing mean = 158, 90% interval [151, 167], and 30.7% of cohorts reaching 160+, axis and legend labels, minimal theme, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-11-answer
+#| echo: true
+#| fig-alt: "Polished histogram of maximum IQ across 1,000 simulated cohorts of 10,000 students drawn from Normal(100, 15), colored by whether the maximum is below 160 or at least 160, with a dashed vertical line at the mean maximum of 158. Roughly 30.7% of cohorts sit in the highlighted upper tail at or above 160, with 90% of cohort maxima falling between 151 and 167."
+set.seed(1)
+max_iq <- replicate(1000, max(rnorm(10000, mean = 100, sd = 15)))
+
+tibble(
+  max_iq = max_iq,
+  tail_group = if_else(max_iq >= 160, "160 or higher (4+ SD)", "Below 160")
+) |>
+  ggplot(aes(x = max_iq, fill = tail_group)) +
+  geom_histogram(binwidth = 1.5, boundary = 160, color = "white") +
+  geom_vline(xintercept = mean(max_iq), linetype = "dashed", color = "grey20", linewidth = 0.8) +
+  scale_fill_manual(values = c("Below 160" = "#6baed6", "160 or higher (4+ SD)" = "#d94801")) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "Simulated Highest IQ Across 1,000 Graduating Classes of 10,000 Students",
+    subtitle = "Mean cohort maximum = 158 (90% range: 151 to 167), with 30.7% of cohorts reaching 160+",
+    x = "Maximum Cohort IQ Score",
+    y = "Number of Simulated Cohorts",
+    fill = "Cohort Maximum",
+    caption = "Monte Carlo simulation: B = 1,000 replications of n = 10,000 draws from Normal(mean = 100, sd = 15)"
+  )
+```
+
+###
+
+An individual score of `160` occurs in just `1` out of `31,574` draws (`0.00317%`), yet across `10,000`-student districts nearly three in ten graduating classes (`30.7%`) reach or exceed it by chance alone.
+
+### Exercise 12
+
+Commit and push your completed `analysis.qmd` work from this section with a message such as:
+
+```default
+Complete Monte Carlo and extreme-value simulations
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulations-and-extreme-values-12
+#| echo: false
+learnr2::question(
+  "Commit and push your completed analysis.qmd work from this section with a message such as: Complete Monte Carlo and extreme-value simulations. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+f9e8d7c Complete Monte Carlo and extreme-value simulations
+a1b2c3d Complete CDF, PDF, and normal approximation section
+e4f5g6h Add setup chunk and packages
+```
+
+###
+
+Recording fixed random seeds in your committed Quarto document guarantees that your simulated extreme-value summaries and histograms reproduce identically on every machine.
+
+## Summary
+
+This tutorial covered [Chapter 6: Continuous Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/continuous-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how cumulative distribution functions and probability density integrals assign probabilities to continuous intervals, why standardized $Z$-units make normal probabilities invariant to measurement scale, and how base R's `d`, `p`, `q`, and `r` functions support analytical calculations and Monte Carlo extreme-value simulations.
+
+For a deeper mathematical treatment of continuous densities, transformations, and joint and conditional distributions, read Joseph K. Blitzstein and Jessica Hwang's [*Introduction to Probability*](https://projects.iq.harvard.edu/stat110/home) (2nd edition). To explore asymptotic models for sample maxima such as the Gumbel, Fréchet, and Weibull families, consult Stuart Coles's [*An Introduction to Statistical Modeling of Extreme Values*](https://doi.org/10.1007/978-1-4471-3675-0) and the CRAN [Probability Distributions Task View](https://cran.r-project.org/view=Distributions).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/continuous-probability/blob/main/analysis.qmd`.
+
+###
+
+Hosting `analysis.qmd` in version control lets collaborators inspect the exact parameters, grid resolutions, and random seeds behind every probability calculation.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/continuous-probability/`.
+
+###
+
+Publishing your rendered report turns theoretical density curves and Monte Carlo histograms into an accessible, shareable web document.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "continuous-probability")
+```

@@ -1,0 +1,1167 @@
+---
+title: "Notation and Terminology"
+subtitle: "Formalizing outcomes, feature matrices, prediction errors, classification decision rules, and supervised versus unsupervised learning."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 26
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(caret)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 26: Notation and Terminology](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/notation-and-terminology.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to represent outcomes and feature matrices mathematically, evaluate continuous prediction errors alongside binary and multi-class classification decision rules, and connect statistical estimation terminology to supervised and unsupervised machine learning.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `notation-and-terminology`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Notation and Terminology"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named notation-and-terminology. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Notation and Terminology\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+In machine learning, data arrives as an *outcome* $Y$ we want to predict and *features* $X_1, \dots, X_p$—also called *predictors* or *covariates*—that we train an algorithm to map into predictions $\hat{y}(\mathbf{x})$ on future cases where the outcome is unknown.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[broom](https://broom.tidymodels.org/)**, **[caret](https://topepo.github.io/caret/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, broom, caret, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(broom)
+library(caret)
+library(scales)
+```
+
+###
+
+**dslabs** ships compact, offline machine learning datasets—including `mnist_27` for handwritten digit recognition, `olive` for regional fatty-acid profiles, `brca` for breast biopsy nuclei, and `tissue_gene_expression` for high-dimensional genomics—while **caret** provides a unified interface for training prediction algorithms.
+
+## Outcomes, features, and matrix notation
+
+Every supervised problem begins by identifying the $n$ observations, the $p$ features collected in the $n \times p$ matrix $\mathbf{X}$ with row vectors $\mathbf{x}_i = (x_{i1}, \dots, x_{ip})^\top$, and the outcome vector $\mathbf{y} = (y_1, \dots, y_n)^\top$. Uppercase letters $(Y, \mathbf{X})$ denote random variables whereas lowercase letters $(y, \mathbf{x})$ denote observed values, and a hat marks a prediction $\hat{y}_i = \hat{y}(\mathbf{x}_i)$.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that builds a five-row summary table comparing the dimensions of `heights` (predicting sex from height), `mnist_27$train`, `olive` (predicting macro-region from 8 fatty acids), `brca`, and `tissue_gene_expression`, reporting `dataset`, sample size `n`, predictor count `p`, `outcome_type`, and number of categorical classes `K`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that builds a five-row summary table comparing the dimensions of heights (predicting sex from height), mnist_27$train, olive (predicting macro-region from 8 fatty acids), brca, and tissue_gene_expression, reporting dataset, sample size n, predictor count p, outcome_type, and number of categorical classes K. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-1-answer
+#| echo: true
+tibble(
+  dataset = c("heights", "mnist_27$train", "olive", "brca", "tissue_gene_expression"),
+  n = c(
+    nrow(heights),
+    nrow(mnist_27$train),
+    nrow(olive),
+    length(brca$y),
+    length(tissue_gene_expression$y)
+  ),
+  p = c(1L, 2L, 8L, ncol(brca$x), ncol(tissue_gene_expression$x)),
+  outcome_type = "categorical",
+  K = c(
+    nlevels(heights$sex),
+    nlevels(mnist_27$train$y),
+    nlevels(olive$region),
+    nlevels(brca$y),
+    nlevels(tissue_gene_expression$y)
+  )
+)
+```
+
+###
+
+Across these benchmarks, predictor dimension scales from $p = 1$ in `heights` ($n = 1{,}050$) and $p = 2$ in `mnist_27$train` ($n = 800$) to $p = 500$ genes in `tissue_gene_expression` ($n = 189$, $K = 7$), while full $28 \times 28$ MNIST digit images reach $p = 784$ pixel intensities and $K = 10$ digit classes (`0` through `9`).
+
+### Exercise 2
+
+In binary problems ($K = 2$), Chapter 26 indexes the two outcomes as $k = 0, 1$ for mathematical convenience. Replace the code in that chunk so that it combines `mnist_27$train` and `mnist_27$test` with a `split` column, creates binary indicator `y_bin` (`1` when `y` is `"7"` and `0` when `y` is `"2"`), and summarizes `n`, count of `"2"` (`n_two`), count of `"7"` (`n_seven`), and `prop_seven` (the mean of `y_bin`) for each split. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-2
+#| echo: false
+learnr2::question(
+  "In binary problems (K = 2), Chapter 26 indexes the two outcomes as k = 0, 1 for mathematical convenience. Replace the code in that chunk so that it combines mnist_27$train and mnist_27$test with a split column, creates binary indicator y_bin (1 when y is \"7\" and 0 when y is \"2\"), and summarizes n, count of \"2\" (n_two), count of \"7\" (n_seven), and prop_seven (the mean of y_bin) for each split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-2-answer
+#| echo: true
+bind_rows(
+  mnist_27$train |> as_tibble() |> mutate(split = "train"),
+  mnist_27$test |> as_tibble() |> mutate(split = "test")
+) |>
+  mutate(y_bin = if_else(y == "7", 1L, 0L)) |>
+  summarize(
+    n = n(),
+    n_two = sum(y == "2"),
+    n_seven = sum(y == "7"),
+    prop_seven = mean(y_bin),
+    .by = split
+  )
+```
+
+###
+
+Both splits are nearly balanced: the training set holds `401` twos and `399` sevens (`prop_seven = 0.499` across $n = 800$), while the held-out test set holds `96` twos and `104` sevens (`prop_seven = 0.520` across $n = 200$).
+
+### Exercise 3
+
+In `mnist_27`, `x_1` measures the proportion of dark pixels in the upper-left quadrant of a digitized image and `x_2` measures the proportion in the lower-right quadrant. Replace the code in that chunk so that it summarizes `mnist_27$train` by outcome class `y`, reporting `n`, the mean and standard deviation of `x_1`, and the mean and standard deviation of `x_2`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-3
+#| echo: false
+learnr2::question(
+  "In mnist_27, x_1 measures the proportion of dark pixels in the upper-left quadrant of a digitized image and x_2 measures the proportion in the lower-right quadrant. Replace the code in that chunk so that it summarizes mnist_27$train by outcome class y, reporting n, the mean and standard deviation of x_1, and the mean and standard deviation of x_2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-3-answer
+#| echo: true
+mnist_27$train |>
+  as_tibble() |>
+  summarize(
+    n = n(),
+    mean_x1 = mean(x_1),
+    sd_x1 = sd(x_1),
+    mean_x2 = mean(x_2),
+    sd_x2 = sd(x_2),
+    .by = y
+  )
+```
+
+###
+
+Handwritten sevens carry much heavier upper-left ink on average than twos (`mean_x1 = 0.238` vs `0.136`), whereas average lower-right ink is nearly identical (`0.290` vs `0.287`) with noticeably wider spread among sevens (`sd_x2 = 0.104` vs `0.060`).
+
+### Exercise 4
+
+For observation $i$, boldface $\mathbf{x}_i = (x_{i1}, x_{i2})^\top$ denotes its observed predictor vector and $y_i$ its observed outcome. Replace the code in that chunk so that it adds row index `obs_id` and Euclidean distance `dist_centroid` $\sqrt{(x_{i1} - \bar{x}_1)^2 + (x_{i2} - \bar{x}_2)^2}$ from the overall training centroid in `mnist_27$train`, displaying `obs_id`, `y`, `x_1`, `x_2`, and `dist_centroid` for the first 6 images. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-4
+#| echo: false
+learnr2::question(
+  "For observation i, boldface x_i = (x_i1, x_i2)^T denotes its observed predictor vector and y_i its observed outcome. Replace the code in that chunk so that it adds row index obs_id and Euclidean distance dist_centroid from the overall training centroid in mnist_27$train, displaying obs_id, y, x_1, x_2, and dist_centroid for the first 6 images. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-4-answer
+#| echo: true
+mnist_27$train |>
+  as_tibble() |>
+  mutate(
+    obs_id = row_number(),
+    dist_centroid = sqrt((x_1 - mean(x_1))^2 + (x_2 - mean(x_2))^2)
+  ) |>
+  slice_head(n = 6) |>
+  select(obs_id, y, x_1, x_2, dist_centroid)
+```
+
+###
+
+Observation $i = 4$ is a `"2"` whose high upper-left ink (`x_1 = 0.273`, `x_2 = 0.336`, `dist_centroid = 0.0985`) looks numerically like a typical `"7"`, illustrating why overlapping feature distributions prevent any rule from achieving zero error.
+
+### Exercise 5
+
+Many R machine learning datasets store $\mathbf{X}$ directly as an $n \times p$ numeric matrix and $\mathbf{y}$ as a separate length-$n$ factor, just as `brca` stores $p = 30$ cell-nucleus predictors in `brca$x` and biopsy outcomes (`"B"` benign, `"M"` malignant) in `brca$y`. Replace the code in that chunk so that it combines `brca$x` and `brca$y` to summarize `n`, mean `radius_mean`, mean `texture_mean`, mean `concavity_mean`, and class proportion `prop` for each `diagnosis`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-5
+#| echo: false
+learnr2::question(
+  "Many R machine learning datasets store X directly as an n x p numeric matrix and y as a separate length-n factor, just as brca stores p = 30 cell-nucleus predictors in brca$x and biopsy outcomes (\"B\" benign, \"M\" malignant) in brca$y. Replace the code in that chunk so that it combines brca$x and brca$y to summarize n, mean radius_mean, mean texture_mean, mean concavity_mean, and class proportion prop for each diagnosis. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-5-answer
+#| echo: true
+as_tibble(brca$x) |>
+  mutate(diagnosis = brca$y) |>
+  summarize(
+    n = n(),
+    mean_radius = mean(radius_mean),
+    mean_texture = mean(texture_mean),
+    mean_concavity = mean(concavity_mean),
+    .by = diagnosis
+  ) |>
+  mutate(prop = n / sum(n))
+```
+
+###
+
+Across the $n = 569$ biopsies, `357` (`62.7%`) are benign and `212` (`37.3%`) are malignant, with malignant nuclei averaging larger radius (`17.5` vs `12.1`) and more than triple the concavity (`0.161` vs `0.0461`).
+
+### Exercise 6
+
+When outcome $Y$ is continuous, Chapter 26 calls the task *prediction*: the fitted model supplies a function $\hat{y}(\mathbf{x}) = f(x_1, \dots, x_p)$ whose discrepancy from the actual outcome $y$ is the *error* $y - \hat{y}(\mathbf{x})$. Replace the code in that chunk so that it fits a linear regression of continuous `oleic` acid percentage on `palmitic` and `linoleic` in `olive`, computes predicted values `y_hat` and `error` (`oleic - y_hat`), and displays `obs_id`, `region`, `oleic`, `y_hat`, and `error` for the first 6 olive oils. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-6
+#| echo: false
+learnr2::question(
+  "When outcome Y is continuous, Chapter 26 calls the task prediction: the fitted model supplies a function y_hat(x) = f(x_1, ..., x_p) whose discrepancy from the actual outcome y is the error y - y_hat(x). Replace the code in that chunk so that it fits a linear regression of continuous oleic acid percentage on palmitic and linoleic in olive, computes predicted values y_hat and error (oleic - y_hat), and displays obs_id, region, oleic, y_hat, and error for the first 6 olive oils. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-6-answer
+#| echo: true
+fit_olive <- lm(oleic ~ palmitic + linoleic, data = olive)
+
+olive |>
+  as_tibble() |>
+  mutate(
+    obs_id = row_number(),
+    y_hat = predict(fit_olive),
+    error = oleic - y_hat
+  ) |>
+  slice_head(n = 6) |>
+  select(obs_id, region, oleic, y_hat, error)
+```
+
+###
+
+For the first Southern Italian oil ($i = 1$), observed oleic acid is $y_1 = 78.2\%$ and $\hat{y}(\mathbf{x}_1) = 78.3\%$, leaving a tiny negative prediction error of $-0.0627$ percentage points, whereas oil $i = 6$ is overpredicted by $1.23$ percentage points (`error = -1.23`).
+
+### Exercise 7
+
+Summarize those continuous prediction errors $y_i - \hat{y}(\mathbf{x}_i)$ across all $n = 572$ observations in `olive` from the two-feature model (`palmitic` and `linoleic`), reporting `n`, `mean_error`, mean absolute error `mae`, root mean squared error `rmse`, `min_error`, and `max_error`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-7
+#| echo: false
+learnr2::question(
+  "Summarize those continuous prediction errors y_i - y_hat(x_i) across all n = 572 observations in olive from the two-feature model (palmitic and linoleic), reporting n, mean_error, mean absolute error mae, root mean squared error rmse, min_error, and max_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-7-answer
+#| echo: true
+fit_olive <- lm(oleic ~ palmitic + linoleic, data = olive)
+
+olive |>
+  as_tibble() |>
+  mutate(error = oleic - predict(fit_olive)) |>
+  summarize(
+    n = n(),
+    mean_error = mean(error),
+    mae = mean(abs(error)),
+    rmse = sqrt(mean(error^2)),
+    min_error = min(error),
+    max_error = max(error)
+  )
+```
+
+###
+
+Ordinary least squares forces `mean_error` to zero (`-3.10e-14`), so signed errors cancel out—requiring magnitude summaries like `mae = 0.501` and `rmse = 0.640` percentage points (spanning `min_error = -2.49` to `max_error = 1.73`) to gauge accuracy.
+
+### Exercise 8
+
+Chapter 26 notes that machine learning starts with one predictor, extends to two predictors, and scales toward richer predictor vectors $\mathbf{x} = (x_1, \dots, x_p)^\top$. Replace the code in that chunk so that it compares three linear models predicting `oleic` in `olive`—1 feature (`palmitic`), 2 features (`palmitic` and `linoleic`), and 5 features (`palmitic`, `linoleic`, `palmitoleic`, `stearic`, and `linolenic`)—reporting `model`, predictor count `p`, `rmse`, `mae`, and `r_squared`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-8
+#| echo: false
+learnr2::question(
+  "Chapter 26 notes that machine learning starts with one predictor, extends to two predictors, and scales toward richer predictor vectors x = (x_1, ..., x_p)^T. Replace the code in that chunk so that it compares three linear models predicting oleic in olive—1 feature (palmitic), 2 features (palmitic and linoleic), and 5 features (palmitic, linoleic, palmitoleic, stearic, and linolenic)—reporting model, predictor count p, rmse, mae, and r_squared. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-8-answer
+#| echo: true
+list(
+  "1 feature (palmitic)" = lm(oleic ~ palmitic, data = olive),
+  "2 features (+ linoleic)" = lm(oleic ~ palmitic + linoleic, data = olive),
+  "5 features (+ 3 minor acids)" = lm(
+    oleic ~ palmitic + linoleic + palmitoleic + stearic + linolenic,
+    data = olive
+  )
+) |>
+  imap_dfr(\(mod, label) {
+    err <- olive$oleic - predict(mod)
+    tibble(
+      model = label,
+      p = length(coef(mod)) - 1L,
+      rmse = sqrt(mean(err^2)),
+      mae = mean(abs(err)),
+      r_squared = summary(mod)$r.squared
+    )
+  })
+```
+
+###
+
+Expanding from $p = 1$ to $p = 2$ cuts `rmse` more than threefold from `2.22` to `0.640` (`r_squared` jumps from `0.701` to `0.975`), and adding three minor fatty acids ($p = 5$) halves `rmse` again to `0.312` (`r_squared = 0.994`).
+
+### Exercise 9
+
+Inspect a high-dimensional setting where $p > n$: `tissue_gene_expression` contains $n = 189$ biological samples, $p = 500$ gene-expression columns in matrix `x`, and $K = 7$ tissue classes in `y`. Replace the code in that chunk so that it summarizes `n` and the mean expression of the first two gene features (`MAML1` and `LHPP`) for each `tissue`, sorted from largest `n` to smallest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-9
+#| echo: false
+learnr2::question(
+  "Inspect a high-dimensional setting where p > n: tissue_gene_expression contains n = 189 biological samples, p = 500 gene-expression columns in matrix x, and K = 7 tissue classes in y. Replace the code in that chunk so that it summarizes n and the mean expression of the first two gene features (MAML1 and LHPP) for each tissue, sorted from largest n to smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-9-answer
+#| echo: true
+tibble(
+  tissue = tissue_gene_expression$y,
+  MAML1 = tissue_gene_expression$x[, "MAML1"],
+  LHPP = tissue_gene_expression$x[, "LHPP"]
+) |>
+  summarize(
+    n = n(),
+    mean_MAML1 = mean(MAML1),
+    mean_LHPP = mean(LHPP),
+    .by = tissue
+  ) |>
+  arrange(desc(n))
+```
+
+###
+
+Class sizes span from `39` kidney and `38` cerebellum samples down to just `6` placenta samples, while `LHPP` expression already separates hippocampus (`10.1`) from endometrium (`7.84`) and placenta (`7.99`).
+
+### Exercise 10
+
+Return to `mnist_27$train` and create a scatter plot of the $p = 2$ feature space mapping `x_1` to the x-axis, `x_2` to the y-axis, and digit outcome `y` (`"2"` vs `"7"`) to point color and shape. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-10
+#| echo: false
+learnr2::question(
+  "Return to mnist_27$train and create a scatter plot of the p = 2 feature space mapping x_1 to the x-axis, x_2 to the y-axis, and digit outcome y (\"2\" vs \"7\") to point color and shape. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-10-answer
+#| echo: true
+#| fig-alt: "Scatter plot of 800 training digit images in mnist_27 with upper-left quadrant ink x_1 on the horizontal axis and lower-right quadrant ink x_2 on the vertical axis, colored and shaped by digit 2 versus 7. Digit 2 images cluster toward lower x_1 values around 0.05 to 0.22 while digit 7 images dominate higher x_1 values above 0.20, with substantial overlap along a curved diagonal zone."
+mnist_27$train |>
+  as_tibble() |>
+  ggplot(aes(x = x_1, y = x_2, color = y, shape = y)) +
+  geom_point(alpha = 0.7)
+```
+
+###
+
+In predictor space $(X_1, X_2)$, sevens concentrate to the right (`x_1 > 0.20`) and twos to the left (`x_1 < 0.18`), yet a curved pocket of twos extends into moderate `x_1` and high `x_2` values where the two classes intermingle.
+
+### Exercise 11
+
+Improve the `train` feature-space plot for `mnist_27`. Overlay the two class centroids $(\bar{x}_{1k}, \bar{x}_{2k})$ as large outlined diamonds, format both axes as percentages of dark quadrant pixels, apply colorblind-safe colors, and add clear axis and legend labels, a title, a subtitle citing $n = 800$, $p = 2$, and $K = 2$, and a source caption naming `dslabs::mnist_27`. Use a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-11
+#| echo: false
+learnr2::question(
+  "Improve the mnist_27$train feature-space plot. Overlay the two class centroids as large outlined diamonds, format both axes as percentages of dark quadrant pixels, apply colorblind-safe colors, and add clear axis and legend labels, a title, a subtitle citing n = 800, p = 2, and K = 2, and a source caption naming dslabs::mnist_27. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-11-answer
+#| echo: true
+#| fig-alt: "Polished scatter plot of 800 MNIST training digits (401 twos and 399 sevens) across upper-left ink proportion X_1 and lower-right ink proportion X_2, with diamond centroids at (13.6%, 28.7%) for digit 2 and (23.8%, 29.0%) for digit 7. Although the horizontal gap between centroids exceeds 10 percentage points on X_1, the two clouds curve around one another so no straight line cleanly separates them."
+centroids_27 <- mnist_27$train |>
+  as_tibble() |>
+  summarize(x_1 = mean(x_1), x_2 = mean(x_2), .by = y)
+
+mnist_27$train |>
+  as_tibble() |>
+  ggplot(aes(x = x_1, y = x_2, color = y, fill = y)) +
+  geom_point(alpha = 0.55, size = 1.9) +
+  geom_point(
+    data = centroids_27,
+    shape = 23,
+    size = 4.8,
+    stroke = 1.1,
+    color = "black"
+  ) +
+  scale_x_continuous(labels = label_percent(accuracy = 1)) +
+  scale_y_continuous(labels = label_percent(accuracy = 1)) +
+  scale_color_manual(values = c("2" = "#0072B2", "7" = "#D55E00")) +
+  scale_fill_manual(values = c("2" = "#0072B2", "7" = "#D55E00")) +
+  theme_minimal() +
+  labs(
+    title = "Handwritten Digits 2 and 7 in Two-Feature Predictor Space",
+    subtitle = "n = 800 training images, p = 2 quadrant-ink features, K = 2 classes (diamonds mark class centroids)",
+    x = "Upper-Left Quadrant Dark Pixel Share (X1)",
+    y = "Lower-Right Quadrant Dark Pixel Share (X2)",
+    color = "Digit (Y)",
+    fill = "Digit (Y)",
+    caption = "Source: MNIST 2-vs-7 benchmark subset, dslabs::mnist_27"
+  )
+```
+
+###
+
+Plotting the class centroids `(13.6%, 28.7%)` for `"2"` and `(23.8%, 29.0%)` for `"7"` makes clear why `x_1` carries most of the linear separation while curved local variation in `x_2` motivates flexible classification algorithms.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Map outcomes, feature matrices, and continuous prediction errors
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: outcomes-features-and-matrix-notation-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Map outcomes, feature matrices, and continuous prediction errors In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e3 (HEAD -> main, origin/main) Map outcomes, feature matrices, and continuous prediction errors
+18c4d90 Initial commit
+```
+
+###
+
+With matrix notation $(\mathbf{X}, \mathbf{y})$ and continuous prediction error $y - \hat{y}(\mathbf{x})$ established, we now formalize categorical *classification*, decision rules, and the vocabulary bridging statistics and machine learning.
+
+## Decision rules, cutoffs, and learning paradigms
+
+For categorical outcomes, an algorithm outputs class scores $f_k(\mathbf{x})$ and predicts $\hat{y}(\mathbf{x}) = \arg\max_{k \in \{1, \dots, K\}} f_k(\mathbf{x})$, simplifying in binary classification ($K = 2$) to a cutoff rule $\hat{p}(\mathbf{x}) > c$. In machine learning language, *model* refers to the fitted prediction object, *algorithm* encompasses both the estimation routine and overall prediction strategy, and *supervised* learning (with observed outcomes $y_i$) contrasts with *unsupervised* learning (uncovering structure in $\mathbf{X}$ alone).
+
+### Exercise 1
+
+In statistics, logistic regression is a generalized linear model with parameters $(\beta_0, \beta_1, \beta_2)$, whereas in machine learning practitioners also speak of "the logistic regression algorithm" whose fitted object produces probability scores $\hat{p}(\mathbf{x})$. Start a new chunk in `analysis.qmd` that fits a binomial logistic regression predicting `y == "7"` from `x_1` and `x_2` on `mnist_27$train` and displays its tidy parameter table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-1
+#| echo: false
+learnr2::question(
+  "In statistics, logistic regression is a generalized linear model with parameters (beta_0, beta_1, beta_2), whereas in machine learning practitioners also speak of \"the logistic regression algorithm\" whose fitted object produces probability scores p_hat(x). Start a new chunk in analysis.qmd that fits a binomial logistic regression predicting y == \"7\" from x_1 and x_2 on mnist_27$train and displays its tidy parameter table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-1-answer
+#| echo: true
+fit_glm <- glm(y == "7" ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+tidy(fit_glm)
+```
+
+###
+
+Upper-left ink strongly raises the log-odds of `"7"` ($\hat{\beta}_1 = 24.9$, $p = 2.30 \times 10^{-46}$), while lower-right ink lowers the log-odds once `x_1` is held fixed ($\hat{\beta}_2 = -8.33$, $p = 3.74 \times 10^{-12}$), defining a fitted score function $\hat{p}(\mathbf{x})$ for any new image.
+
+### Exercise 2
+
+Apply that fitted logistic regression model to the unseen test set `mnist_27$test` ($n = 200$) to compute estimated probabilities `p_hat` $\hat{p}(\mathbf{x}_i)$, convert them into class predictions `y_hat` using cutoff $c = 0.5$ (`"7"` when `p_hat > 0.5` and `"2"` otherwise), mark `correct` (`y_hat == y`), and display the first 8 test observations. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-2
+#| echo: false
+learnr2::question(
+  "Apply that fitted logistic regression model to the unseen test set mnist_27$test (n = 200) to compute estimated probabilities p_hat, convert them into class predictions y_hat using cutoff c = 0.5 (\"7\" when p_hat > 0.5 and \"2\" otherwise), mark correct (y_hat == y), and display the first 8 test observations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-2-answer
+#| echo: true
+fit_glm <- glm(y == "7" ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+
+mnist_27$test |>
+  as_tibble() |>
+  mutate(
+    p_hat = predict(fit_glm, newdata = mnist_27$test, type = "response"),
+    y_hat = factor(if_else(p_hat > 0.5, "7", "2"), levels = c("2", "7")),
+    correct = y_hat == y
+  ) |>
+  slice_head(n = 8)
+```
+
+###
+
+Unlike continuous prediction where errors take real values, each classification prediction is either *correct* or *incorrect*: `5` of the first `8` test digits are classified accurately, while rows `5`, `7`, and `8` sit on the wrong side of the `0.5` cutoff (`p_hat` values `0.228`, `0.354`, and `0.655`).
+
+### Exercise 3
+
+Summarize the $c = 0.5$ logistic regression decision rule across all `200` observations in `mnist_27$test`, reporting `n`, overall `accuracy` (proportion correct), `error_rate` (proportion incorrect), `recall_7` (proportion of actual `"7"`s predicted as `"7"`), and `recall_2` (proportion of actual `"2"`s predicted as `"2"`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-3
+#| echo: false
+learnr2::question(
+  "Summarize the c = 0.5 logistic regression decision rule across all 200 observations in mnist_27$test, reporting n, overall accuracy (proportion correct), error_rate (proportion incorrect), recall_7 (proportion of actual \"7\"s predicted as \"7\"), and recall_2 (proportion of actual \"2\"s predicted as \"2\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-3-answer
+#| echo: true
+fit_glm <- glm(y == "7" ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+
+mnist_27$test |>
+  as_tibble() |>
+  mutate(
+    p_hat = predict(fit_glm, newdata = mnist_27$test, type = "response"),
+    y_hat = if_else(p_hat > 0.5, "7", "2")
+  ) |>
+  summarize(
+    n = n(),
+    accuracy = mean(y_hat == y),
+    error_rate = mean(y_hat != y),
+    recall_7 = mean(y_hat[y == "7"] == "7"),
+    recall_2 = mean(y_hat[y == "2"] == "2")
+  )
+```
+
+###
+
+At cutoff $c = 0.5$, logistic regression achieves `77.5%` test accuracy (`155 / 200` correct, `error_rate = 0.225`), balancing class-`"7"` recall (`77.9%`, or `81 / 104`) and class-`"2"` recall (`77.1%`, or `74 / 96`).
+
+### Exercise 4
+
+Exercise 3 of Chapter 26 highlights the binary decision rule that predicts class 1 when $\hat{p}(\mathbf{x}) > c$ and class 0 otherwise, where $c$ is the *cutoff* (or threshold). Replace the code in that chunk so that it evaluates cutoffs `0.2`, `0.35`, `0.5`, `0.65`, and `0.8` on `mnist_27$test`, reporting `cutoff`, number of predicted sevens `pred_7`, overall `accuracy`, `recall_7`, and `recall_2`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-4
+#| echo: false
+learnr2::question(
+  "Exercise 3 of Chapter 26 highlights the binary decision rule that predicts class 1 when p_hat(x) > c and class 0 otherwise, where c is the cutoff (or threshold). Replace the code in that chunk so that it evaluates cutoffs 0.2, 0.35, 0.5, 0.65, and 0.8 on mnist_27$test, reporting cutoff, number of predicted sevens pred_7, overall accuracy, recall_7, and recall_2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-4-answer
+#| echo: true
+fit_glm <- glm(y == "7" ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+p_hat_test <- predict(fit_glm, newdata = mnist_27$test, type = "response")
+
+tibble(cutoff = c(0.2, 0.35, 0.5, 0.65, 0.8)) |>
+  rowwise() |>
+  mutate(
+    pred_7 = sum(p_hat_test > cutoff),
+    accuracy = mean(if_else(p_hat_test > cutoff, "7", "2") == mnist_27$test$y),
+    recall_7 = mean(p_hat_test[mnist_27$test$y == "7"] > cutoff),
+    recall_2 = mean(p_hat_test[mnist_27$test$y == "2"] <= cutoff)
+  ) |>
+  ungroup()
+```
+
+###
+
+Lowering the cutoff to $c = 0.2$ catches `92.3%` of actual `"7"`s (`pred_7 = 137`) at the cost of misclassifying nearly half of `"2"`s (`recall_2 = 0.573`), whereas raising $c$ to `0.8` protects `"2"`s (`recall_2 = 0.958`) while missing half of `"7"`s (`recall_7 = 0.490`), with overall accuracy peaking at $c = 0.5$ (`0.775`).
+
+### Exercise 5
+
+From the machine learning perspective, logistic regression and $k$-nearest neighbors are simply two *prediction methods* (or *algorithms*) trained on $(\mathbf{X}_{\text{train}}, \mathbf{y}_{\text{train}})$ to map new feature vectors $\mathbf{x}$ to predictions $\hat{y}(\mathbf{x})$. Replace the code in that chunk so that it trains both logistic regression and a 15-nearest neighbors classifier on `mnist_27$train` and compares their $c = 0.5$ classification accuracy across `train` and `test` splits. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-5
+#| echo: false
+learnr2::question(
+  "From the machine learning perspective, logistic regression and k-nearest neighbors are simply two prediction methods (or algorithms) trained on (X_train, y_train) to map new feature vectors x to predictions y_hat(x). Replace the code in that chunk so that it trains both logistic regression and a 15-nearest neighbors classifier on mnist_27$train and compares their c = 0.5 classification accuracy across train and test splits. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-5-answer
+#| echo: true
+fit_glm <- glm(y == "7" ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+fit_knn <- knn3(y ~ x_1 + x_2, data = mnist_27$train, k = 15)
+
+score_split <- function(df) {
+  p_glm <- predict(fit_glm, newdata = df, type = "response")
+  p_knn <- predict(fit_knn, newdata = df, type = "prob")[, "7"]
+  c(
+    glm = mean(if_else(p_glm > 0.5, "7", "2") == df$y),
+    knn = mean(if_else(p_knn > 0.5, "7", "2") == df$y)
+  )
+}
+
+tr_acc <- score_split(mnist_27$train)
+te_acc <- score_split(mnist_27$test)
+
+tibble(
+  algorithm = c("Logistic regression", "15-nearest neighbors"),
+  train_accuracy = unname(tr_acc),
+  test_accuracy = unname(te_acc)
+)
+```
+
+###
+
+Replacing the straight linear boundary of logistic regression with local 15-nearest neighbors lifts training accuracy from `78.5%` to `83.2%` and held-out test accuracy from `77.5%` to `83.0%` (`166 / 200` correct).
+
+### Exercise 6
+
+For $K > 2$ classes, a classification model outputs one score $f_k(\mathbf{x})$ per class $k \in \{1, \dots, K\}$ and predicts $\hat{y}(\mathbf{x}) = \arg\max_{k \in \{1, \dots, K\}} f_k(\mathbf{x})$. Replace the code in that chunk so that it fits an 11-nearest neighbors classifier predicting `region` ($K = 3$) from the $p = 8$ fatty-acid features in `olive` (excluding `area`), computes class scores `Northern Italy`, `Sardinia`, and `Southern Italy` alongside argmax prediction `predicted` and `correct`, and displays rows `1`, `2`, `325`, `326`, `425`, and `426`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-6
+#| echo: false
+learnr2::question(
+  "For K > 2 classes, a classification model outputs one score f_k(x) per class k in {1, ..., K} and predicts y_hat(x) = argmax_k f_k(x). Replace the code in that chunk so that it fits an 11-nearest neighbors classifier predicting region (K = 3) from the p = 8 fatty-acid features in olive (excluding area), computes class scores Northern Italy, Sardinia, and Southern Italy alongside argmax prediction predicted and correct, and displays rows 1, 2, 325, 326, 425, and 426. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-6-answer
+#| echo: true
+olive_x <- olive |> select(-area)
+fit_olive_knn <- knn3(region ~ ., data = olive_x, k = 11)
+probs_olive <- predict(fit_olive_knn, newdata = olive_x, type = "prob")
+best_k <- max.col(probs_olive, ties.method = "first")
+
+as_tibble(probs_olive) |>
+  mutate(
+    obs_id = row_number(),
+    actual = olive$region,
+    predicted = factor(colnames(probs_olive)[best_k], levels = levels(olive$region)),
+    correct = actual == predicted
+  ) |>
+  slice(c(1, 2, 325, 326, 425, 426))
+```
+
+###
+
+Each row's three scores $(f_1(\mathbf{x}), f_2(\mathbf{x}), f_3(\mathbf{x}))$ sum to `1.00`: Sardinian oils `325–326` and Northern Italian oils `425–426` receive unanimous `1.00` scores for their true class, whereas borderline oils `1–2` split `6 / 11` (`0.545`) for Northern Italy vs `5 / 11` (`0.455`) for Southern Italy and get misclassified by $\arg\max$.
+
+### Exercise 7
+
+Summarize the multi-class $\arg\max$ predictions of that 11-nearest neighbors classifier across all `572` oils in `olive` by `actual` region, reporting `n`, `n_correct`, and per-region `accuracy`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-7
+#| echo: false
+learnr2::question(
+  "Summarize the multi-class argmax predictions of that 11-nearest neighbors classifier across all 572 oils in olive by actual region, reporting n, n_correct, and per-region accuracy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-7-answer
+#| echo: true
+olive_x <- olive |> select(-area)
+fit_olive_knn <- knn3(region ~ ., data = olive_x, k = 11)
+probs_olive <- predict(fit_olive_knn, newdata = olive_x, type = "prob")
+best_k <- max.col(probs_olive, ties.method = "first")
+
+tibble(
+  actual = olive$region,
+  predicted = factor(colnames(probs_olive)[best_k], levels = levels(olive$region))
+) |>
+  summarize(
+    n = n(),
+    n_correct = sum(actual == predicted),
+    accuracy = mean(actual == predicted),
+    .by = actual
+  )
+```
+
+###
+
+The 8 fatty-acid features separate the $K = 3$ Italian macro-regions with `96.2%` overall accuracy (`550 / 572`), reaching `100%` (`98 / 98`) in Sardinia, `95.7%` (`309 / 323`) in Southern Italy, and `94.7%` (`143 / 151`) in Northern Italy.
+
+### Exercise 8
+
+In *unsupervised* learning, no outcome vector $\mathbf{y}$ is given to the algorithm, so the goal is to uncover group or geometric structure inside the predictor matrix $\mathbf{X}$ alone. Replace the code in that chunk so that it standardizes the 30 columns of `brca$x`, runs 2-means clustering with random seed `1` and `25` random starts on the standardized matrix without using `brca$y`, and cross-tabulates true `diagnosis` (`brca$y`) across unsupervised `cluster` (`1` and `2`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-8
+#| echo: false
+learnr2::question(
+  "In unsupervised learning, no outcome vector y is given to the algorithm, so the goal is to uncover group or geometric structure inside the predictor matrix X alone. Replace the code in that chunk so that it standardizes the 30 columns of brca$x, runs 2-means clustering with random seed 1 and 25 random starts on the standardized matrix without using brca$y, and cross-tabulates true diagnosis (brca$y) across unsupervised cluster (1 and 2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-8-answer
+#| echo: true
+set.seed(1)
+brca_scaled <- scale(brca$x)
+km_brca <- kmeans(brca_scaled, centers = 2, nstart = 25)
+
+tibble(
+  diagnosis = brca$y,
+  cluster = km_brca$cluster
+) |>
+  count(diagnosis, cluster) |>
+  pivot_wider(names_from = cluster, values_from = n, values_fill = 0)
+```
+
+###
+
+Even without ever seeing biopsy labels, 2-means clustering on the 30 standardized nucleus predictors groups `343` of `357` benign biopsies into cluster `2` and `175` of `212` malignant biopsies into cluster `1`.
+
+### Exercise 9
+
+Compare that unsupervised 2-means partition (using all 30 standardized predictors and mapping each cluster after the fact to its majority diagnosis) against a *supervised* binomial logistic regression trained with known labels `brca$y` on just three standardized features (`radius_mean`, `texture_mean`, and `concavity_mean`) at cutoff $c = 0.5$, reporting `paradigm`, `features_used`, `n_correct`, and `accuracy`. Keep random seed `1` with `25` starts. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-9
+#| echo: false
+learnr2::question(
+  "Compare that unsupervised 2-means partition (using all 30 standardized predictors and mapping each cluster after the fact to its majority diagnosis) against a supervised binomial logistic regression trained with known labels brca$y on just three standardized features (radius_mean, texture_mean, and concavity_mean) at cutoff c = 0.5, reporting paradigm, features_used, n_correct, and accuracy. Keep random seed 1 with 25 starts. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-9-answer
+#| echo: true
+set.seed(1)
+brca_scaled <- scale(brca$x)
+km_brca <- kmeans(brca_scaled, centers = 2, nstart = 25)
+
+unsup_df <- tibble(diagnosis = brca$y, cluster = km_brca$cluster)
+maj_map <- unsup_df |>
+  summarize(maj = if_else(mean(diagnosis == "M") > 0.5, "M", "B"), .by = cluster)
+unsup_pred <- unsup_df |> left_join(maj_map, by = "cluster") |> pull(maj)
+
+sup_df <- as_tibble(brca_scaled) |> mutate(diagnosis = brca$y)
+fit_sup <- glm(
+  diagnosis == "M" ~ radius_mean + texture_mean + concavity_mean,
+  data = sup_df,
+  family = binomial
+)
+sup_pred <- if_else(predict(fit_sup, type = "response") > 0.5, "M", "B")
+
+tibble(
+  paradigm = c("Unsupervised (2-means)", "Supervised (logistic regression)"),
+  features_used = c(30L, 3L),
+  n_correct = c(sum(unsup_pred == brca$y), sum(sup_pred == brca$y)),
+  accuracy = c(mean(unsup_pred == brca$y), mean(sup_pred == brca$y))
+)
+```
+
+###
+
+Unsupervised clustering cannot even assign `"B"` or `"M"` names without an external check (`518 / 569 = 91.0%` after post-hoc alignment across 30 features), whereas supervised learning directly targets observed outcomes $y_i$ to reach `92.1%` (`524 / 569`) using only `3` features.
+
+### Exercise 10
+
+In `mnist_27`, the `true_p` grid stores the true conditional probability $p(\mathbf{x}) = \Pr(Y = 7 \mid X_1 = x_1, X_2 = x_2)$ across `15,625` `(x_1, x_2)` pairs. Replace the code in that chunk so that it plots `true_p` from `mnist_27` as a raster heatmap with `x_1` on the x-axis, `x_2` on the y-axis, fill mapped to `p` clamped to `[0, 1]`, and a contour curve marking the optimal $c = 0.5$ Bayes decision boundary. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-10
+#| echo: false
+learnr2::question(
+  "In mnist_27, the grid mnist_27$true_p stores the true conditional probability p(x) = Pr(Y = 7 | X_1 = x_1, X_2 = x_2) across 15,625 (x_1, x_2) pairs. Replace the code in that chunk so that it plots mnist_27$true_p as a raster heatmap with x_1 on the x-axis, x_2 on the y-axis, fill mapped to p clamped to [0, 1], and a contour curve marking the optimal c = 0.5 Bayes decision boundary. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-10-answer
+#| echo: true
+#| fig-alt: "Raster heatmap of the true conditional probability surface p(x) across 15,625 grid points in mnist_27$true_p, with a black contour curve tracing the optimal p = 0.5 Bayes decision boundary. The boundary bends sharply upward and hooks left near low x_2 values, separating a curved pocket of digit-2 probability in the upper-left middle from high digit-7 probability along the bottom and right."
+mnist_27$true_p |>
+  as_tibble() |>
+  mutate(p_clamped = pmin(pmax(p, 0), 1)) |>
+  ggplot(aes(x = x_1, y = x_2)) +
+  geom_raster(aes(fill = p_clamped)) +
+  geom_contour(aes(z = p), breaks = 0.5, color = "black", linewidth = 0.9)
+```
+
+###
+
+The true $p(\mathbf{x}) = 0.5$ decision boundary bends sharply rather than running in a straight line, explaining why linear logistic regression (`77.5%` test accuracy) underperforms local 15-nearest neighbors (`83.0%`).
+
+### Exercise 11
+
+Improve the `true_p` decision-boundary plot for `mnist_27`. Overlay both the curved true $p(\mathbf{x}) = 0.5$ boundary (solid black curve) and the straight logistic regression $\hat{p}(\mathbf{x}) = 0.5$ boundary (dashed dark-red line computed from the `train` binomial fit in `mnist_27`), apply a diverging probability fill scale centered at `0.5`, format axes and legend as percentages, and add an informative title, subtitle comparing linear (`77.5%`) and 15-NN (`83.0%`) test accuracy, and source caption. Use a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-11
+#| echo: false
+learnr2::question(
+  "Improve the mnist_27$true_p decision-boundary plot. Overlay both the curved true p(x) = 0.5 boundary (solid black curve) and the straight logistic regression p_hat(x) = 0.5 boundary (dashed dark-red line computed from the mnist_27$train binomial fit), apply a diverging probability fill scale centered at 0.5, format axes and legend as percentages, and add an informative title, subtitle comparing linear (77.5%) and 15-NN (83.0%) test accuracy, and source caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-11-answer
+#| echo: true
+#| fig-alt: "Publication-quality probability surface of Pr(Y = 7 | X_1, X_2) across the mnist_27 predictor grid using a blue-white-orange diverging palette centered at 50%, comparing the curved solid black Bayes boundary against the dashed dark-red linear logistic regression boundary (x_2 = -0.270 + 2.99 * x_1). The straight logistic line cuts across the curved pocket near x_1 = 0.10 to 0.22 and misses sevens with low x_1 and low x_2, accounting for the jump from 77.5% linear test accuracy to 83.0% with 15-nearest neighbors."
+fit_glm <- glm(y == "7" ~ x_1 + x_2, data = mnist_27$train, family = binomial)
+b_glm <- coef(fit_glm)
+
+mnist_27$true_p |>
+  as_tibble() |>
+  mutate(p_clamped = pmin(pmax(p, 0), 1)) |>
+  ggplot(aes(x = x_1, y = x_2)) +
+  geom_raster(aes(fill = p_clamped)) +
+  geom_contour(aes(z = p), breaks = 0.5, color = "black", linewidth = 1.0) +
+  geom_abline(
+    intercept = -b_glm[1] / b_glm[3],
+    slope = -b_glm[2] / b_glm[3],
+    linetype = "dashed",
+    linewidth = 0.95,
+    color = "#8B0000"
+  ) +
+  scale_x_continuous(labels = label_percent(accuracy = 1), expand = c(0, 0)) +
+  scale_y_continuous(labels = label_percent(accuracy = 1), expand = c(0, 0)) +
+  scale_fill_gradient2(
+    low = "#0072B2",
+    mid = "#F7F7F7",
+    high = "#D55E00",
+    midpoint = 0.5,
+    limits = c(0, 1),
+    labels = label_percent(accuracy = 1)
+  ) +
+  theme_minimal() +
+  labs(
+    title = "True Conditional Probability Surface and c = 0.5 Decision Boundaries",
+    subtitle = "Solid black: nonlinear Bayes boundary | Dashed red: logistic regression (77.5% test accuracy vs. 83.0% for 15-NN)",
+    x = "Upper-Left Quadrant Dark Pixel Share (X1)",
+    y = "Lower-Right Quadrant Dark Pixel Share (X2)",
+    fill = "Pr(Y = 7 | X)",
+    caption = "Source: Oracle conditional probability surface, dslabs::mnist_27$true_p"
+  )
+```
+
+###
+
+Because logistic regression constrains $\hat{p}(\mathbf{x}) = 0.5$ to the straight line $x_2 = -0.270 + 2.99 x_1$, it systematically misclassifies sevens in the bottom-left corner (`x_1 < 0.12`, `x_2 < 0.10`) that nonlinear algorithms capture.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare classification decision rules and learning paradigms
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: decision-rules-cutoffs-and-learning-paradigms-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare classification decision rules and learning paradigms In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c81b4d7 (HEAD -> main, origin/main) Compare classification decision rules and learning paradigms
+a4c91e3 Map outcomes, feature matrices, and continuous prediction errors
+18c4d90 Initial commit
+```
+
+###
+
+Every machine learning chapter ahead builds directly on this foundation: next we formalize evaluation metrics beyond overall accuracy, smooth conditional expectations $\hat{p}(\mathbf{x})$, and use cross-validation to select tuning parameters.
+
+## Summary
+
+This tutorial covered [Chapter 26: Notation and Terminology](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/notation-and-terminology.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to organize datasets into $n \times p$ feature matrices $\mathbf{X}$ and outcome vectors $\mathbf{y}$, evaluate continuous prediction errors $y_i - \hat{y}(\mathbf{x}_i)$, construct binary cutoff ($\hat{p}(\mathbf{x}) > c$) and multi-class $\arg\max$ decision rules, and distinguish supervised prediction algorithms from unsupervised clustering.
+
+For a rigorous treatment of statistical learning notation, Bayes error rates, and the trade-off between parametric and flexible decision boundaries, read Chapter 2 of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani. To explore how hundreds of supervised models share a consistent training and prediction workflow in R, consult Max Kuhn's [**caret** package documentation](https://topepo.github.io/caret/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/notation-and-terminology/blob/main/analysis.qmd`.
+
+###
+
+Your completed report spans five benchmark feature matrices, continuous fatty-acid prediction errors, multi-class `olive` classification, unsupervised `brca` clustering, and Bayes decision boundaries on `mnist_27`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/notation-and-terminology/`.
+
+###
+
+Whether a problem calls for predicting a continuous measurement or choosing among $K$ classes, separating training data $(\mathbf{X}_{\text{train}}, \mathbf{y}_{\text{train}})$ from held-out test evaluation keeps every algorithm honest.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "notation-and-terminology")
+```

@@ -1,0 +1,1288 @@
+---
+title: "Bootstrap"
+subtitle: "Nonparametric bootstrap resampling, standard errors, and percentile confidence intervals for medians, quantiles, and skewed distributions."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 14
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 14: Bootstrap](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/bootstrap.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn why Central Limit Theorem intervals built for sample averages fail on sample medians of skewed populations, how nonparametric bootstrap resampling approximates a statistic's sampling distribution from a single sample, and how to construct bootstrap standard errors and percentile confidence intervals for medians, quantiles, and income ratios.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `bootstrap`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Bootstrap"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named bootstrap. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Bootstrap\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+The Central Limit Theorem describes the sampling distribution of sample averages, not medians or upper quantiles. When we care about a non-mean summary statistic and do not know the population distribution, the *bootstrap* treats the observed sample as a stand-in for the population and draws repeated resamples with replacement.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+We combine the chapter's simulated household-income and normal-quantile experiments with real 2010 national income data from `gapminder` in **dslabs**, formatting currency axes cleanly with **scales**.
+
+## Bootstrapping median income
+
+Household income distributions have long right tails, making the population median $m$ a more representative summary of a typical household than the mean. This section follows Chapter 14's median-income experiment to show why a naive Central Limit Theorem formula misfires for $m$ and how resampling with replacement from one sample recovers accurate uncertainty estimates.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that sets random seed `1995`, simulates a population vector `income` of `100,000` observations equal to $10$ raised to normal draws with mean $\log_{10}(45000)$ and standard deviation $\log_{10}(3)$, and summarizes the population size `n`, `pop_median`, `pop_mean`, `pop_sd`, and interquartile range `pop_iqr`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that sets random seed 1995, simulates a population vector income of 100,000 observations equal to 10 raised to normal draws with mean log10(45000) and standard deviation log10(3), and summarizes the population size n, pop_median, pop_mean, pop_sd, and interquartile range pop_iqr. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-1-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+
+tibble(
+  n = length(income),
+  pop_median = median(income),
+  pop_mean = mean(income),
+  pop_sd = sd(income),
+  pop_iqr = IQR(income)
+)
+```
+
+###
+
+Exponentiating normal draws creates a strongly right-skewed log-normal population: the true population median is `\$44,767`, whereas high-earning outliers pull the population mean nearly twice as high to `\$82,234` with a standard deviation of `\$128,188`.
+
+### Exercise 2
+
+Suppose we cannot observe all `100,000` households and instead draw a single random sample `x` of `N = 100` incomes right after generating `income` with random seed `1995`. Replace the code in that chunk so that it summarizes `N`, `pop_median`, the sample median `sample_median` ($M$), `sample_mean`, `sample_sd`, and the estimation error `sample_median - pop_median`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-2
+#| echo: false
+learnr2::question(
+  "Suppose we cannot observe all 100,000 households and instead draw a single random sample x of N = 100 incomes right after generating income with random seed 1995. Replace the code in that chunk so that it summarizes N, pop_median, the sample median sample_median (M), sample_mean, sample_sd, and the estimation error sample_median - pop_median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-2-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+x <- sample(income, N)
+
+tibble(
+  N = length(x),
+  pop_median = median(income),
+  sample_median = median(x),
+  sample_mean = mean(x),
+  sample_sd = sd(x),
+  error = median(x) - median(income)
+)
+```
+
+###
+
+Our single sample of `100` households yields a sample median $M = \text{\$43,047}$, missing the true population median (`\$44,767`) by `-\$1,720`, while extreme upper-tail incomes in `x` inflate `sample_sd` to `\$208,937`.
+
+### Exercise 3
+
+Evaluate what happens if you plug the sample mean's Central Limit Theorem standard error $s / \sqrt{N}$ into a 95% confidence interval around the sample median $M \pm 1.96 s / \sqrt{N}$. Replace the code in that chunk so that it computes `pop_median`, `sample_median`, `se_clt`, `clt_lower`, `clt_upper`, and `clt_width` for `x`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-3
+#| echo: false
+learnr2::question(
+  "Evaluate what happens if you plug the sample mean's Central Limit Theorem standard error s / sqrt(N) into a 95% confidence interval around the sample median M +/- 1.96 s / sqrt(N). Replace the code in that chunk so that it computes pop_median, sample_median, se_clt, clt_lower, clt_upper, and clt_width for x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-3-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+x <- sample(income, N)
+
+tibble(
+  pop_median = median(income),
+  sample_median = median(x),
+  se_clt = sd(x) / sqrt(N),
+  clt_lower = median(x) - qnorm(0.975) * sd(x) / sqrt(N),
+  clt_upper = median(x) + qnorm(0.975) * sd(x) / sqrt(N),
+  clt_width = 2 * qnorm(0.975) * sd(x) / sqrt(N)
+)
+```
+
+###
+
+Because `sd(x)` reacts strongly to top-earner outliers that barely move the median, `se_clt` explodes to `\$20,894` and produces an uninformative interval of `(\$2,097, \$83,998)` spanning `\$81,902`.
+
+### Exercise 4
+
+Because we simulated `income`, we can run an oracle Monte Carlo simulation to inspect the actual sampling distribution of $M$. After generating `income` with random seed `1995`, set random seed `1`, draw `2,000` independent samples of size `N = 100` without replacement from `income` to compute their medians `m`, and summarize `pop_median`, `mc_mean`, `mc_se`, the 2.5th and 97.5th percentiles (`mc_lower` and `mc_upper`), and `mc_width`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-4
+#| echo: false
+learnr2::question(
+  "Because we simulated income, we can run an oracle Monte Carlo simulation to inspect the actual sampling distribution of M. After generating income with random seed 1995, set random seed 1, draw 2,000 independent samples of size N = 100 without replacement from income to compute their medians m, and summarize pop_median, mc_mean, mc_se, the 2.5th and 97.5th percentiles (mc_lower and mc_upper), and mc_width. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-4-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+
+set.seed(1)
+m <- replicate(2000, median(sample(income, N)))
+
+tibble(
+  pop_median = median(income),
+  mc_mean = mean(m),
+  mc_se = sd(m),
+  mc_lower = unname(quantile(m, 0.025)),
+  mc_upper = unname(quantile(m, 0.975)),
+  mc_width = unname(quantile(m, 0.975) - quantile(m, 0.025))
+)
+```
+
+###
+
+Across `2,000` true samples of size `100`, the sample median averages `\$44,947` with a true standard error of only `\$6,110`—less than a third of `se_clt` (`\$20,894`)—and its central 95% interval `(\$34,138, \$57,627)` is `\$23,489` wide.
+
+### Exercise 5
+
+Check whether the sampling distribution of `m` is approximately normal even though $s / \sqrt{N}$ gave the wrong standard error. Replace the code in that chunk so that it compares the `0.025`, `0.25`, `0.50`, `0.75`, and `0.975` quantiles of `m` (`mc_quantile`) against normal quantiles matched to the average and standard deviation of `m` (`normal_approx`), alongside the proportion of standardized values within $\pm 1.96$ (`prop_within_196`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-5
+#| echo: false
+learnr2::question(
+  "Check whether the sampling distribution of m is approximately normal even though s / sqrt(N) gave the wrong standard error. Replace the code in that chunk so that it compares the 0.025, 0.25, 0.50, 0.75, and 0.975 quantiles of m (mc_quantile) against normal quantiles matched to the average and standard deviation of m (normal_approx), alongside the proportion of standardized values within +/- 1.96 (prop_within_196). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-5-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+
+set.seed(1)
+m <- replicate(2000, median(sample(income, N)))
+z_m <- (m - mean(m)) / sd(m)
+
+tibble(
+  prob = c(0.025, 0.25, 0.50, 0.75, 0.975),
+  mc_quantile = unname(quantile(m, c(0.025, 0.25, 0.50, 0.75, 0.975))),
+  normal_approx = qnorm(c(0.025, 0.25, 0.50, 0.75, 0.975), mean = mean(m), sd = sd(m)),
+  prop_within_196 = mean(abs(z_m) <= 1.96)
+)
+```
+
+###
+
+Sample medians at $N = 100$ are nearly normal (`95.6%` fall within $\pm 1.96$ standard deviations, with slight right asymmetry at the tails: `\$34,138` and `\$57,627` versus `\$32,971` and `\$56,922`), proving the failure of the naive formula came from using the mean's standard error rather than the median's.
+
+### Exercise 6
+
+Now apply the *bootstrap* using only our single observed sample `x` (drawn after generating `income` with random seed `1995`). Set random seed `1`, draw `2,000` bootstrap samples `x_star` of size `N = 100` **with replacement** from `x`, record each resampled median in `m_star`, and summarize `sample_median`, `boot_mean`, `boot_se`, the 2.5th and 97.5th bootstrap percentiles (`boot_lower` and `boot_upper`), and `boot_width`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-6
+#| echo: false
+learnr2::question(
+  "Now apply the bootstrap using only our single observed sample x (drawn after generating income with random seed 1995). Set random seed 1, draw 2,000 bootstrap samples x_star of size N = 100 with replacement from x, record each resampled median in m_star, and summarize sample_median, boot_mean, boot_se, the 2.5th and 97.5th bootstrap percentiles (boot_lower and boot_upper), and boot_width. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-6-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+x <- sample(income, N)
+
+set.seed(1)
+m_star <- replicate(2000, median(sample(x, N, replace = TRUE)))
+
+tibble(
+  sample_median = median(x),
+  boot_mean = mean(m_star),
+  boot_se = sd(m_star),
+  boot_lower = unname(quantile(m_star, 0.025)),
+  boot_upper = unname(quantile(m_star, 0.975)),
+  boot_width = unname(quantile(m_star, 0.975) - quantile(m_star, 0.025))
+)
+```
+
+###
+
+Without touching `income` again, resampling `x` with replacement centers near the observed sample median (`boot_mean = \$43,279` vs `sample_median = \$43,047`) and yields `boot_se = \$4,416` with a 95% bootstrap percentile interval of `(\$31,360, \$51,124)`.
+
+### Exercise 7
+
+Place all four interval constructions side by side in a single comparison table: `"Oracle Monte Carlo"`, `"Bootstrap percentile"`, `"Bootstrap normal SE"` ($M \pm 1.96 \times \text{SE}_{\text{boot}}$), and `"Naive CLT"`. Replace the code in that chunk so that it reports `method`, `se`, `lower`, `upper`, `width`, and `captures_truth` (whether `pop_median` lies inside `[lower, upper]`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-7
+#| echo: false
+learnr2::question(
+  "Place all four interval constructions side by side in a single comparison table: \"Oracle Monte Carlo\", \"Bootstrap percentile\", \"Bootstrap normal SE\" (M +/- 1.96 x SE_boot), and \"Naive CLT\". Replace the code in that chunk so that it reports method, se, lower, upper, width, and captures_truth (whether pop_median lies inside [lower, upper]). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-7-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+x <- sample(income, N)
+pop_med <- median(income)
+
+set.seed(1)
+m <- replicate(2000, median(sample(income, N)))
+set.seed(1)
+m_star <- replicate(2000, median(sample(x, N, replace = TRUE)))
+
+tibble(
+  method = c("Oracle Monte Carlo", "Bootstrap percentile", "Bootstrap normal SE", "Naive CLT"),
+  se = c(sd(m), sd(m_star), sd(m_star), sd(x) / sqrt(N)),
+  lower = c(
+    unname(quantile(m, 0.025)),
+    unname(quantile(m_star, 0.025)),
+    median(x) - qnorm(0.975) * sd(m_star),
+    median(x) - qnorm(0.975) * sd(x) / sqrt(N)
+  ),
+  upper = c(
+    unname(quantile(m, 0.975)),
+    unname(quantile(m_star, 0.975)),
+    median(x) + qnorm(0.975) * sd(m_star),
+    median(x) + qnorm(0.975) * sd(x) / sqrt(N)
+  )
+) |>
+  mutate(
+    width = upper - lower,
+    captures_truth = lower <= pop_med & pop_med <= upper
+  )
+```
+
+###
+
+Both bootstrap intervals capture `\$44,767` with widths (`\$19,764` and `\$17,309`) close to the oracle sampling distribution's `\$23,489`, whereas `"Naive CLT"` is more than four times wider (`\$81,902`).
+
+### Exercise 8
+
+Verify how often the 95% `"Bootstrap percentile"` and `"Naive CLT"` intervals cover the true population median across repeated samples. After generating `income` with random seed `1995`, set random seed `1`, draw `200` fresh samples of size `N = 100` from `income`, run `500` bootstrap resamples per sample, and summarize empirical `coverage` and average interval width `mean_width` by `method`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-8
+#| echo: false
+learnr2::question(
+  "Verify how often the 95% \"Bootstrap percentile\" and \"Naive CLT\" intervals cover the true population median across repeated samples. After generating income with random seed 1995, set random seed 1, draw 200 fresh samples of size N = 100 from income, run 500 bootstrap resamples per sample, and summarize empirical coverage and average interval width mean_width by method. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-8-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+pop_med <- median(income)
+
+set.seed(1)
+map(1:200, function(i) {
+  xi <- sample(income, N)
+  b_meds <- apply(matrix(sample(xi, N * 500, replace = TRUE), nrow = N), 2, median)
+  clt_se <- sd(xi) / sqrt(N)
+  tibble(
+    method = c("Bootstrap percentile", "Naive CLT"),
+    lower = c(unname(quantile(b_meds, 0.025)), median(xi) - qnorm(0.975) * clt_se),
+    upper = c(unname(quantile(b_meds, 0.975)), median(xi) + qnorm(0.975) * clt_se)
+  )
+}) |>
+  list_rbind() |>
+  summarize(
+    coverage = mean(lower <= pop_med & pop_med <= upper),
+    mean_width = mean(upper - lower),
+    .by = method
+  )
+```
+
+###
+
+Across `200` independent studies, `"Bootstrap percentile"` hits its nominal 95% target (`95.5%` coverage at an average width of `\$24,757`), while `"Naive CLT"` over-covers at `99.5%` only because its average interval (`\$45,164`) is nearly twice as wide as needed.
+
+### Exercise 9
+
+Examine how sample size `N` governs both the true Monte Carlo standard error and the single-sample bootstrap approximation. After generating `income` with random seed `1995`, set random seed `1` and loop over `N` in `25`, `50`, `100`, and `250`, drawing one sample of size `N`, `1,000` oracle Monte Carlo medians, and `1,000` bootstrap medians to report `N`, `sample_median`, `mc_se`, `boot_se`, and `boot_ci_width`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-9
+#| echo: false
+learnr2::question(
+  "Examine how sample size N governs both the true Monte Carlo standard error and the single-sample bootstrap approximation. After generating income with random seed 1995, set random seed 1 and loop over N in 25, 50, 100, and 250, drawing one sample of size N, 1,000 oracle Monte Carlo medians, and 1,000 bootstrap medians to report N, sample_median, mc_se, boot_se, and boot_ci_width. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-9-answer
+#| echo: true
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+
+set.seed(1)
+map(c(25, 50, 100, 250), function(sz) {
+  xs <- sample(income, sz)
+  mc_s <- replicate(1000, median(sample(income, sz)))
+  bt_s <- replicate(1000, median(sample(xs, sz, replace = TRUE)))
+  tibble(
+    N = sz,
+    sample_median = median(xs),
+    mc_se = sd(mc_s),
+    boot_se = sd(bt_s),
+    boot_ci_width = unname(quantile(bt_s, 0.975) - quantile(bt_s, 0.025))
+  )
+}) |>
+  list_rbind()
+```
+
+###
+
+When `N = 25`, a sparse middle order-statistic gap makes `boot_se` (`\$23,367`) noisy relative to `mc_se` (`\$13,253`), whereas from `N = 50` upward the bootstrap standard error tracks the $\sqrt{N}$ shrinkage of `mc_se` (`\$8,951` to `\$4,010`) much more closely.
+
+### Exercise 10
+
+Return to our `N = 100` sample `x` (seed `1995`) and `2,000` draws of `m` and `m_star` (each with seed `1`), and plot faceted histograms (`30` bins) comparing `"Oracle Monte Carlo"` and `"Bootstrap Resamples"`, adding a dashed vertical line at the true population median `pop_median`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bootstrapping-median-income-10
+#| echo: false
+learnr2::question(
+  "Return to our N = 100 sample x (seed 1995) and 2,000 draws of m and m_star (each with seed 1), and plot faceted histograms (30 bins) comparing \"Oracle Monte Carlo\" and \"Bootstrap Resamples\", adding a dashed vertical line at the true population median pop_median. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-10-answer
+#| echo: true
+#| fig-alt: "Two side-by-side histograms comparing 2,000 Oracle Monte Carlo sample medians and 2,000 Bootstrap resampled medians for sample size N = 100, each with a vertical dashed line at the true population median of $44,767. The Oracle Monte Carlo histogram is smooth and bell-shaped around $44,947, whereas the Bootstrap histogram spans a similar $30,000 to $55,000 range around $43,047 with discrete spikes at observed sample order statistics."
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+x <- sample(income, N)
+pop_med <- median(income)
+
+set.seed(1)
+m <- replicate(2000, median(sample(income, N)))
+set.seed(1)
+m_star <- replicate(2000, median(sample(x, N, replace = TRUE)))
+
+tibble(
+  source = rep(c("Oracle Monte Carlo", "Bootstrap Resamples"), each = 2000),
+  median_est = c(m, m_star)
+) |>
+  ggplot(aes(x = median_est)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = pop_med, linetype = "dashed") +
+  facet_wrap(~source)
+```
+
+###
+
+The bootstrap histogram reproduces the spread of the oracle distribution (`\$31,360` to `\$51,124` vs `\$34,138` to `\$57,627`) while centering on `sample_median` (`\$43,047`) and showing discrete spikes because every bootstrap median averages two order statistics already present in `x`.
+
+### Exercise 11
+
+Polish the median-income comparison into a finished density plot overlaying `"Oracle Monte Carlo"` and `"Bootstrap Resamples"` (`2,000` draws each at `N = 100`), with a vertical dashed line at the true population median (`\$44,767`) and horizontal 95% confidence-interval segments near the base comparing `"Oracle Monte Carlo"`, `"Bootstrap Percentile"`, and `"Naive CLT"`. Format the x-axis with dollar labels, drop the density y-axis (`y = NULL` with y-axis text and ticks blanked), apply a minimal theme, and add an informative title, subtitle citing the interval widths, legend label, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bootstrapping-median-income-11
+#| echo: false
+learnr2::question(
+  "Polish the median-income comparison into a finished density plot overlaying \"Oracle Monte Carlo\" and \"Bootstrap Resamples\" (2,000 draws each at N = 100), with a vertical dashed line at the true population median ($44,767) and horizontal 95% confidence-interval segments near the base comparing \"Oracle Monte Carlo\", \"Bootstrap Percentile\", and \"Naive CLT\". Format the x-axis with dollar labels, drop the density y-axis (y = NULL with y-axis text and ticks blanked), apply a minimal theme, and add an informative title, subtitle citing the interval widths, legend label, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-median-income-11-answer
+#| echo: true
+#| fig-alt: "Overlaid density curves of 2,000 Oracle Monte Carlo medians and 2,000 Bootstrap resampled medians for N = 100 simulated household incomes, paired with horizontal 95% confidence interval bars and a dashed vertical line at the $44,767 population median. The Bootstrap Percentile interval ($31,360 to $51,124) closely matches the Oracle Monte Carlo spread ($34,138 to $57,627), whereas the Naive CLT interval stretches four times wider from $2,097 to $83,998."
+set.seed(1995)
+income <- 10^(rnorm(10^5, log10(45000), log10(3)))
+N <- 100
+x <- sample(income, N)
+pop_med <- median(income)
+
+set.seed(1)
+m <- replicate(2000, median(sample(income, N)))
+set.seed(1)
+m_star <- replicate(2000, median(sample(x, N, replace = TRUE)))
+
+ci_bars <- tibble(
+  label = factor(
+    c("Naive CLT", "Bootstrap Percentile", "Oracle Monte Carlo"),
+    levels = c("Naive CLT", "Bootstrap Percentile", "Oracle Monte Carlo")
+  ),
+  y_pos = c(-0.000008, -0.000016, -0.000024),
+  lower = c(
+    median(x) - qnorm(0.975) * sd(x) / sqrt(N),
+    unname(quantile(m_star, 0.025)),
+    unname(quantile(m, 0.025))
+  ),
+  upper = c(
+    median(x) + qnorm(0.975) * sd(x) / sqrt(N),
+    unname(quantile(m_star, 0.975)),
+    unname(quantile(m, 0.975))
+  )
+)
+
+tibble(
+  Distribution = rep(c("Oracle Monte Carlo", "Bootstrap Resamples"), each = 2000),
+  median_est = c(m, m_star)
+) |>
+  ggplot(aes(x = median_est)) +
+  geom_density(aes(fill = Distribution, color = Distribution), alpha = 0.3, adjust = 1.2) +
+  geom_vline(xintercept = pop_med, linetype = "dashed", linewidth = 0.6) +
+  geom_errorbarh(
+    data = ci_bars,
+    aes(xmin = lower, xmax = upper, y = y_pos, color = label),
+    inherit.aes = FALSE,
+    height = 0.000004,
+    linewidth = 0.9
+  ) +
+  scale_x_continuous(labels = label_dollar()) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Sampling and Bootstrap Distributions of Sample Median Income",
+    subtitle = "Bootstrap 95% interval ($20k wide) tracks the oracle ($23k wide), unlike naive CLT ($82k wide)",
+    x = "Sample Median Household Income",
+    y = NULL,
+    fill = "Method",
+    color = "Method",
+    caption = "Source: Simulated log-normal household income population (n = 100,000, sample N = 100, B = 2,000)"
+  )
+```
+
+###
+
+Bootstrap resampling recovers the width and shape of the unknown sampling distribution around $M$, though it centers on the sample median (`\$43,047`) rather than shifting toward the unseen population median (`\$44,767`).
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Bootstrap median income confidence intervals
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: bootstrapping-median-income-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Bootstrap median income confidence intervals In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 (HEAD -> main, origin/main) Bootstrap median income confidence intervals
+3b81f07 Initial commit
+```
+
+###
+
+The same plug-in resampling principle works for upper quantiles, interquartile ranges, and two-group ratios, provided both the sample size $N$ and the number of bootstrap replicates $B$ are large enough.
+
+## Bootstrapping quantiles and global country incomes
+
+Chapter 14's end-of-chapter exercises ask how well the bootstrap estimates the standard error of the 75th sample quantile with `B = 10` versus `B = 10,000` resamples. This section solves that quantile problem first and then applies bootstrap percentile intervals to 2010 national daily incomes (`dollars_per_day`) across continents in `gapminder`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that sets random seed `1`, generates `y` as `100` standard normal observations (mean `0`, standard deviation `1`), and summarizes sample size `n`, the exact 75th quantile of the standard normal distribution `true_q75`, the sample 75th quantile `sample_q75`, and `error = sample_q75 - true_q75`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that sets random seed 1, generates y as 100 standard normal observations (mean 0, standard deviation 1), and summarizes sample size n, the exact 75th quantile of the standard normal distribution true_q75, the sample 75th quantile sample_q75, and error = sample_q75 - true_q75. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-1-answer
+#| echo: true
+set.seed(1)
+y <- rnorm(100, 0, 1)
+
+tibble(
+  n = length(y),
+  true_q75 = qnorm(0.75),
+  sample_q75 = unname(quantile(y, 0.75)),
+  error = unname(quantile(y, 0.75)) - qnorm(0.75)
+)
+```
+
+###
+
+The true standard normal 75th percentile is `0.674`, and our `100`-observation sample estimates it at `0.692` (an error of `+0.0171`), leaving open how much that sample quantile varies from sample to sample.
+
+### Exercise 2
+
+Run the Monte Carlo simulation from Chapter 14 Exercise 1: with random seed `1`, generate `10,000` independent standard normal samples of size `100`, compute the 75th quantile of each sample, and summarize `true_q75`, the Monte Carlo expected value `mc_mean`, `bias = mc_mean - true_q75`, the Monte Carlo standard error `mc_se`, and the 2.5th and 97.5th percentiles (`mc_lower` and `mc_upper`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-2
+#| echo: false
+learnr2::question(
+  "Run the Monte Carlo simulation from Chapter 14 Exercise 1: with random seed 1, generate 10,000 independent standard normal samples of size 100, compute the 75th quantile of each sample, and summarize true_q75, the Monte Carlo expected value mc_mean, bias = mc_mean - true_q75, the Monte Carlo standard error mc_se, and the 2.5th and 97.5th percentiles (mc_lower and mc_upper). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-2-answer
+#| echo: true
+set.seed(1)
+q75_mc <- apply(
+  matrix(rnorm(100 * 10000), nrow = 100),
+  2,
+  quantile,
+  probs = 0.75,
+  names = FALSE
+)
+
+tibble(
+  true_q75 = qnorm(0.75),
+  mc_mean = mean(q75_mc),
+  bias = mean(q75_mc) - qnorm(0.75),
+  mc_se = sd(q75_mc),
+  mc_lower = unname(quantile(q75_mc, 0.025)),
+  mc_upper = unname(quantile(q75_mc, 0.975))
+)
+```
+
+###
+
+Across `10,000` true normal samples of size `100`, the 75th sample quantile has expected value `0.666` (small finite-sample bias `-0.00888`) and true standard error `0.135`, roughly 35% larger than the sample mean's standard error of $1 / \sqrt{100} = 0.100$ because data are sparser out in the tails.
+
+### Exercise 3
+
+Solve Chapter 14 Exercises 2 and 3 together: generate the single sample `y` (`100` standard normal draws with random seed `1`), then estimate the 75th quantile's bootstrap distribution using `B = 10` resamples (with random seed `1`) versus `B = 10,000` resamples (with random seed `1`). Report `resamples`, `sample_q75`, `boot_mean`, `boot_se`, `lower`, and `upper` in a two-row table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-3
+#| echo: false
+learnr2::question(
+  "Solve Chapter 14 Exercises 2 and 3 together: generate the single sample y (100 standard normal draws with random seed 1), then estimate the 75th quantile's bootstrap distribution using B = 10 resamples (with random seed 1) versus B = 10,000 resamples (with random seed 1). Report resamples, sample_q75, boot_mean, boot_se, lower, and upper in a two-row table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-3-answer
+#| echo: true
+set.seed(1)
+y <- rnorm(100, 0, 1)
+
+set.seed(1)
+b10 <- replicate(10, unname(quantile(sample(y, 100, replace = TRUE), 0.75)))
+
+set.seed(1)
+b10000 <- apply(
+  matrix(sample(y, 100 * 10000, replace = TRUE), nrow = 100),
+  2,
+  quantile,
+  probs = 0.75,
+  names = FALSE
+)
+
+tibble(
+  resamples = c("B = 10", "B = 10,000"),
+  sample_q75 = unname(quantile(y, 0.75)),
+  boot_mean = c(mean(b10), mean(b10000)),
+  boot_se = c(sd(b10), sd(b10000)),
+  lower = c(unname(quantile(b10, 0.025)), unname(quantile(b10000, 0.025))),
+  upper = c(unname(quantile(b10, 0.975)), unname(quantile(b10000, 0.975)))
+)
+```
+
+###
+
+With only `B = 10` resamples, extreme percentiles (`0.583` to `0.770`) simply interpolate the minimum and maximum of ten numbers, whereas `B = 10,000` stabilizes `boot_se` at `0.0926` and widens the 95% interval to `(0.505, 0.881)`.
+
+### Exercise 4
+
+Quantify how much simulation jitter `B` adds when `y` itself stays fixed. Generate `y` (`100` standard normal draws with random seed `1`), then with random seed `1` repeat the bootstrap standard-error calculation `100` independent times at each `B` in `10`, `50`, `200`, and `2,000`, summarizing `mean_boot_se`, run-to-run standard deviation `sd_of_boot_se`, `min_boot_se`, and `max_boot_se`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-4
+#| echo: false
+learnr2::question(
+  "Quantify how much simulation jitter B adds when y itself stays fixed. Generate y (100 standard normal draws with random seed 1), then with random seed 1 repeat the bootstrap standard-error calculation 100 independent times at each B in 10, 50, 200, and 2,000, summarizing mean_boot_se, run-to-run standard deviation sd_of_boot_se, min_boot_se, and max_boot_se. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-4-answer
+#| echo: true
+set.seed(1)
+y <- rnorm(100, 0, 1)
+
+set.seed(1)
+map(c(10, 50, 200, 2000), function(B) {
+  se_runs <- replicate(100, {
+    qs <- apply(
+      matrix(sample(y, 100 * B, replace = TRUE), nrow = 100),
+      2,
+      quantile,
+      probs = 0.75,
+      names = FALSE
+    )
+    sd(qs)
+  })
+  tibble(
+    B = B,
+    mean_boot_se = mean(se_runs),
+    sd_of_boot_se = sd(se_runs),
+    min_boot_se = min(se_runs),
+    max_boot_se = max(se_runs)
+  )
+}) |>
+  list_rbind()
+```
+
+###
+
+At `B = 10`, estimated `boot_se` swings more than tenfold from `0.0158` to `0.177` (`sd_of_boot_se = 0.0251`), whereas `B = 2,000` pins every run between `0.0884` and `0.0980`—eliminating resampling noise around `0.0930` even though `0.0930` still differs from the population's `0.135` because `y` happened to have compact upper quartiles.
+
+### Exercise 5
+
+Turn to real-world country income distributions in `gapminder` from **dslabs**. Replace the code in that chunk so that it filters `gapminder` to `year == 2010` with non-missing `gdp` and `population`, defines `dollars_per_day = gdp / population / 365`, and summarizes `n_countries`, `median_dpd`, `mean_dpd`, the 75th percentile `q75_dpd`, and `iqr_dpd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-5
+#| echo: false
+learnr2::question(
+  "Turn to real-world country income distributions in gapminder from dslabs. Replace the code in that chunk so that it filters gapminder to year == 2010 with non-missing gdp and population, defines dollars_per_day = gdp / population / 365, and summarizes n_countries, median_dpd, mean_dpd, the 75th percentile q75_dpd, and iqr_dpd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-5-answer
+#| echo: true
+gapminder |>
+  as_tibble() |>
+  filter(year == 2010, !is.na(gdp), !is.na(population)) |>
+  mutate(dollars_per_day = gdp / population / 365) |>
+  summarize(
+    n_countries = n(),
+    median_dpd = median(dollars_per_day),
+    mean_dpd = mean(dollars_per_day),
+    q75_dpd = unname(quantile(dollars_per_day, 0.75)),
+    iqr_dpd = IQR(dollars_per_day)
+  )
+```
+
+###
+
+Across the `176` countries with complete 2010 GDP and population records (`9` countries in 2010 lack `gdp`), national GDP per person per day is just as right-skewed as simulated household income: the median country sits at `\$6.59` per day while high-income economies pull the mean to `\$20.26` and the 75th percentile to `\$23.59`.
+
+### Exercise 6
+
+Bootstrap both the median and the 75th percentile of 2010 `dollars_per_day` across those `176` countries using `2,000` resamples with replacement and random seed `1` (treating observed 2010 nations as realizations from global economic trajectories). Summarize `statistic`, `estimate`, `boot_se`, `lower`, and `upper` in a two-row table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-6
+#| echo: false
+learnr2::question(
+  "Bootstrap both the median and the 75th percentile of 2010 dollars_per_day across those 176 countries using 2,000 resamples with replacement and random seed 1 (treating observed 2010 nations as realizations from global economic trajectories). Summarize statistic, estimate, boot_se, lower, and upper in a two-row table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-6-answer
+#| echo: true
+gap_2010 <- gapminder |>
+  as_tibble() |>
+  filter(year == 2010, !is.na(gdp), !is.na(population)) |>
+  mutate(dollars_per_day = gdp / population / 365)
+
+set.seed(1)
+dpd <- gap_2010$dollars_per_day
+boot_mat <- matrix(sample(dpd, length(dpd) * 2000, replace = TRUE), nrow = length(dpd))
+b_med <- apply(boot_mat, 2, median)
+b_q75 <- apply(boot_mat, 2, quantile, probs = 0.75, names = FALSE)
+
+tibble(
+  statistic = c("Median daily income", "75th percentile daily income"),
+  estimate = c(median(dpd), unname(quantile(dpd, 0.75))),
+  boot_se = c(sd(b_med), sd(b_q75)),
+  lower = c(unname(quantile(b_med, 0.025)), unname(quantile(b_q75, 0.025))),
+  upper = c(unname(quantile(b_med, 0.975)), unname(quantile(b_q75, 0.975)))
+)
+```
+
+###
+
+Because country incomes thin out rapidly in the upper tail, the 75th percentile (`\$23.59`) carries more than five times the bootstrap standard error (`\$5.43`, 95% interval `\$15.40` to `\$34.50`) of the global country median (`\$6.59`, `boot_se = \$1.00`, 95% interval `\$5.23` to `\$9.36`).
+
+### Exercise 7
+
+Break down 2010 `dollars_per_day` by `continent` in `gapminder` (filtering out missing `gdp` and `population`), reporting country count `n`, `median_dpd`, `mean_dpd`, and `iqr_dpd` sorted from highest `median_dpd` to lowest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-7
+#| echo: false
+learnr2::question(
+  "Break down 2010 dollars_per_day by continent in gapminder (filtering out missing gdp and population), reporting country count n, median_dpd, mean_dpd, and iqr_dpd sorted from highest median_dpd to lowest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-7-answer
+#| echo: true
+gapminder |>
+  as_tibble() |>
+  filter(year == 2010, !is.na(gdp), !is.na(population)) |>
+  mutate(dollars_per_day = gdp / population / 365) |>
+  summarize(
+    n = n(),
+    median_dpd = median(dollars_per_day),
+    mean_dpd = mean(dollars_per_day),
+    iqr_dpd = IQR(dollars_per_day),
+    .by = continent
+  ) |>
+  arrange(desc(median_dpd))
+```
+
+###
+
+Four continents have substantial country counts (`33` to `49` countries), spanning a wide gradient from `Europe` (`\$30.60` median daily income) and `Americas` (`\$12.26`) to `Asia` (`\$6.39`) and `Africa` (`\$1.29`), while `Oceania` has only `10` countries—too few for smooth nonparametric quantile resampling.
+
+### Exercise 8
+
+Exclude `Oceania` (`n = 10`) and run a stratified bootstrap of `2,000` resamples within each of the four major continents (`Europe`, `Americas`, `Asia`, and `Africa`) in 2010 using random seed `1`. Report `continent`, `n`, `median_dpd`, `boot_se`, and the 95% bootstrap percentile interval (`lower` and `upper`), sorted by descending `median_dpd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-8
+#| echo: false
+learnr2::question(
+  "Exclude Oceania (n = 10) and run a stratified bootstrap of 2,000 resamples within each of the four major continents (Europe, Americas, Asia, and Africa) in 2010 using random seed 1. Report continent, n, median_dpd, boot_se, and the 95% bootstrap percentile interval (lower and upper), sorted by descending median_dpd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-8-answer
+#| echo: true
+set.seed(1)
+gapminder |>
+  as_tibble() |>
+  filter(year == 2010, !is.na(gdp), !is.na(population), continent != "Oceania") |>
+  mutate(dollars_per_day = gdp / population / 365) |>
+  summarize(
+    n = n(),
+    median_dpd = median(dollars_per_day),
+    boot_draws = list(replicate(2000, median(sample(dollars_per_day, n(), replace = TRUE)))),
+    .by = continent
+  ) |>
+  mutate(
+    boot_se = map_dbl(boot_draws, sd),
+    lower = map_dbl(boot_draws, quantile, probs = 0.025, names = FALSE),
+    upper = map_dbl(boot_draws, quantile, probs = 0.975, names = FALSE)
+  ) |>
+  select(-boot_draws) |>
+  arrange(desc(median_dpd))
+```
+
+###
+
+`Europe`'s wide internal divide between Eastern and Western European economies gives its median (`\$30.60`) a wide 95% bootstrap interval of `(\$15.41, \$64.45)`, whereas `Africa`'s `49` countries cluster tightly around `\$1.29` per day (`\$0.97` to `\$1.61`, `boot_se = \$0.22`).
+
+### Exercise 9
+
+Use two-sample bootstrap resampling (`2,000` independent resamples of 2010 `Europe` and `Africa` `dollars_per_day`, with random seed `1`) to construct standard errors and 95% percentile intervals for both the ratio of European to African median daily income and their dollar gap (`Europe - Africa`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-9
+#| echo: false
+learnr2::question(
+  "Use two-sample bootstrap resampling (2,000 independent resamples of 2010 Europe and Africa dollars_per_day, with random seed 1) to construct standard errors and 95% percentile intervals for both the ratio of European to African median daily income and their dollar gap (Europe - Africa). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-9-answer
+#| echo: true
+gap_2010 <- gapminder |>
+  as_tibble() |>
+  filter(year == 2010, !is.na(gdp), !is.na(population)) |>
+  mutate(dollars_per_day = gdp / population / 365)
+
+eur <- gap_2010 |> filter(continent == "Europe") |> pull(dollars_per_day)
+afr <- gap_2010 |> filter(continent == "Africa") |> pull(dollars_per_day)
+
+set.seed(1)
+eur_b <- replicate(2000, median(sample(eur, length(eur), replace = TRUE)))
+afr_b <- replicate(2000, median(sample(afr, length(afr), replace = TRUE)))
+ratio_b <- eur_b / afr_b
+diff_b <- eur_b - afr_b
+
+tibble(
+  metric = c("Europe / Africa median ratio", "Europe - Africa median gap ($/day)"),
+  estimate = c(median(eur) / median(afr), median(eur) - median(afr)),
+  boot_se = c(sd(ratio_b), sd(diff_b)),
+  lower = c(unname(quantile(ratio_b, 0.025)), unname(quantile(diff_b, 0.025))),
+  upper = c(unname(quantile(ratio_b, 0.975)), unname(quantile(diff_b, 0.975)))
+)
+```
+
+###
+
+Ratio of medians has no simple textbook standard-error formula, yet two-sample bootstrap resampling estimates `23.7` times higher median daily income in `Europe` than in `Africa` with an asymmetric 95% percentile interval from `11.1` to `52.1` (and an absolute gap of `\$29.31` per day, `\$14.20` to `\$63.30`).
+
+### Exercise 10
+
+Plot a `30`-bin histogram of the `2,000` bootstrap estimates of the 2010 `Europe`-to-`Africa` median daily income ratio (random seed `1`), marking the observed ratio (`23.7`) with a solid vertical line and the 2.5th and 97.5th percentiles (`11.1` and `52.1`) with dashed vertical lines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-10
+#| echo: false
+learnr2::question(
+  "Plot a 30-bin histogram of the 2,000 bootstrap estimates of the 2010 Europe-to-Africa median daily income ratio (random seed 1), marking the observed ratio (23.7) with a solid vertical line and the 2.5th and 97.5th percentiles (11.1 and 52.1) with dashed vertical lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-10-answer
+#| echo: true
+#| fig-alt: "Histogram of 2,000 bootstrap estimates of the 2010 Europe-to-Africa median daily income ratio, with a solid vertical line at the observed ratio of 23.7 and dashed vertical lines at the 95% percentile bounds of 11.1 and 52.1. The bootstrap ratio distribution is multimodal and skewed to the right, extending more than twice as far above 23.7 (+28.4) as below it (-12.6)."
+gap_2010 <- gapminder |>
+  as_tibble() |>
+  filter(year == 2010, !is.na(gdp), !is.na(population)) |>
+  mutate(dollars_per_day = gdp / population / 365)
+
+eur <- gap_2010 |> filter(continent == "Europe") |> pull(dollars_per_day)
+afr <- gap_2010 |> filter(continent == "Africa") |> pull(dollars_per_day)
+
+set.seed(1)
+eur_b <- replicate(2000, median(sample(eur, length(eur), replace = TRUE)))
+afr_b <- replicate(2000, median(sample(afr, length(afr), replace = TRUE)))
+ratio_b <- eur_b / afr_b
+
+tibble(ratio = ratio_b) |>
+  ggplot(aes(x = ratio)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = median(eur) / median(afr)) +
+  geom_vline(xintercept = quantile(ratio_b, c(0.025, 0.975)), linetype = "dashed")
+```
+
+###
+
+Notice why percentile intervals outperform symmetric $\pm 1.96 \times \text{SE}$ intervals for nonlinear ratios: dividing by resampled denominators skews `ratio_b` upward so the upper margin (`52.1 - 23.7 = 28.4`) is more than double the lower margin (`23.7 - 11.1 = 12.6`).
+
+### Exercise 11
+
+Create a polished horizontal point-and-interval plot of 2010 median daily income (`dollars_per_day`) and 95% bootstrap percentile intervals (`2,000` resamples, random seed `1`) across `Europe`, `Americas`, `Asia`, and `Africa` (`166` countries total after excluding `Oceania` and `9` missing-GDP records). Order continents by median income, use a base-2 logarithmic x-axis formatted as dollars, apply a minimal theme, and include a clear title, subtitle citing the `23.7`-fold Europe-to-Africa ratio, axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-11
+#| echo: false
+learnr2::question(
+  "Create a polished horizontal point-and-interval plot of 2010 median daily income (dollars_per_day) and 95% bootstrap percentile intervals (2,000 resamples, random seed 1) across Europe, Americas, Asia, and Africa (166 countries total after excluding Oceania and 9 missing-GDP records). Order continents by median income, use a base-2 logarithmic x-axis formatted as dollars, apply a minimal theme, and include a clear title, subtitle citing the 23.7-fold Europe-to-Africa ratio, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-11-answer
+#| echo: true
+#| fig-alt: "Horizontal point-and-interval chart showing 2010 median daily GDP per person and 95% bootstrap percentile intervals on a log-2 dollar axis for Africa ($1.29, $0.97 to $1.61), Asia ($6.39, $3.66 to $14.35), Americas ($12.26, $8.93 to $15.06), and Europe ($30.60, $15.41 to $64.45). Africa's interval sits entirely below $2 per day with zero overlap against the other three continents, while Europe's median exceeds Africa's by a factor of 23.7."
+set.seed(1)
+gapminder |>
+  as_tibble() |>
+  filter(year == 2010, !is.na(gdp), !is.na(population), continent != "Oceania") |>
+  mutate(dollars_per_day = gdp / population / 365) |>
+  summarize(
+    n = n(),
+    median_dpd = median(dollars_per_day),
+    boot_draws = list(replicate(2000, median(sample(dollars_per_day, n(), replace = TRUE)))),
+    .by = continent
+  ) |>
+  mutate(
+    lower = map_dbl(boot_draws, quantile, probs = 0.025, names = FALSE),
+    upper = map_dbl(boot_draws, quantile, probs = 0.975, names = FALSE),
+    continent_label = fct_reorder(paste0(continent, " (n = ", n, ")"), median_dpd)
+  ) |>
+  ggplot(aes(x = median_dpd, y = continent_label)) +
+  geom_errorbarh(aes(xmin = lower, xmax = upper), height = 0.2, linewidth = 0.8, color = "steelblue") +
+  geom_point(size = 3, color = "midnightblue") +
+  scale_x_continuous(
+    trans = "log2",
+    breaks = c(1, 2, 4, 8, 16, 32, 64),
+    labels = label_dollar(accuracy = 1)
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Median Daily GDP per Person by Continent in 2010",
+    subtitle = "European median daily income ($30.60) is 23.7 times Africa's ($1.29), with non-overlapping 95% bootstrap intervals",
+    x = "Median Daily GDP per Person (log2 scale)",
+    y = "Continent",
+    caption = "Source: Gapminder 2010 via dslabs::gapminder (n = 166 countries across 4 continents, B = 2,000 resamples)"
+  )
+```
+
+###
+
+Plotting bootstrap percentile intervals on a base-2 logarithmic scale makes multiplicative uncertainty directly comparable across continents: `Africa`'s 95% interval spans less than one doubling (`\$0.97` to `\$1.61`), whereas `Europe`'s spans two full doublings (`\$15.41` to `\$64.45`).
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Bootstrap quantiles and global daily income intervals
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: bootstrapping-quantiles-and-global-country-incomes-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Bootstrap quantiles and global daily income intervals In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9f21c84 (HEAD -> main, origin/main) Bootstrap quantiles and global daily income intervals
+a4c91e2 Bootstrap median income confidence intervals
+3b81f07 Initial commit
+```
+
+###
+
+Increasing bootstrap replicates $B$ from `10` to `2,000` or `10,000` removes simulation noise around your sample's bootstrap distribution, while only collecting a larger original sample $N$ can shrink the underlying sampling error itself.
+
+## Summary
+
+This tutorial covered [Chapter 14: Bootstrap](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/bootstrap.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned why sample-mean Central Limit Theorem formulas fail for medians of skewed distributions, how nonparametric bootstrap resampling approximates sampling distributions from a single sample, how the number of bootstrap replicates $B$ differs from sample size $N$, and how to build bootstrap percentile intervals for quantiles and cross-continent income ratios.
+
+For the mathematical foundations and bias-corrected extensions of resampling, read Bradley Efron and Robert J. Tibshirani's classic text [*An Introduction to the Bootstrap*](https://doi.org/10.1201/9780429246593). For practical guidance on when percentile bootstrap intervals succeed—and when small samples or extreme quantiles require special care—read Tim C. Hesterberg's article "[What Teachers Should Know About the Bootstrap: Resampling in the Undergraduate Statistics Curriculum](https://doi.org/10.1080/00031305.2015.1089789)" in *The American Statistician*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/bootstrap/blob/main/analysis.qmd`.
+
+###
+
+Your completed report pairs a simulation proof of bootstrap median coverage with nonparametric percentile intervals for 2010 global daily incomes.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/bootstrap/`.
+
+###
+
+Whenever an estimator lacks a simple closed-form standard error—from medians and quartiles to ratios and regression predictions—resampling observations with replacement provides a direct, assumption-light measure of sampling uncertainty.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "bootstrap")
+```

@@ -1,0 +1,1095 @@
+---
+title: "Comparing Groups"
+subtitle: "Quantile-quantile plots, percentiles, normal quantile checks, and subgroup stratification across empirical distributions."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 3
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 3: Comparing Groups](https://rafalab.dfci.harvard.edu/dsbook-part-2/summaries/comparing-groups.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to compare empirical distributions side by side with percentiles and quantile-quantile plots, check whether observed data follow a normal distribution, and stratify datasets into subgroups to uncover outliers and structural differences.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `comparing-groups`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Comparing Groups"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named comparing-groups. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Comparing Groups\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Summarizing a single variable describes its center, spread, and shape, whereas comparing quantiles or summary statistics across subgroups reveals relationships, distributional shifts, and data-entry anomalies that a pooled average conceals.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+**dslabs** supplies all three datasets analyzed in Chapter 3 and its exercises: student self-reported heights in `heights`, national demographic records in `gapminder`, and US gun homicide counts in `murders`.
+
+## Quantile-Quantile Plots and Normality
+
+For a proportion $0 \le p \le 1$, the $p$-th quantile $Q(p) = F^{-1}(p)$ is the value below which a fraction $p$ of a distribution falls. Plotting quantiles of one empirical distribution against quantiles of another—or against theoretical quantiles $\Phi^{-1}(p)$ from a normal model—lets us compare distributional shapes systematically across the entire range of the data.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that groups `heights` by `sex` and computes the sample size `n`, `mean_height`, `sd_height`, `median_height`, and interquartile range `iqr_height`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that groups heights by sex and computes the sample size n, mean_height, sd_height, median_height, and interquartile range iqr_height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-1-answer
+#| echo: true
+heights |>
+  summarize(
+    n = n(),
+    mean_height = mean(height),
+    sd_height = sd(height),
+    median_height = median(height),
+    iqr_height = IQR(height),
+    .by = sex
+  )
+```
+
+###
+
+The survey contains `812` male measurements (`mean = 69.31` inches, `SD = 3.61`) and `238` female measurements (`mean = 64.94` inches, `SD = 3.76`), showing an average shift of `4.38` inches with nearly matching standard deviations.
+
+### Exercise 2
+
+The standard normal cumulative distribution function $\Phi(x)$ and its inverse $\Phi^{-1}(p)$ map back and forth between z-scores and cumulative probabilities. Replace the code in that chunk so that for probabilities `p` equal to `0.025`, `0.25`, `0.50`, `0.75`, and `0.975`, it builds a tibble with `p`, the standard normal quantile `z_quantile`, the round-trip cumulative probability `cdf_check`, and the theoretical height quantile `height_q_69_3` for a normal distribution with mean `69` and standard deviation `3`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-2
+#| echo: false
+learnr2::question(
+  "The standard normal cumulative distribution function and its inverse map back and forth between z-scores and cumulative probabilities. Replace the code in that chunk so that for probabilities p equal to 0.025, 0.25, 0.50, 0.75, and 0.975, it builds a tibble with p, the standard normal quantile z_quantile, the round-trip cumulative probability cdf_check, and the theoretical height quantile height_q_69_3 for a normal distribution with mean 69 and standard deviation 3. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-2-answer
+#| echo: true
+tibble(
+  p = c(0.025, 0.25, 0.50, 0.75, 0.975),
+  z_quantile = qnorm(p),
+  cdf_check = pnorm(z_quantile),
+  height_q_69_3 = qnorm(p, mean = 69, sd = 3)
+)
+```
+
+###
+
+Under the standard normal curve, the middle 95% spans `z = -1.96` (`p = 0.025`) to `z = 1.96` (`p = 0.975`), which translates to `63.1` through `74.9` inches under a normal height model with mean `69` and standard deviation `3`.
+
+### Exercise 3
+
+Quartiles divide a dataset into four equal-sized quarters at $p = 0.25$, $0.50$, and $0.75$. Replace the code in that chunk so that for `Male` respondents in `heights`, it computes a three-row tibble comparing the sample quartiles `sample_q` against the theoretical normal quartiles `normal_q` based on the male sample mean and standard deviation, along with `diff = sample_q - normal_q`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-3
+#| echo: false
+learnr2::question(
+  "Quartiles divide a dataset into four equal-sized quarters at p = 0.25, 0.50, and 0.75. Replace the code in that chunk so that for Male respondents in heights, it computes a three-row tibble comparing the sample quartiles sample_q against the theoretical normal quartiles normal_q based on the male sample mean and standard deviation, along with diff = sample_q - normal_q. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-3-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+tibble(
+  quartile = c("25th", "50th", "75th"),
+  p = c(0.25, 0.50, 0.75),
+  sample_q = unname(quantile(male_heights, c(0.25, 0.50, 0.75))),
+  normal_q = qnorm(c(0.25, 0.50, 0.75), mean = mean(male_heights), sd = sd(male_heights)),
+  diff = sample_q - normal_q
+)
+```
+
+###
+
+The observed male quartiles of `67.0`, `69.0`, and `72.0` inches sit within `0.32` inches of the normal model predictions (`66.9`, `69.3`, and `71.8` inches), giving a first indication that male heights are close to normal.
+
+### Exercise 4
+
+Even without making a plot, comparing evenly spaced percentiles side by side summarizes how two groups differ across their distributions. Replace the code in that chunk so that it builds a five-row tibble for the `10th`, `30th`, `50th`, `70th`, and `90th` percentiles with columns `percentile`, `Female`, `Male`, and `diff_m_f = Male - Female`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-4
+#| echo: false
+learnr2::question(
+  "Even without making a plot, comparing evenly spaced percentiles side by side summarizes how two groups differ across their distributions. Replace the code in that chunk so that it builds a five-row tibble for the 10th, 30th, 50th, 70th, and 90th percentiles with columns percentile, Female, Male, and diff_m_f = Male - Female. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-4-answer
+#| echo: true
+probs <- c(0.10, 0.30, 0.50, 0.70, 0.90)
+female_heights <- heights |> filter(sex == "Female") |> pull(height)
+male_heights <- heights |> filter(sex == "Male") |> pull(height)
+
+tibble(
+  percentile = paste0(probs * 100, "th"),
+  Female = unname(quantile(female_heights, probs)),
+  Male = unname(quantile(male_heights, probs)),
+  diff_m_f = Male - Female
+)
+```
+
+###
+
+From the 10th through the 90th percentile, male heights exceed female heights by a steady `4.00` to `5.00` inches (`61.0` vs `65.0` at the 10th, `65.0` vs `69.0` at the median, and `69.0` vs `73.2` at the 90th), showing that the central 80% of both distributions share a very similar spread.
+
+### Exercise 5
+
+Now carry out the chapter's four-step normality check across 19 evenly spaced probabilities for `Male` heights. Replace the code in that chunk so that for `p` running from `0.05` to `0.95` in steps of `0.05`, it computes `sample_q`, `theoretical_q` (using the male sample mean and standard deviation), and the absolute difference `abs_diff` between `sample_q` and `theoretical_q`, sorted from largest `abs_diff` to smallest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-5
+#| echo: false
+learnr2::question(
+  "Now carry out the chapter's four-step normality check across 19 evenly spaced probabilities for Male heights. Replace the code in that chunk so that for p running from 0.05 to 0.95 in steps of 0.05, it computes sample_q, theoretical_q (using the male sample mean and standard deviation), and abs_diff, sorted from largest abs_diff to smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-5-answer
+#| echo: true
+male_heights <- heights |> filter(sex == "Male") |> pull(height)
+p_grid <- seq(0.05, 0.95, 0.05)
+
+tibble(
+  p = p_grid,
+  sample_q = unname(quantile(male_heights, p_grid)),
+  theoretical_q = qnorm(p_grid, mean = mean(male_heights), sd = sd(male_heights)),
+  abs_diff = abs(sample_q - theoretical_q)
+) |>
+  arrange(desc(abs_diff))
+```
+
+###
+
+Across the entire 5th-to-95th percentile range, the largest discrepancy between observed male quantiles and the normal approximation is just `0.72` inches (at `p = 0.20` and `p = 0.90`, largely due to students rounding heights to whole inches), confirming that `mean = 69.3` and `SD = 3.6` summarize male heights accurately.
+
+### Exercise 6
+
+Check whether `Female` heights follow the normal distribution just as closely when we include the tails (`1%`, `2%`, `98%`, and `99%`). Replace the code in that chunk so that it standardizes `Female` heights (`(height - mean) / sd`) and compares `sample_z` against standard normal quantiles `normal_z` at `p` equal to `0.01`, `0.02`, `0.05`, `0.25`, `0.50`, `0.75`, `0.95`, `0.98`, and `0.99`, along with `gap = sample_z - normal_z`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-6
+#| echo: false
+learnr2::question(
+  "Check whether Female heights follow the normal distribution just as closely when we include the tails (1%, 2%, 98%, and 99%). Replace the code in that chunk so that it standardizes Female heights ((height - mean) / sd) and compares sample_z against standard normal quantiles normal_z at p equal to 0.01, 0.02, 0.05, 0.25, 0.50, 0.75, 0.95, 0.98, and 0.99, along with gap = sample_z - normal_z. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-6-answer
+#| echo: true
+female_heights <- heights |> filter(sex == "Female") |> pull(height)
+female_z <- (female_heights - mean(female_heights)) / sd(female_heights)
+p_tails <- c(0.01, 0.02, 0.05, 0.25, 0.50, 0.75, 0.95, 0.98, 0.99)
+
+tibble(
+  p = p_tails,
+  sample_z = unname(quantile(female_z, p_tails)),
+  normal_z = qnorm(p_tails),
+  gap = sample_z - normal_z
+)
+```
+
+###
+
+While the female median (`gap = 0.01`) and quartiles (`gap = 0.16` and `-0.13`) match standard normal quantiles closely, the 1st percentile drops a full standard deviation below normal (`-3.34` vs `-2.33`, `gap = -1.02`) and the 99th percentile stretches `0.68` standard deviations above normal (`3.01` vs `2.33`).
+
+### Exercise 7
+
+Inspect the individual observations driving those two tail departures in the `Female` stratum. Replace the code in that chunk so that it filters `heights` to `sex == "Female"`, adds within-group z-score `z`, sorts by `height`, and selects the five shortest and five tallest rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-7
+#| echo: false
+learnr2::question(
+  "Inspect the individual observations driving those two tail departures in the Female stratum. Replace the code in that chunk so that it filters heights to sex == \"Female\", adds within-group z-score z, sorts by height, and selects the five shortest and five tallest rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-7-answer
+#| echo: true
+heights |>
+  filter(sex == "Female") |>
+  mutate(z = (height - mean(height)) / sd(height)) |>
+  arrange(height) |>
+  slice(c(1:5, (n() - 4):n()))
+```
+
+###
+
+The five shortest reported female heights are `51`, `52`, `52`, `53`, and `55` inches (`z = -3.71` to `-2.64`), plausibly caused by students typing `5'1"` through `5'5"` without punctuation, while the tallest values (`75.0` to `79.0` inches, `z = 2.68` to `3.74`) may include tall male students who left the form's default `Female` selection unchanged.
+
+### Exercise 8
+
+When comparing two empirical datasets of sizes `238` and `812`, we evaluate quantiles at $p_i = (i - 0.5) / n$ using the smaller sample size $n = 238$ so neither endpoint hits $0$ or $1$. Replace the code in that chunk so that across $p_i = (i - 0.5) / 238$ for $i = 1, \dots, 238$, it computes mean-centered quantiles `female_centered` and `male_centered`, `gap = female_centered - male_centered`, and displays the five lowest, two middle (`119` and `120`), and five highest rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-8
+#| echo: false
+learnr2::question(
+  "When comparing two empirical datasets of sizes 238 and 812, we evaluate quantiles at p_i = (i - 0.5) / n using the smaller sample size n = 238 so neither endpoint hits 0 or 1. Replace the code in that chunk so that across p_i = (i - 0.5) / 238 for i = 1, ..., 238, it computes mean-centered quantiles female_centered and male_centered, gap = female_centered - male_centered, and displays the five lowest, two middle (119 and 120), and five highest rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-8-answer
+#| echo: true
+female_heights <- heights |> filter(sex == "Female") |> pull(height)
+male_heights <- heights |> filter(sex == "Male") |> pull(height)
+p_238 <- (seq_along(female_heights) - 0.5) / length(female_heights)
+
+tibble(
+  p = p_238,
+  female_centered = unname(quantile(female_heights - mean(female_heights), p_238)),
+  male_centered = unname(quantile(male_heights - mean(male_heights), p_238)),
+  gap = female_centered - male_centered
+) |>
+  slice(c(1:5, 119:120, 234:238))
+```
+
+###
+
+Near `p = 0.50`, centered female and male quantiles differ by only `0.34` to `0.38` inches, whereas rows `2` through `4` dip `-1.65` to `-2.62` inches lower for females and the top five rows sit `+2.13` to `+3.29` inches higher for females than for males.
+
+### Exercise 9
+
+Replace the code in that chunk to plot all `238` pairs of `female_centered` (x-axis) and `male_centered` (y-axis) from the previous exercise as a scatter plot with a 45-degree identity line (`intercept = 0`, `slope = 1`), reproducing the chapter's two-sample quantile-quantile comparison. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to plot all 238 pairs of female_centered (x-axis) and male_centered (y-axis) from the previous exercise as a scatter plot with a 45-degree identity line (intercept = 0, slope = 1), reproducing the chapter's two-sample quantile-quantile comparison. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-9-answer
+#| echo: true
+#| fig-alt: "Scatter plot comparing 238 mean-centered quantiles of female heights on the horizontal axis against mean-centered quantiles of male heights on the vertical axis with a 45-degree identity line. Points between -8 and +6 inches fall tightly along the identity line, while four lower-tail points and five upper-tail points depart noticeably due to extreme values in the female height data."
+female_heights <- heights |> filter(sex == "Female") |> pull(height)
+male_heights <- heights |> filter(sex == "Male") |> pull(height)
+p_238 <- (seq_along(female_heights) - 0.5) / length(female_heights)
+
+tibble(
+  female_centered = unname(quantile(female_heights - mean(female_heights), p_238)),
+  male_centered = unname(quantile(male_heights - mean(male_heights), p_238))
+) |>
+  ggplot(aes(x = female_centered, y = male_centered)) +
+  geom_point() +
+  geom_abline(intercept = 0, slope = 1)
+```
+
+###
+
+Once shifted to share mean zero, both height distributions hug the identity line throughout the middle `90%` of the sample (`-8` to `+6` inches), making the lower-tail and upper-tail deviations stand out immediately.
+
+### Exercise 10
+
+Replace the code in that chunk so that it standardizes `height` within each `sex` in `heights` and creates a normal quantile-quantile plot faceted side by side by `sex`, adding a 45-degree identity line in each panel. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it standardizes height within each sex in heights and creates a normal quantile-quantile plot faceted side by side by sex, adding a 45-degree identity line in each panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-10-answer
+#| echo: true
+#| fig-alt: "Two-panel normal quantile-quantile plot of within-sex standardized heights for Female and Male students against standard normal theoretical quantiles. Male quantiles align closely with the 45-degree line across nearly the entire distribution, whereas Female quantiles curve below the line at the five shortest values near -3.5 standard units and rise above the line at the tallest values above +2.6 standard units."
+heights |>
+  mutate(z_height = (height - mean(height)) / sd(height), .by = sex) |>
+  ggplot(aes(sample = z_height)) +
+  geom_qq() +
+  geom_abline(intercept = 0, slope = 1) +
+  facet_wrap(~ sex)
+```
+
+###
+
+Comparing each group separately against the theoretical normal curve pinpoints that the tail discrepancy in the two-sample plot comes from `Female` heights rather than `Male` heights: the `Female` curve bends downward below `-2.5` standard units and upward above `+2.5` standard units.
+
+### Exercise 11
+
+Polish the faceted normal quantile-quantile plot of standardized heights by `sex` for publication. Color points by `sex` without a redundant legend, draw a dashed reference line (`intercept = 0`, `slope = 1`), use a minimal theme, and add clear axis labels, a title, a subtitle contrasting the close normal fit for `812` males (`mean = 69.3"`, `SD = 3.6"`) with the five short (`51"`–`55"`) and tall (`75"`–`79"`) tail departures among `238` females, and a source caption naming `dslabs::heights`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-11
+#| echo: false
+learnr2::question(
+  "Polish the faceted normal quantile-quantile plot of standardized heights by sex for publication. Color points by sex without a redundant legend, draw a dashed reference line (intercept = 0, slope = 1), use a minimal theme, and add clear axis labels, a title, a subtitle contrasting the close normal fit for 812 males (mean = 69.3 in, SD = 3.6 in) with the five short (51-55 in) and tall (75-79 in) tail departures among 238 females, and a source caption naming dslabs::heights. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-11-answer
+#| echo: true
+#| fig-alt: "Polished two-panel normal quantile-quantile plot of standardized self-reported heights for 238 female and 812 male students in dslabs::heights. Male points track the dashed 45-degree normal line closely apart from whole-inch rounding steps, whereas female points drop below -3 standard units for five unusually short entries (51 to 55 inches) and climb above +3 standard units at the upper tail (up to 79 inches)."
+heights |>
+  mutate(z_height = (height - mean(height)) / sd(height), .by = sex) |>
+  ggplot(aes(sample = z_height, color = sex)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "grey30", linewidth = 0.7) +
+  geom_qq(alpha = 0.65, size = 1.6, show.legend = FALSE) +
+  facet_wrap(~ sex) +
+  theme_minimal() +
+  labs(
+    title = "Normal Quantile-Quantile Check of Self-Reported Student Heights by Sex",
+    subtitle = "Males (n = 812, mean = 69.3\", SD = 3.6\") fit normality closely, while females (n = 238) show 51\"–55\" and 75\"–79\" tail outliers",
+    x = "Theoretical Standard Normal Quantiles",
+    y = "Observed Standardized Height (z-score)",
+    caption = "Source: Student self-reported height survey, dslabs::heights (1,050 observations)"
+  )
+```
+
+###
+
+Visualizing every quantile rather than relying solely on group means and standard deviations catches suspected data-entry artifacts (`51"`–`55"` and possible mislabeled entries) before those outliers distort downstream models.
+
+### Exercise 12
+
+Commit your changes to `analysis.qmd` with a clear message such as:
+
+```default
+Complete QQ plot and normality analysis of heights
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: quantile-quantile-plots-and-normality-12
+#| echo: false
+learnr2::question(
+  "Commit your changes to analysis.qmd with a clear message such as: Complete QQ plot and normality analysis of heights Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 Complete QQ plot and normality analysis of heights
+7b20f18 Load tidyverse, dslabs, and scales
+1e08d44 Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Saving clean checkpoints after finishing each analytical section keeps your version history readable and makes it easy to trace how your Quarto report evolved.
+
+## Stratification Across Subgroups
+
+Dividing observations into subgroups based on a categorical variable is called *stratification*, and the resulting groups are called *strata*. In this section we stratify `gapminder` across continents and `murders` across US regions to examine skewed country populations, interquartile ranges on logarithmic scales, and the leverage of a single outlier jurisdiction (`District of Columbia`) on regional summaries.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `gapminder` to `year == 2010`, stratifies by `continent`, and computes country count `n`, `median_millions` (median population in millions), `iqr_millions`, `iqr_log10` (interquartile range of the base-10 logarithm of population in millions), `max_millions`, and `largest_country`, sorted from largest `median_millions` to smallest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that filters gapminder to year == 2010, stratifies by continent, and computes country count n, median_millions (median population in millions), iqr_millions, iqr_log10 (interquartile range of the base-10 logarithm of population in millions), max_millions, and largest_country, sorted from largest median_millions to smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-1-answer
+#| echo: true
+gapminder |>
+  filter(year == 2010) |>
+  arrange(desc(population)) |>
+  summarize(
+    n = n(),
+    median_millions = median(population / 1e6),
+    iqr_millions = IQR(population / 1e6),
+    iqr_log10 = IQR(log10(population / 1e6)),
+    max_millions = max(population / 1e6),
+    largest_country = first(country),
+    .by = continent
+  ) |>
+  arrange(desc(median_millions))
+```
+
+###
+
+Stratifying 2010 national populations answers three of the chapter's exercises at once: `Asia` has the largest individual country (`China` at `1,341.0` million), `Africa` has the highest median country population (`11.0` million, vs `8.33` million in `Asia`), and `Americas` has the widest interquartile range on the `log10` scale (`1.51`, spanning more than a 30-fold ratio between its 25th and 75th percentiles).
+
+### Exercise 2
+
+Check the distribution of 2010 country populations within `Europe` to see what fraction falls below `14` million. Replace the code in that chunk so that for `gapminder` in `2010` with `continent == "Europe"`, it computes `n`, the 25th, 50th, and 75th percentiles in millions (`q25_millions`, `median_millions`, `q75_millions`), `n_below_14m`, and `prop_below_14m`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-2
+#| echo: false
+learnr2::question(
+  "Check the distribution of 2010 country populations within Europe to see what fraction falls below 14 million. Replace the code in that chunk so that for gapminder in 2010 with continent == \"Europe\", it computes n, the 25th, 50th, and 75th percentiles in millions (q25_millions, median_millions, q75_millions), n_below_14m, and prop_below_14m. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-2-answer
+#| echo: true
+gapminder |>
+  filter(year == 2010, continent == "Europe") |>
+  summarize(
+    n = n(),
+    q25_millions = quantile(population / 1e6, 0.25),
+    median_millions = median(population / 1e6),
+    q75_millions = quantile(population / 1e6, 0.75),
+    n_below_14m = sum(population / 1e6 < 14),
+    prop_below_14m = mean(population / 1e6 < 14)
+  )
+```
+
+###
+
+Because Europe's 75th percentile in 2010 sits right at `13.90` million (`median = 7.83` million, `25th = 3.48` million), `29` of its `39` countries (`0.744`, or essentially three quarters) have populations below `14` million.
+
+### Exercise 3
+
+Turn now to `murders` from **dslabs** to examine US gun homicide rates across all 50 states and Washington, DC. Replace the code in that chunk so that it computes `rate = total / population * 100000` (gun murders per 100,000 residents) and summarizes `n`, `mean_rate`, `sd_rate`, `median_rate`, `iqr_rate`, `min_rate`, and `max_rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-3
+#| echo: false
+learnr2::question(
+  "Turn now to murders from dslabs to examine US gun homicide rates across all 50 states and Washington, DC. Replace the code in that chunk so that it computes rate = total / population * 100000 (gun murders per 100,000 residents) and summarizes n, mean_rate, sd_rate, median_rate, iqr_rate, min_rate, and max_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-3-answer
+#| echo: true
+murders |>
+  mutate(rate = total / population * 1e5) |>
+  summarize(
+    n = n(),
+    mean_rate = mean(rate),
+    sd_rate = sd(rate),
+    median_rate = median(rate),
+    iqr_rate = IQR(rate),
+    min_rate = min(rate),
+    max_rate = max(rate)
+  )
+```
+
+###
+
+Across all `51` jurisdictions, gun murder rates average `2.78` per 100,000 (`median = 2.69`, `IQR = 2.13`), yet the standard deviation (`2.46`) nearly equals the mean because `max_rate` reaches `16.45` against a minimum of `0.32`.
+
+### Exercise 4
+
+Identify which specific jurisdictions sit at the top of that skewed distribution. Replace the code in that chunk so that it computes `rate = total / population * 100000` in `murders`, sorts from highest `rate` to lowest, and displays `state`, `abb`, `region`, `total`, `population`, and `rate` for the top five rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-4
+#| echo: false
+learnr2::question(
+  "Identify which specific jurisdictions sit at the top of that skewed distribution. Replace the code in that chunk so that it computes rate = total / population * 100000 in murders, sorts from highest rate to lowest, and displays state, abb, region, total, population, and rate for the top five rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-4-answer
+#| echo: true
+murders |>
+  mutate(rate = total / population * 1e5) |>
+  arrange(desc(rate)) |>
+  select(state, abb, region, total, population, rate) |>
+  slice_head(n = 5)
+```
+
+###
+
+`District of Columbia` (`South`), a dense city rather than a state, records `16.45` gun murders per 100,000 (`99` murders in `601,723` residents)—more than double second-place `Louisiana` (`7.74`) and triple `Missouri` (`5.36`).
+
+### Exercise 5
+
+Check numerically why all `51` US murder rates fail a normal approximation. Replace the code in that chunk so that it standardizes `rate` across all `51` rows of `murders` (`z = (rate - mean) / sd`) and compares `sample_z` against standard normal quantiles `normal_z` at probabilities `0.05`, `0.10`, `0.25`, `0.50`, `0.75`, `0.90`, `0.95`, and `0.98`, along with `gap = sample_z - normal_z`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-5
+#| echo: false
+learnr2::question(
+  "Check numerically why all 51 US murder rates fail a normal approximation. Replace the code in that chunk so that it standardizes rate across all 51 rows of murders (z = (rate - mean) / sd) and compares sample_z against standard normal quantiles normal_z at probabilities 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, and 0.98, along with gap = sample_z - normal_z. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-5-answer
+#| echo: true
+rates <- murders$total / murders$population * 1e5
+rate_z <- (rates - mean(rates)) / sd(rates)
+p_check <- c(0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.98)
+
+tibble(
+  p = p_check,
+  sample_z = unname(quantile(rate_z, p_check)),
+  normal_z = qnorm(p_check),
+  gap = sample_z - normal_z
+)
+```
+
+###
+
+Because DC's extreme outlier (`z = +5.57`) inflates the nationwide standard deviation to `2.46`, the 5th percentile cannot fall below `z = -0.91` (`gap = +0.74` vs `-1.64`) and the 90th percentile reaches only `z = 0.59` (`gap = -0.69` vs `+1.28`), producing a strongly curved quantile-quantile pattern.
+
+### Exercise 6
+
+Compare regional murder-rate means and standard deviations with and without Washington, DC, as requested in Chapter Exercise 10. Replace the code in that chunk so that it computes `rate` in `murders`, summarizes `n_all`, `mean_all`, and `sd_all` by `region` across all `51` jurisdictions, joins `n_no_dc`, `mean_no_dc`, and `sd_no_dc` computed after excluding `abb == "DC"`, and calculates the percentage change `sd_change_pct = 100 * (sd_no_dc - sd_all) / sd_all`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-6
+#| echo: false
+learnr2::question(
+  "Compare regional murder-rate means and standard deviations with and without Washington, DC, as requested in Chapter Exercise 10. Replace the code in that chunk so that it computes rate in murders, summarizes n_all, mean_all, and sd_all by region across all 51 jurisdictions, joins n_no_dc, mean_no_dc, and sd_no_dc computed after excluding abb == \"DC\", and calculates the percentage change sd_change_pct = 100 * (sd_no_dc - sd_all) / sd_all. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-6-answer
+#| echo: true
+murders_rates <- murders |> mutate(rate = total / population * 1e5)
+
+all_regions <- murders_rates |>
+  summarize(n_all = n(), mean_all = mean(rate), sd_all = sd(rate), .by = region)
+
+no_dc_regions <- murders_rates |>
+  filter(abb != "DC") |>
+  summarize(n_no_dc = n(), mean_no_dc = mean(rate), sd_no_dc = sd(rate), .by = region)
+
+left_join(all_regions, no_dc_regions, by = "region") |>
+  mutate(sd_change_pct = 100 * (sd_no_dc - sd_all) / sd_all)
+```
+
+###
+
+Removing Washington, DC lowers the `South` mean from `4.42` to `3.66` per 100,000 and cuts its standard deviation by `59.4%` (`3.37` down to `1.37`), revealing that the `16` Southern states have nearly the same spread as the `Northeast` (`1.17`), `West` (`1.17`), and `North Central` (`1.44`) regions while remaining substantially higher in average rate.
+
+### Exercise 7
+
+Examine both parametric (`mean_rate`, `sd_rate`) and robust (`median_rate`, `iqr_rate`) summaries alongside the largest absolute within-region z-score `max_abs_z` across the `50` states (`abb != "DC"`). Replace the code in that chunk to compute those six columns stratified by `region`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-7
+#| echo: false
+learnr2::question(
+  "Examine both parametric (mean_rate, sd_rate) and robust (median_rate, iqr_rate) summaries alongside the largest absolute within-region z-score max_abs_z across the 50 states (abb != \"DC\"). Replace the code in that chunk to compute those six columns stratified by region. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-7-answer
+#| echo: true
+murders |>
+  filter(abb != "DC") |>
+  mutate(
+    rate = total / population * 1e5,
+    z_within = (rate - mean(rate)) / sd(rate),
+    .by = region
+  ) |>
+  summarize(
+    n = n(),
+    mean_rate = mean(rate),
+    sd_rate = sd(rate),
+    median_rate = median(rate),
+    iqr_rate = IQR(rate),
+    max_abs_z = max(abs(z_within)),
+    .by = region
+  )
+```
+
+###
+
+Once DC is set aside, regional means and medians agree much more closely (`1.85` vs `1.80` in `Northeast`, `2.18` vs `1.97` in `North Central`, `3.66` vs `3.30` in `South`), with only `Louisiana` in the `South` (`max_abs_z = 2.98`) stretching noticeably into the upper tail.
+
+### Exercise 8
+
+Replace the code in that chunk to draw side-by-side boxplots of `height` across `sex` (filled by `sex`) in `heights`, matching the chapter's first stratification boxplot. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: stratification-across-subgroups-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to draw side-by-side boxplots of height across sex (filled by sex) in heights, matching the chapter's first stratification boxplot. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-8-answer
+#| echo: true
+#| fig-alt: "Side-by-side boxplots of self-reported height in inches for Female and Male students in dslabs::heights. The Male median sits at 69 inches versus 65 inches for Females with similar box heights of 4 to 5 inches, while the Female boxplot shows more extreme low outliers down to 51 inches and high outliers up to 79 inches."
+heights |>
+  ggplot(aes(x = sex, y = height, fill = sex)) +
+  geom_boxplot()
+```
+
+###
+
+Boxplots compactly contrast medians (`65.0"` vs `69.0"`), interquartile ranges (`4.0"` vs `5.0"`), and outlier points beyond $1.5 \times \text{IQR}$, though they still conceal the secondary lower-tail bump that density and quantile-quantile plots expose.
+
+### Exercise 9
+
+Replace the code in that chunk to reproduce the `gapminder` stratification boxplot from Chapter Exercise 1: filter `gapminder` to `year == 2010` and plot boxplots of `population / 1e6` across `continent` with a base-10 logarithmic y-axis and breaks at `1`, `10`, `100`, and `1000`, labeling the y-axis `"Population in millions"`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: stratification-across-subgroups-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to reproduce the gapminder stratification boxplot from Chapter Exercise 1: filter gapminder to year == 2010 and plot boxplots of population / 1e6 across continent with a base-10 logarithmic y-axis and breaks at 1, 10, 100, and 1000, labeling the y-axis \"Population in millions\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-9-answer
+#| echo: true
+#| fig-alt: "Boxplots of 2010 national populations in millions on a base-10 logarithmic vertical axis across five continents in dslabs::gapminder. Africa has the highest median line just above 10 million, Asia contains the highest individual country points above 1,000 million, and Americas displays the tallest interquartile box on the logarithmic scale."
+gapminder |>
+  filter(year == 2010) |>
+  ggplot(aes(x = continent, y = population / 1e6)) +
+  geom_boxplot() +
+  scale_y_log10(breaks = c(1, 10, 100, 1000)) +
+  labs(y = "Population in millions")
+```
+
+###
+
+Using a base-10 log scale keeps small island nations under `1` million and billion-person giants (`China` and `India` in `Asia`) legible on a single axis while showing visually that `Africa` leads in median country size (`11.0` million) and `Americas` spans the widest logarithmic middle half.
+
+### Exercise 10
+
+Replace the code in that chunk to carry out Chapter Exercise 9: exclude `"District of Columbia"` (`abb != "DC"`) from `murders`, compute `rate` and within-region standardized z-scores, and plot a four-panel normal quantile-quantile chart faceted by `region` with a 45-degree identity line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: stratification-across-subgroups-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to carry out Chapter Exercise 9: exclude \"District of Columbia\" (abb != \"DC\") from murders, compute rate and within-region standardized z-scores, and plot a four-panel normal quantile-quantile chart faceted by region with a 45-degree identity line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-10-answer
+#| echo: true
+#| fig-alt: "Four-panel normal quantile-quantile plot of within-region standardized gun murder rates across the 50 US states (excluding Washington, DC) faceted by South, West, Northeast, and North Central. Points in all four regional strata track the 45-degree identity line reasonably closely, with one high upper-tail point near +3 standard units in the South corresponding to Louisiana."
+murders |>
+  filter(abb != "DC") |>
+  mutate(
+    rate = total / population * 1e5,
+    z_rate = (rate - mean(rate)) / sd(rate),
+    .by = region
+  ) |>
+  ggplot(aes(sample = z_rate)) +
+  geom_qq() +
+  geom_abline(intercept = 0, slope = 1) +
+  facet_wrap(~ region)
+```
+
+###
+
+Once Washington, DC is excluded and states are stratified by region, the strong curvature seen in the pooled 51-jurisdiction check largely disappears: within each of the four regions, state murder rates follow a roughly normal distribution apart from Louisiana's upper-tail point in the `South`.
+
+### Exercise 11
+
+Create a polished stratified visualization of 2010 US gun murder rates per 100,000 residents across `region` (reordered by median rate) using all `51` rows of `murders` with random seed `1`. Draw regional boxplots using only the `50` states (`outlier.shape = NA` so points are not plotted twice), overlay jittered points for the `50` states, plot `"District of Columbia"` (`16.45` per 100,000) as a highlighted callout point with a text label, use a minimal theme, and add an informative title, a subtitle noting how the `South` has the highest state median (`3.30` vs `1.29`–`1.97` elsewhere) while DC inflates the `South` SD from `1.37` to `3.37`, labeled axes, and a source caption naming `dslabs::murders`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: stratification-across-subgroups-11
+#| echo: false
+learnr2::question(
+  "Create a polished stratified visualization of 2010 US gun murder rates per 100,000 residents across region (reordered by median rate) using all 51 rows of murders with random seed 1. Draw regional boxplots using only the 50 states (outlier.shape = NA so points are not plotted twice), overlay jittered points for the 50 states, plot \"District of Columbia\" (16.45 per 100,000) as a highlighted callout point with a text label, use a minimal theme, and add an informative title, a subtitle noting how the South has the highest state median (3.30 vs 1.29-1.97 elsewhere) while DC inflates the South SD from 1.37 to 3.37, labeled axes, and a source caption naming dslabs::murders. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stratification-across-subgroups-11-answer
+#| echo: true
+#| fig-alt: "Boxplots and jittered points of 2010 gun murder rates per 100,000 residents across four US regions ordered by median rate, with Washington, DC highlighted separately in red at 16.5 per 100,000 in the South. State medians rise from 1.29 in the West, 1.80 in the Northeast, and 1.97 in North Central to 3.30 in the South, while Washington, DC sits more than twice as high as any state."
+set.seed(1)
+murders_plot <- murders |>
+  mutate(
+    rate = total / population * 1e5,
+    region = fct_reorder(region, rate, .fun = median)
+  )
+
+states_only <- murders_plot |> filter(abb != "DC")
+dc_only <- murders_plot |> filter(abb == "DC")
+
+ggplot(states_only, aes(x = region, y = rate)) +
+  geom_boxplot(aes(fill = region), width = 0.5, alpha = 0.35, outlier.shape = NA, show.legend = FALSE) +
+  geom_jitter(width = 0.12, alpha = 0.75, size = 2, color = "grey20") +
+  geom_point(data = dc_only, color = "#B22222", size = 3.2) +
+  geom_text(
+    data = dc_only,
+    aes(label = "Washington, DC (16.5)"),
+    nudge_x = -0.35,
+    color = "#B22222",
+    fontface = "bold",
+    size = 3.4
+  ) +
+  theme_minimal() +
+  labs(
+    title = "2010 US Gun Murder Rates Stratified by Region",
+    subtitle = "Southern states have the highest median rate (3.30 vs. 1.29–1.97), while DC inflates the South SD from 1.37 to 3.37",
+    x = "US Census Region (Ordered by Median Rate)",
+    y = "Gun Murders per 100,000 Residents",
+    caption = "Source: 2010 FBI Uniform Crime Reports, dslabs::murders (50 states plus Washington, DC)"
+  )
+```
+
+###
+
+Separating the 50 states' regional boxplots from Washington, DC's city-level observation preserves every data point honestly while showing both key findings at a glance: Southern states experience roughly double the homicide rate of other regions, and DC belongs in an urban comparison rather than a state-level standard deviation.
+
+### Exercise 12
+
+Commit your changes to `analysis.qmd` with a clear message such as:
+
+```default
+Complete subgroup stratification analysis of gapminder and murders
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: stratification-across-subgroups-12
+#| echo: false
+learnr2::question(
+  "Commit your changes to analysis.qmd with a clear message such as: Complete subgroup stratification analysis of gapminder and murders Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9f3d821 Complete subgroup stratification analysis of gapminder and murders
+a4c91e2 Complete QQ plot and normality analysis of heights
+7b20f18 Load tidyverse, dslabs, and scales
+```
+
+###
+
+Stratification and quantile-quantile plots together complete your descriptive toolkit, preparing you to connect empirical data distributions with formal probability models in the chapters ahead.
+
+## Summary
+
+This tutorial covered [Chapter 3: Comparing Groups](https://rafalab.dfci.harvard.edu/dsbook-part-2/summaries/comparing-groups.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to compare empirical distributions side by side with percentiles and two-sample quantile-quantile plots, check normality against theoretical normal quantiles, and stratify datasets across subgroups to detect multimodality, skewness, and influential outliers.
+
+For the foundational statistical paper introducing quantile-quantile and probability plotting methods, read Wilk and Gnanadesikan's 1968 *Biometrika* article "[Probability Plotting Methods for the Analysis of Data](https://doi.org/10.1093/biomet/55.1.1)". For practical guidance on stratified multi-panel graphics in R, consult the [Faceting chapter](https://ggplot2-book.org/facet) of *ggplot2: Elegant Graphics for Data Analysis* by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/comparing-groups/blob/main/analysis.qmd`.
+
+###
+
+Your completed report pairs quantile-quantile diagnostics on `1,050` student height measurements with stratified comparisons across `185` countries in `gapminder` and `51` US jurisdictions in `murders`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/comparing-groups/`.
+
+###
+
+Checking group quantiles and subgroup strata before summarizing data with a single mean and standard deviation ensures that parametric approximations match what is actually in the data.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "comparing-groups")
+```

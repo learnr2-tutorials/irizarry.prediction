@@ -1,0 +1,1156 @@
+---
+title: "Random Variables"
+subtitle: "Discrete and continuous random variables, cumulative distributions, expected values, standard deviations, and Monte Carlo roulette simulations."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 7
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 7: Random Variables](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/random-variables.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to model discrete and continuous random variables, evaluate cumulative distribution functions and moments, apply scaling rules for sums and averages of independent and correlated draws, and analyze risk versus expected return in American Roulette.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `random-variables`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Random Variables"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named random-variables. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Random Variables\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A *random variable* is a numerical quantity whose value depends on the outcome of a random process. Statistical notation uses uppercase letters like $X$ for the random variable before observation and lowercase letters like $x$ for a fixed or realized value, as in $\mathrm{Pr}(X = x)$.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+Idealized games of chance have known probability distributions determined by the rules of the game, letting us verify mathematical properties of expected values and standard deviations before applying them to real datasets like `heights` in **dslabs**.
+
+## Probability Distributions and Moments
+
+A *Bernoulli random variable* takes only the values `0` and `1`, whereas sums of Bernoulli trials and continuous measurements spread across wider ranges summarized by cumulative distribution functions $F(a) = \mathrm{Pr}(X \leq a)$, expected values $\mathrm{E}[X]$, and standard deviations $\mathrm{SD}[X]$. This section compares exact probability formulas against Monte Carlo simulations and connects theoretical urn models to student measurements in `heights`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that constructs the chapter's urn containing `2` `"red"` beads and `3` `"blue"` beads, simulates `10,000` independent single-bead draws with random seed `1` encoded as `1` when blue and `0` when red, and summarizes the exact blue probability `exact_prob` alongside the simulated mean `sim_mean` and simulated standard deviation `sim_sd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that constructs the chapter's urn containing 2 \"red\" beads and 3 \"blue\" beads, simulates 10,000 independent single-bead draws with random seed 1 encoded as 1 when blue and 0 when red, and summarizes the exact blue probability exact_prob alongside the simulated mean sim_mean and simulated standard deviation sim_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-1-answer
+#| echo: true
+set.seed(1)
+beads <- rep(c("red", "blue"), times = c(2, 3))
+draws <- ifelse(sample(beads, 10000, replace = TRUE) == "blue", 1, 0)
+
+tibble(
+  exact_prob = mean(beads == "blue"),
+  sim_mean = mean(draws),
+  sim_sd = sd(draws)
+)
+```
+
+###
+
+With `3` blue beads out of `5`, the Bernoulli indicator $X$ has exact success probability `0.60`, and across `10,000` draws the simulated average `0.603` and standard deviation `0.489` sit right beside $\sqrt{0.6 \times 0.4} = 0.490$.
+
+### Exercise 2
+
+Examine the total number of heads $S_n$ observed when tossing `n = 100` fair coins. Replace the code in that chunk so that with random seed `1` it simulates `100,000` realizations of $S_{100}$ from a binomial distribution with `100` trials and success probability `0.5`, reporting the Monte Carlo cumulative probability `mc_prob_le_40` of `40` or fewer heads, the exact binomial cumulative probability `exact_prob_le_40`, the simulated mean `mc_mean`, and the simulated standard deviation `mc_sd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-2
+#| echo: false
+learnr2::question(
+  "Examine the total number of heads S_n observed when tossing n = 100 fair coins. Replace the code in that chunk so that with random seed 1 it simulates 100,000 realizations of S_100 from a binomial distribution with 100 trials and success probability 0.5, reporting the Monte Carlo cumulative probability mc_prob_le_40 of 40 or fewer heads, the exact binomial cumulative probability exact_prob_le_40, the simulated mean mc_mean, and the simulated standard deviation mc_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-2-answer
+#| echo: true
+set.seed(1)
+n <- 100
+s <- rbinom(100000, size = n, prob = 0.5)
+
+tibble(
+  mc_prob_le_40 = mean(s <= 40),
+  exact_prob_le_40 = pbinom(40, size = n, prob = 0.5),
+  mc_mean = mean(s),
+  mc_sd = sd(s)
+)
+```
+
+###
+
+Observing `40` or fewer heads in `100` fair coin tosses has an exact binomial probability $F(40) = \mathrm{Pr}(S_{100} \leq 40) = 0.0284$, closely matched by the Monte Carlo estimate `0.0292`, with simulated center `50.0` and standard deviation `5.00`.
+
+### Exercise 3
+
+Evaluate how closely a continuous normal cumulative distribution function approximates the discrete binomial distribution function $F(a) = \mathrm{Pr}(S_{100} \leq a)$ across the range of coin-toss totals. Replace the code in that chunk so that for cutoffs `a` at `35`, `40`, `45`, `50`, `55`, `60`, and `65`, it computes the exact binomial cumulative probability `exact_cdf`, the normal cumulative probability `normal_cdf` with mean `50` and standard deviation `5`, and their absolute difference `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-3
+#| echo: false
+learnr2::question(
+  "Evaluate how closely a continuous normal cumulative distribution function approximates the discrete binomial distribution function F(a) = Pr(S_100 <= a) across the range of coin-toss totals. Replace the code in that chunk so that for cutoffs a at 35, 40, 45, 50, 55, 60, and 65, it computes the exact binomial cumulative probability exact_cdf, the normal cumulative probability normal_cdf with mean 50 and standard deviation 5, and their absolute difference abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-3-answer
+#| echo: true
+tibble(a = c(35, 40, 45, 50, 55, 60, 65)) |>
+  mutate(
+    exact_cdf = pbinom(a, size = 100, prob = 0.5),
+    normal_cdf = pnorm(a, mean = 50, sd = 5),
+    abs_diff = abs(exact_cdf - normal_cdf)
+  )
+```
+
+###
+
+At `a = 50`, `exact_cdf` is `0.540` whereas `normal_cdf` is `0.500` (`abs_diff = 0.0398`) because the discrete sum includes half of the central point mass $\mathrm{Pr}(S_{100} = 50) = 0.0796$, while out in the tails (`35` and `65`) the gap shrinks below `0.0005`.
+
+### Exercise 4
+
+Compute expected values and standard deviations directly from the chapter's discrete definitions $\mathrm{E}[X] = \sum x_i \mathrm{Pr}(X = x_i)$ and $\mathrm{SD}[X] = \sqrt{\sum (x_i - \mathrm{E}[X])^2 \mathrm{Pr}(X = x_i)}$. Replace the code in that chunk so that it evaluates `expected_value`, `variance`, and `sd` for three discrete random variables: `"Fair coin"` (`0, 1` with probability `1/2` each), `"Blue bead urn"` (`0, 1` with probabilities `2/5` and `3/5`), and `"Fair six-sided die"` (`1` through `6` with probability `1/6` each). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-4
+#| echo: false
+learnr2::question(
+  "Compute expected values and standard deviations directly from the chapter's discrete definitions E[X] and SD[X]. Replace the code in that chunk so that it evaluates expected_value, variance, and sd for three discrete random variables: \"Fair coin\" (0, 1 with probability 1/2 each), \"Blue bead urn\" (0, 1 with probabilities 2/5 and 3/5), and \"Fair six-sided die\" (1 through 6 with probability 1/6 each). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-4-answer
+#| echo: true
+bind_rows(
+  "Fair coin" = tibble(x = c(0, 1), p = c(1 / 2, 1 / 2)),
+  "Blue bead urn" = tibble(x = c(0, 1), p = c(2 / 5, 3 / 5)),
+  "Fair six-sided die" = tibble(x = 1:6, p = rep(1 / 6, 6)),
+  .id = "variable"
+) |>
+  summarize(
+    expected_value = sum(x * p),
+    variance = sum((x - sum(x * p))^2 * p),
+    sd = sqrt(variance),
+    .by = variable
+  )
+```
+
+###
+
+Even though neither `0.5` for a coin nor `3.5` for a six-sided die is a possible single outcome, each expected value gives the exact long-run center, paired with standard deviations of `0.500`, `0.490`, and `1.71` in the original units of $X$.
+
+### Exercise 5
+
+Check how the average of repeated fair coin tosses converges toward $\mathrm{E}[X] = 0.5$ as the number of repetitions grows. Replace the code in that chunk so that with random seed `1` it simulates `100,000` fair coin tosses (`0` or `1`) and computes the cumulative proportion of heads `sample_mean` and absolute error `abs_error` from `0.5` after the first `B` tosses for `B` equal to `10`, `100`, `1,000`, `10,000`, and `100,000`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-5
+#| echo: false
+learnr2::question(
+  "Check how the average of repeated fair coin tosses converges toward E[X] = 0.5 as the number of repetitions grows. Replace the code in that chunk so that with random seed 1 it simulates 100,000 fair coin tosses (0 or 1) and computes the cumulative proportion of heads sample_mean and absolute error abs_error from 0.5 after the first B tosses for B equal to 10, 100, 1,000, 10,000, and 100,000. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-5-answer
+#| echo: true
+set.seed(1)
+x_coin <- sample(c(0, 1), 100000, replace = TRUE)
+
+tibble(B = c(10, 100, 1000, 10000, 100000)) |>
+  mutate(
+    sample_mean = map_dbl(B, \(b) mean(x_coin[1:b])),
+    abs_error = abs(sample_mean - 0.5)
+  )
+```
+
+###
+
+Across `10` tosses the observed proportion `0.40` misses `0.50` by `0.10`, whereas increasing `B` by powers of ten drives the discrepancy down to `0.010` at `100` tosses, `0.0020` at `1,000`, and `0.00013` (`0.50013`) at `100,000`.
+
+### Exercise 6
+
+Test the linear-transformation rules $\mathrm{E}[aX + b] = a\,\mathrm{E}[X] + b$ and $\mathrm{SD}[aX + b] = |a|\,\mathrm{SD}[X]$ on a continuous normal random variable representing adult heights. Replace the code in that chunk so that with random seed `1` it simulates `10,000` normal realizations `x_in` with mean `70` inches and standard deviation `3` inches, converts them to centimeters `y_cm = 2.54 * x_in` and centered centimeter deviations `z_dev = 2.54 * x_in - 177.8`, and compares theoretical and empirical means and standard deviations across all three series. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-6
+#| echo: false
+learnr2::question(
+  "Test the linear-transformation rules E[aX + b] = a E[X] + b and SD[aX + b] = |a| SD[X] on a continuous normal random variable representing adult heights. Replace the code in that chunk so that with random seed 1 it simulates 10,000 normal realizations x_in with mean 70 inches and standard deviation 3 inches, converts them to centimeters y_cm = 2.54 * x_in and centered centimeter deviations z_dev = 2.54 * x_in - 177.8, and compares theoretical and empirical means and standard deviations across all three series. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-6-answer
+#| echo: true
+set.seed(1)
+x_in <- rnorm(10000, mean = 70, sd = 3)
+y_cm <- 2.54 * x_in
+z_dev <- 2.54 * x_in - 177.8
+
+tibble(
+  series = c("Height (in)", "Height (cm)", "Centered (cm)"),
+  theo_mean = c(70, 2.54 * 70, 0),
+  emp_mean = c(mean(x_in), mean(y_cm), mean(z_dev)),
+  theo_sd = c(3, 2.54 * 3, 2.54 * 3),
+  emp_sd = c(sd(x_in), sd(y_cm), sd(z_dev))
+)
+```
+
+###
+
+Multiplying inches by `2.54` scales both the mean (`70.0` to `177.8` cm) and the standard deviation (`3.04` to `7.71` cm, theoretical `7.62` cm), while subtracting `177.8` shifts the center to `-0.050` cm (`0` theoretical) and leaves the standard deviation unchanged at `7.71` cm.
+
+### Exercise 7
+
+Verify Property 5 from the chapter: linear transformations $aX + b$ preserve normality when $X$ is normal, whereas linearly transforming a non-normal variable changes its mean and standard deviation without making it normal. Replace the code in that chunk so that with random seed `1` it generates `10,000` centered normal values `2.54 * x_in - 177.8` and `10,000` scaled Bernoulli coin draws `2.54 * b + 10`, comparing their empirical `0.05`, `0.50`, and `0.95` quantiles against normal quantiles with matching theoretical means (`0` and `11.27`) and standard deviations (`7.62` and `1.27`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-7
+#| echo: false
+learnr2::question(
+  "Verify Property 5 from the chapter: linear transformations aX + b preserve normality when X is normal, whereas linearly transforming a non-normal variable changes its mean and standard deviation without making it normal. Replace the code in that chunk so that with random seed 1 it generates 10,000 centered normal values 2.54 * x_in - 177.8 and 10,000 scaled Bernoulli coin draws 2.54 * b + 10, comparing their empirical 0.05, 0.50, and 0.95 quantiles against normal quantiles with matching theoretical means (0 and 11.27) and standard deviations (7.62 and 1.27). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-7-answer
+#| echo: true
+set.seed(1)
+x_norm <- 2.54 * rnorm(10000, mean = 70, sd = 3) - 177.8
+b_bern <- 2.54 * sample(c(0, 1), 10000, replace = TRUE) + 10
+probs <- c(0.05, 0.50, 0.95)
+
+tibble(
+  quantile_prob = probs,
+  norm_emp = unname(quantile(x_norm, probs)),
+  norm_theo = qnorm(probs, mean = 0, sd = 7.62),
+  bern_emp = unname(quantile(b_bern, probs)),
+  bern_norm_approx = qnorm(probs, mean = 11.27, sd = 1.27)
+)
+```
+
+###
+
+The transformed normal variable stays bell-shaped with empirical quantiles `-12.8`, `-0.121`, and `12.6` tracking theoretical `-12.5`, `0`, and `12.5`, whereas the transformed Bernoulli variable jumps solely between `10.0` and `12.54` rather than following `9.18`, `11.3`, and `13.4`.
+
+### Exercise 8
+
+Compare the *distribution of a dataset* with the *probability distribution* of drawing one observation uniformly from an urn using `"Male"` student measurements in `heights`. Replace the code in that chunk so that it filters `heights` to `"Male"` records and reports the urn size `N`, urn expected value `urn_mean`, exact urn probability-distribution standard deviation `urn_sd` (averaging squared deviations over `N`), R's sample standard deviation `data_sd` (dividing by `N - 1`), and their difference `sd_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-8
+#| echo: false
+learnr2::question(
+  "Compare the distribution of a dataset with the probability distribution of drawing one observation uniformly from an urn using \"Male\" student measurements in heights. Replace the code in that chunk so that it filters heights to \"Male\" records and reports the urn size N, urn expected value urn_mean, exact urn probability-distribution standard deviation urn_sd (averaging squared deviations over N), R's sample standard deviation data_sd (dividing by N - 1), and their difference sd_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-8-answer
+#| echo: true
+male_h <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+tibble(
+  N = length(male_h),
+  urn_mean = mean(male_h),
+  urn_sd = sqrt(mean((male_h - mean(male_h))^2)),
+  data_sd = sd(male_h),
+  sd_diff = sd(male_h) - sqrt(mean((male_h - mean(male_h))^2))
+)
+```
+
+###
+
+Treating all `812` male heights as an equally likely urn gives $\mathrm{E}[X] = 69.3$ inches and $\mathrm{SD}[X] = 3.609$ inches, differing from R's `N - 1` sample standard deviation (`3.611` inches) by only `0.00222` inches.
+
+### Exercise 9
+
+Treat those `812` male heights in `heights` as a finite urn and draw `10,000` single realizations uniformly with replacement using random seed `1`. Replace the code in that chunk so that it compares `urn_exact` and `monte_carlo` values across three rows: `"Expected value"`, `"Standard deviation"`, and `"Pr(X <= 72)"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-9
+#| echo: false
+learnr2::question(
+  "Treat those 812 male heights in heights as a finite urn and draw 10,000 single realizations uniformly with replacement using random seed 1. Replace the code in that chunk so that it compares urn_exact and monte_carlo values across three rows: \"Expected value\", \"Standard deviation\", and \"Pr(X <= 72)\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-9-answer
+#| echo: true
+male_h <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+set.seed(1)
+urn_draws <- sample(male_h, 10000, replace = TRUE)
+
+tibble(
+  metric = c("Expected value", "Standard deviation", "Pr(X <= 72)"),
+  urn_exact = c(
+    mean(male_h),
+    sqrt(mean((male_h - mean(male_h))^2)),
+    mean(male_h <= 72)
+  ),
+  monte_carlo = c(
+    mean(urn_draws),
+    sd(urn_draws),
+    mean(urn_draws <= 72)
+  )
+)
+```
+
+###
+
+Sampling `10,000` draws from the `812`-ticket urn recovers the exact urn mean (`69.3` vs `69.3` inches), standard deviation (`3.61` vs `3.62` inches), and six-foot cumulative probability $\mathrm{Pr}(X \leq 72)$ (`0.841` vs `0.843`).
+
+### Exercise 10
+
+Return to the chapter's coin-tossing sum $S_{100}$ and visualize how closely a normal density matches the histogram of `100,000` simulated realizations. Replace the code in that chunk so that with random seed `1` it draws `100,000` binomial outcomes for `n = 100` fair coins and plots a density-scaled histogram with bin width `1` and black borders overlaid with the blue normal density curve matching the simulated mean and standard deviation. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: probability-distributions-and-moments-10
+#| echo: false
+learnr2::question(
+  "Return to the chapter's coin-tossing sum S_100 and visualize how closely a normal density matches the histogram of 100,000 simulated realizations. Replace the code in that chunk so that with random seed 1 it draws 100,000 binomial outcomes for n = 100 fair coins and plots a density-scaled histogram with bin width 1 and black borders overlaid with the blue normal density curve matching the simulated mean and standard deviation. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-10-answer
+#| echo: true
+#| fig-alt: "Density histogram of 100,000 simulated totals of 100 fair coin tosses with bin width 1, overlaid with a smooth blue normal density curve centered at 50 with standard deviation 5. The discrete histogram bars peak near probability 0.080 at 50 heads and closely follow the symmetric bell curve from roughly 30 to 70 heads."
+set.seed(1)
+s <- rbinom(100000, size = 100, prob = 0.5)
+normal_density <- tibble(x = seq(min(s), max(s), length.out = 200)) |>
+  mutate(f = dnorm(x, mean = mean(s), sd = sd(s)))
+
+tibble(S_n = s) |>
+  ggplot(aes(x = S_n, y = after_stat(density))) +
+  geom_histogram(binwidth = 1, color = "black", fill = "grey80") +
+  geom_line(data = normal_density, aes(x = x, y = f), color = "blue", linewidth = 0.9) +
+  labs(y = "Probability")
+```
+
+###
+
+Because $S_{100}$ sums `100` independent Bernoulli draws, its discrete histogram is nearly symmetric around `50` heads with peak probability `0.080` and hugs the continuous normal curve $\mathcal{N}(50, 5^2)$ across the entire support.
+
+### Exercise 11
+
+Improve the $S_{100}$ coin-tossing distribution plot into a publication-quality figure. Filter integer head counts to `30` through `70`, plot the simulated relative frequencies (`100,000` trials with random seed `1`) as bars colored to highlight the lower tail `S_n <= 40` versus `S_n > 40`, and overlay both the smooth normal density curve (`mean = 50`, `sd = 5`) and the exact binomial point probabilities. Format the y-axis as percentages, use a minimal theme, and add clear labels, a title, a subtitle citing $\mathrm{Pr}(S_{100} \leq 40) = 2.84\%$, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: probability-distributions-and-moments-11
+#| echo: false
+learnr2::question(
+  "Improve the S_100 coin-tossing distribution plot into a publication-quality figure. Filter integer head counts to 30 through 70, plot the simulated relative frequencies (100,000 trials with random seed 1) as bars colored to highlight the lower tail S_n <= 40 versus S_n > 40, and overlay both the smooth normal density curve (mean = 50, sd = 5) and the exact binomial point probabilities. Format the y-axis as percentages, use a minimal theme, and add clear labels, a title, a subtitle citing Pr(S_100 <= 40) = 2.84%, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: probability-distributions-and-moments-11-answer
+#| echo: true
+#| fig-alt: "Bar chart of simulated probabilities for 30 to 70 heads in 100 fair coin tosses across 100,000 Monte Carlo trials, with coral bars highlighting the lower tail at or below 40 heads (2.84% cumulative probability) and light blue bars above 40 heads. Exact binomial probability dots and a dark navy normal density curve with mean 50 and standard deviation 5 align nearly identically with the tops of every bar."
+set.seed(1)
+sim_counts <- tibble(heads = rbinom(100000, size = 100, prob = 0.5)) |>
+  count(heads, name = "n") |>
+  mutate(sim_prob = n / 100000) |>
+  right_join(tibble(heads = 30:70), by = "heads") |>
+  mutate(
+    sim_prob = replace_na(sim_prob, 0),
+    exact_prob = dbinom(heads, size = 100, prob = 0.5),
+    region = if_else(heads <= 40, "Tail: 40 or fewer heads (2.84%)", "Above 40 heads (97.16%)")
+  )
+
+norm_curve <- tibble(x = seq(30, 70, length.out = 300)) |>
+  mutate(density = dnorm(x, mean = 50, sd = 5))
+
+ggplot(sim_counts, aes(x = heads, y = sim_prob)) +
+  geom_col(aes(fill = region), color = "white", width = 0.9) +
+  geom_line(
+    data = norm_curve,
+    aes(x = x, y = density, color = "Normal density N(50, 5^2)"),
+    linewidth = 0.9
+  ) +
+  geom_point(aes(color = "Exact binomial mass"), size = 1.6) +
+  scale_fill_manual(values = c(
+    "Tail: 40 or fewer heads (2.84%)" = "#D55E00",
+    "Above 40 heads (97.16%)" = "#A6CEE3"
+  )) +
+  scale_color_manual(values = c(
+    "Normal density N(50, 5^2)" = "#1F3B73",
+    "Exact binomial mass" = "#111111"
+  )) +
+  scale_y_continuous(labels = label_percent(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Distribution of Heads in 100 Fair Coin Tosses: Simulation vs. Theory",
+    subtitle = "Monte Carlo bars (100,000 trials), exact binomial probabilities, and normal curve N(50, 5^2) agree closely",
+    x = "Total Number of Heads (S_100)",
+    y = "Probability",
+    fill = "Outcome Region",
+    color = "Theoretical Model",
+    caption = "Source: Monte Carlo simulation (B = 100,000, seed = 1) and exact Binomial(100, 0.5) distribution"
+  )
+```
+
+###
+
+Summarizing $S_{100}$ with just two numbers—$\mathrm{E}[S_{100}] = 50$ and $\mathrm{SD}[S_{100}] = 5$—captures almost the entire discrete probability distribution, setting up the Central Limit Theorem in Chapter 8.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model probability distributions and random variable moments
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: probability-distributions-and-moments-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model probability distributions and random variable moments In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 (HEAD -> main, origin/main) Model probability distributions and random variable moments
+7b10d3f Initial commit
+```
+
+###
+
+When random variables are added or averaged across repeated plays, algebraic rules for expectations and variances let us predict long-run totals and averages without enumerating every outcome.
+
+## Scaling Sums, Averages, and Roulette
+
+For `n` independent draws from the same urn with mean $\mu_X$ and standard deviation $\sigma_X$, the sum $S_n$ has $\mathrm{E}[S_n] = n\mu_X$ and $\mathrm{SD}[S_n] = \sqrt{n}\sigma_X$, while the average $\bar{X}$ has $\mathrm{E}[\bar{X}] = \mu_X$ and $\mathrm{SD}[\bar{X}] = \sigma_X / \sqrt{n}$. This section tests those scaling laws, examines how correlation breaks $\sigma_X / \sqrt{n}$, checks the *Law of Large Numbers* against the gambler's fallacy, and works through the chapter's American Roulette exercises comparing \$1 bets on black and green.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that evaluates the exact expected value and standard deviation of both the sum $S_n$ (`ev_sum`, `sd_sum`) and the sample average $\bar{X}$ (`ev_avg`, `sd_avg`) for `n` independent fair coin tosses ($\mu_X = 0.5$, $\sigma_X = 0.5$) across sample sizes `n` of `1`, `4`, `25`, `100`, `400`, and `2500`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that evaluates the exact expected value and standard deviation of both the sum S_n (ev_sum, sd_sum) and the sample average X_bar (ev_avg, sd_avg) for n independent fair coin tosses (mu_X = 0.5, sigma_X = 0.5) across sample sizes n of 1, 4, 25, 100, 400, and 2500. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-1-answer
+#| echo: true
+tibble(n = c(1, 4, 25, 100, 400, 2500)) |>
+  mutate(
+    ev_sum = n * 0.5,
+    sd_sum = sqrt(n) * 0.5,
+    ev_avg = 0.5,
+    sd_avg = 0.5 / sqrt(n)
+  )
+```
+
+###
+
+As `n` climbs from `1` to `2,500`, the spread of the sum $\mathrm{SD}[S_n]$ grows fifty-fold from `0.5` to `25`, whereas the spread of the average $\mathrm{SD}[\bar{X}]$ shrinks fifty-fold from `0.50` to `0.01`, halving each time `n` quadruples (`1` to `4`, `25` to `100`, and `100` to `400`).
+
+### Exercise 2
+
+Explore the chapter's warning on what happens when draws are positively correlated instead of independent, where pairwise correlation $\rho$ yields $\mathrm{SD}[\bar{X}] = \sigma_X \sqrt{(1 + (n - 1)\rho) / n}$. Replace the code in that chunk so that for `n = 100` draws with $\sigma_X = 0.5$, it evaluates `sd_avg` and the ratio `inflation_vs_indep` relative to independent draws across `rho` values `0`, `0.01`, `0.05`, `0.25`, `0.50`, and `1.00`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-2
+#| echo: false
+learnr2::question(
+  "Explore the chapter's warning on what happens when draws are positively correlated instead of independent, where pairwise correlation rho yields SD[X_bar] = sigma_X * sqrt((1 + (n - 1) * rho) / n). Replace the code in that chunk so that for n = 100 draws with sigma_X = 0.5, it evaluates sd_avg and the ratio inflation_vs_indep relative to independent draws across rho values 0, 0.01, 0.05, 0.25, 0.50, and 1.00. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-2-answer
+#| echo: true
+tibble(rho = c(0, 0.01, 0.05, 0.25, 0.50, 1.00)) |>
+  mutate(
+    n = 100,
+    sd_avg = 0.5 * sqrt((1 + (n - 1) * rho) / n),
+    inflation_vs_indep = sd_avg / (0.5 / sqrt(n))
+  )
+```
+
+###
+
+Even a seemingly tiny pairwise correlation of `rho = 0.05` across `100` observations more than doubles $\mathrm{SD}[\bar{X}]$ from `0.050` to `0.122` (`2.44` times larger), and at perfect correlation `rho = 1` the standard deviation stays stuck at `0.50` (`10` times larger) regardless of sample size.
+
+### Exercise 3
+
+Test the chapter's warning against misinterpreting the *Law of Large Numbers*—the gambler's fallacy claim that a tail is "due" after five heads in a row. Replace the code in that chunk so that with random seed `1` it simulates `100,000` six-toss sequences of a fair coin (`1` for heads, `0` for tails), filters to sequences whose first `5` tosses are all heads, and reports the count of five-head streaks `streaks`, the sixth-toss head proportion `sixth_head_rate`, and the average total heads across all six tosses `mean_six_heads`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-3
+#| echo: false
+learnr2::question(
+  "Test the chapter's warning against misinterpreting the Law of Large Numbers—the gambler's fallacy claim that a tail is \"due\" after five heads in a row. Replace the code in that chunk so that with random seed 1 it simulates 100,000 six-toss sequences of a fair coin (1 for heads, 0 for tails), filters to sequences whose first 5 tosses are all heads, and reports the count of five-head streaks streaks, the sixth-toss head proportion sixth_head_rate, and the average total heads across all six tosses mean_six_heads. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-3-answer
+#| echo: true
+set.seed(1)
+toss_mat <- matrix(sample(c(0, 1), 100000 * 6, replace = TRUE), ncol = 6)
+five_heads <- toss_mat[rowSums(toss_mat[, 1:5]) == 5, ]
+
+tibble(
+  streaks = nrow(five_heads),
+  sixth_head_rate = mean(five_heads[, 6]),
+  mean_six_heads = mean(rowSums(five_heads))
+)
+```
+
+###
+
+Among the `3,099` simulated streaks starting with five straight heads (close to $100{,}000 / 32 = 3{,}125$), the sixth toss still lands heads `50.8%` of the time (`mean_six_heads = 5.51`): the law of averages dilutes early streaks over millions of future tosses rather than compensating on toss six.
+
+### Exercise 4
+
+Work through Chapter Exercises 1 to 4 on American Roulette, where the wheel has `18` red, `18` black, and `2` green pockets (`38` pockets total) and an even-money \$1 bet on black pays `+\$1` on black and loses `-\$1` otherwise. Replace the code in that chunk so that with random seed `1` it simulates `100,000` single \$1 bets on black and reports the exact win probability `p_win`, exact expected value `exact_ev`, simulated mean `mc_ev`, exact standard deviation `exact_sd`, and simulated standard deviation `mc_sd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-4
+#| echo: false
+learnr2::question(
+  "Work through Chapter Exercises 1 to 4 on American Roulette, where the wheel has 18 red, 18 black, and 2 green pockets (38 pockets total) and an even-money 1-dollar bet on black pays +1 on black and loses -1 otherwise. Replace the code in that chunk so that with random seed 1 it simulates 100,000 single 1-dollar bets on black and reports the exact win probability p_win, exact expected value exact_ev, simulated mean mc_ev, exact standard deviation exact_sd, and simulated standard deviation mc_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-4-answer
+#| echo: true
+set.seed(1)
+p_black <- 18 / 38
+x_black <- sample(c(1, -1), 100000, replace = TRUE, prob = c(18, 20))
+
+tibble(
+  p_win = p_black,
+  exact_ev = 1 * p_black + (-1) * (1 - p_black),
+  mc_ev = mean(x_black),
+  exact_sd = 2 * sqrt(p_black * (1 - p_black)),
+  mc_sd = sd(x_black)
+)
+```
+
+###
+
+Because of the two green pockets, black wins with probability `18 / 38 = 0.474`, giving the gambler an expected net return of `-2 / 38 = -\$0.0526` per \$1 bet (`-\$0.0523` simulated) and a single-spin standard deviation of `\$0.999`.
+
+### Exercise 5
+
+Continue to Chapter Exercises 5 to 8 by examining total net winnings $S_{100}$ after `n = 100` independent \$1 bets on black (`2 * wins - 100`, where `wins` is the count of black spins). Replace the code in that chunk so that with random seed `1` it simulates `100,000` outcomes of $S_{100}$ and summarizes `exact_ev`, `mc_ev`, `exact_sd`, `mc_sd`, the Monte Carlo probability of strictly winning money `mc_prob_ahead` ($S_{100} > 0$), and the exact binomial probability `exact_prob_ahead` (`51` or more black wins). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-5
+#| echo: false
+learnr2::question(
+  "Continue to Chapter Exercises 5 to 8 by examining total net winnings S_100 after n = 100 independent 1-dollar bets on black (2 * wins - 100, where wins is the count of black spins). Replace the code in that chunk so that with random seed 1 it simulates 100,000 outcomes of S_100 and summarizes exact_ev, mc_ev, exact_sd, mc_sd, the Monte Carlo probability of strictly winning money mc_prob_ahead (S_100 > 0), and the exact binomial probability exact_prob_ahead (51 or more black wins). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-5-answer
+#| echo: true
+set.seed(1)
+s_black <- 2 * rbinom(100000, size = 100, prob = 18 / 38) - 100
+ev_b100 <- 100 * (-2 / 38)
+sd_b100 <- sqrt(100) * 2 * sqrt((18 / 38) * (20 / 38))
+
+tibble(
+  exact_ev = ev_b100,
+  mc_ev = mean(s_black),
+  exact_sd = sd_b100,
+  mc_sd = sd(s_black),
+  mc_prob_ahead = mean(s_black > 0),
+  exact_prob_ahead = 1 - pbinom(50, size = 100, prob = 18 / 38)
+)
+```
+
+###
+
+Over `100` \$1 bets on black, expected net winnings drop to `-\$5.26` (`-\$5.33` simulated) with standard deviation `\$9.99`, leaving the gambler a `26.5%` exact chance (`26.2%` simulated) of walking away strictly ahead (`51` or more wins, since `50` wins merely breaks even at `\$0`).
+
+### Exercise 6
+
+Now work through Chapter Exercises 9 to 12 for a \$1 bet on green (`2` green pockets out of `38`), which pays `+\$17` when green hits and loses `-\$1` on the other `36` pockets. Replace the code in that chunk so that with random seed `1` it simulates `100,000` single \$1 bets on green and reports `p_green`, `exact_ev`, `mc_ev`, `exact_sd`, and `mc_sd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-6
+#| echo: false
+learnr2::question(
+  "Now work through Chapter Exercises 9 to 12 for a 1-dollar bet on green (2 green pockets out of 38), which pays +17 when green hits and loses -1 on the other 36 pockets. Replace the code in that chunk so that with random seed 1 it simulates 100,000 single 1-dollar bets on green and reports p_green, exact_ev, mc_ev, exact_sd, and mc_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-6-answer
+#| echo: true
+set.seed(1)
+p_green <- 2 / 38
+x_green <- sample(c(17, -1), 100000, replace = TRUE, prob = c(2, 36))
+
+tibble(
+  p_green = p_green,
+  exact_ev = 17 * p_green + (-1) * (1 - p_green),
+  mc_ev = mean(x_green),
+  exact_sd = 18 * sqrt(p_green * (1 - p_green)),
+  mc_sd = sd(x_green)
+)
+```
+
+###
+
+Green hits with probability `2 / 38 = 0.0526` and carries the exact same expected loss of `(34 - 36) / 38 = -\$0.0526` per \$1 bet as black, yet its `18`-dollar swing between `+17` and `-1` quadruples the single-spin standard deviation from `\$0.999` to `\$4.02`.
+
+### Exercise 7
+
+Complete Chapter Exercises 13 to 16 by simulating `100,000` outcomes of net winnings $S_{100}$ across `n = 100` independent \$1 bets on green (`18 * wins - 100`) with random seed `1`. Replace the code in that chunk so that it summarizes `exact_ev`, `mc_ev`, `exact_sd`, `mc_sd`, `mc_prob_ahead` ($S_{100} > 0$), and `exact_prob_ahead` (`6` or more green hits). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-7
+#| echo: false
+learnr2::question(
+  "Complete Chapter Exercises 13 to 16 by simulating 100,000 outcomes of net winnings S_100 across n = 100 independent 1-dollar bets on green (18 * wins - 100) with random seed 1. Replace the code in that chunk so that it summarizes exact_ev, mc_ev, exact_sd, mc_sd, mc_prob_ahead (S_100 > 0), and exact_prob_ahead (6 or more green hits). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-7-answer
+#| echo: true
+set.seed(1)
+s_green <- 18 * rbinom(100000, size = 100, prob = 2 / 38) - 100
+ev_g100 <- 100 * (-2 / 38)
+sd_g100 <- sqrt(100) * 18 * sqrt((2 / 38) * (36 / 38))
+
+tibble(
+  exact_ev = ev_g100,
+  mc_ev = mean(s_green),
+  exact_sd = sd_g100,
+  mc_sd = sd(s_green),
+  mc_prob_ahead = mean(s_green > 0),
+  exact_prob_ahead = 1 - pbinom(5, size = 100, prob = 2 / 38)
+)
+```
+
+###
+
+Although `100` bets on green still lose `-\$5.26` on average (`-\$5.33` simulated), the huge standard deviation of `\$40.2` (`\$40.3` simulated) lifts the probability of coming out ahead (`6` or more hits, netting at least `+\$8`) to `43.1%` (`43.2%` simulated), far above black's `26.5%`.
+
+### Exercise 8
+
+Compare the upside and downside risk of `"Black (1:1)"` versus `"Green (17:1)"` over `n = 100` \$1 bets in a single exact summary table. Replace the code in that chunk so that for both bets it computes `ev_100`, `sd_100`, `prob_ahead` ($S_{100} > 0$), `prob_lose_50_plus` ($S_{100} \leq -50$, meaning `25` or fewer wins on black or `2` or fewer wins on green), and the 99th-percentile net profit `q99_winnings`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-8
+#| echo: false
+learnr2::question(
+  "Compare the upside and downside risk of \"Black (1:1)\" versus \"Green (17:1)\" over n = 100 1-dollar bets in a single exact summary table. Replace the code in that chunk so that for both bets it computes ev_100, sd_100, prob_ahead (S_100 > 0), prob_lose_50_plus (S_100 <= -50, meaning 25 or fewer wins on black or 2 or fewer wins on green), and the 99th-percentile net profit q99_winnings. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-8-answer
+#| echo: true
+tibble(
+  bet = c("Black (1:1)", "Green (17:1)"),
+  ev_100 = c(-200 / 38, -200 / 38),
+  sd_100 = c(
+    sqrt(100) * 2 * sqrt((18 / 38) * (20 / 38)),
+    sqrt(100) * 18 * sqrt((2 / 38) * (36 / 38))
+  ),
+  prob_ahead = c(
+    1 - pbinom(50, size = 100, prob = 18 / 38),
+    1 - pbinom(5, size = 100, prob = 2 / 38)
+  ),
+  prob_lose_50_plus = c(
+    pbinom(25, size = 100, prob = 18 / 38),
+    pbinom(2, size = 100, prob = 2 / 38)
+  ),
+  q99_winnings = c(
+    2 * qbinom(0.99, size = 100, prob = 18 / 38) - 100,
+    18 * qbinom(0.99, size = 100, prob = 2 / 38) - 100
+  )
+)
+```
+
+###
+
+Green's fourfold volatility (`\$40.2` vs `\$9.99`) cuts both ways: it raises the 99th-percentile windfall from `+\$18` to `+\$98` and boosts short-run profit odds (`43.1%` vs `26.5%`), yet creates a `9.80%` chance of losing at least `\$50` compared with `0.00036%` on black.
+
+### Exercise 9
+
+Track how the *Law of Large Numbers* eventually overwhelms green's higher volatility as the number of spins grows. Replace the code in that chunk so that across spin counts `n` of `100`, `500`, `1,000`, `2,500`, `5,000`, `10,000`, and `25,000`, it computes expected net winnings `ev_n` alongside the exact binomial probability of finishing strictly ahead on black (`prob_ahead_black`) and on green (`prob_ahead_green`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-9
+#| echo: false
+learnr2::question(
+  "Track how the Law of Large Numbers eventually overwhelms green's higher volatility as the number of spins grows. Replace the code in that chunk so that across spin counts n of 100, 500, 1,000, 2,500, 5,000, 10,000, and 25,000, it computes expected net winnings ev_n alongside the exact binomial probability of finishing strictly ahead on black (prob_ahead_black) and on green (prob_ahead_green). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-9-answer
+#| echo: true
+tibble(n = c(100, 500, 1000, 2500, 5000, 10000, 25000)) |>
+  mutate(
+    ev_n = n * (-2 / 38),
+    prob_ahead_black = 1 - pbinom(floor(n / 2), size = n, prob = 18 / 38),
+    prob_ahead_green = 1 - pbinom(floor(n / 18), size = n, prob = 2 / 38)
+  )
+```
+
+###
+
+Because expected losses grow linearly with `n` (`-\$5.26` at `100` spins to `-\$1,316` at `25,000`) while standard deviations grow only with $\sqrt{n}$, `prob_ahead_black` vanishes from `26.5%` to `0.40%` by `2,500` spins, and `prob_ahead_green` falls to `26.5%` at `2,500` spins and `2.04%` at `25,000` spins.
+
+### Exercise 10
+
+Create an exploratory side-by-side histogram comparing `100,000` simulated 100-spin net-winnings outcomes (`S_100`, with random seed `1`) for `"Black (1:1)"` and `"Green (17:1)"`. Facet by bet type with free scales across `30` bins and add a dashed vertical line at zero net winnings. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-10
+#| echo: false
+learnr2::question(
+  "Create an exploratory side-by-side histogram comparing 100,000 simulated 100-spin net-winnings outcomes (S_100, with random seed 1) for \"Black (1:1)\" and \"Green (17:1)\". Facet by bet type with free scales across 30 bins and add a dashed vertical line at zero net winnings. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-10-answer
+#| echo: true
+#| fig-alt: "Two-panel faceted histogram of 100,000 simulated net winnings after 100 one-dollar roulette bets on Black (1:1) and Green (17:1), each with a dashed vertical line at zero. Black forms a tight symmetric bell between roughly minus 40 and plus 30 dollars, whereas Green spans from minus 100 to well above plus 100 dollars in discrete 18-dollar steps with visible right skew."
+set.seed(1)
+roulette_sim <- bind_rows(
+  tibble(
+    bet = "Black (1:1)",
+    net_winnings = 2 * rbinom(100000, size = 100, prob = 18 / 38) - 100
+  ),
+  tibble(
+    bet = "Green (17:1)",
+    net_winnings = 18 * rbinom(100000, size = 100, prob = 2 / 38) - 100
+  )
+)
+
+ggplot(roulette_sim, aes(x = net_winnings)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  facet_wrap(~bet, scales = "free")
+```
+
+###
+
+At `n = 100` spins, black's `100` frequent small bets already look tightly normal between `-\$40` and `+\$30`, whereas green's rare `2 / 38` hits remain visibly right-skewed across wide `\$18` steps stretching from `-\$100` past `+\$150`.
+
+### Exercise 11
+
+Improve the faceted 100-spin roulette distribution plot into a publication-quality comparison. Color bars by whether the gambler finishes strictly ahead (`net_winnings > 0`) versus at a loss or break-even, add both a dashed vertical line at `\$0` and a solid dark vertical line at the shared expected value `-\$5.26`, format x-axes as dollars and y-axes with commas, and apply a minimal theme with clear titles, a subtitle contrasting the shared `-\$5.26` expected value against the `\$9.99` versus `\$40.19` standard deviations, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-11
+#| echo: false
+learnr2::question(
+  "Improve the faceted 100-spin roulette distribution plot into a publication-quality comparison. Color bars by whether the gambler finishes strictly ahead (net_winnings > 0) versus at a loss or break-even, add both a dashed vertical line at 0 dollars and a solid dark vertical line at the shared expected value -5.26 dollars, format x-axes as dollars and y-axes with commas, and apply a minimal theme with clear titles, a subtitle contrasting the shared -5.26 dollar expected value against the 9.99 versus 40.19 dollar standard deviations, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-11-answer
+#| echo: true
+#| fig-alt: "Two-panel faceted bar chart of 100,000 simulated 100-spin roulette net winnings for Black (1:1 payout, SD 9.99 dollars, 26.5% profit rate) and Green (17:1 payout, SD 40.19 dollars, 43.1% profit rate). Gray-orange bars mark outcomes at or below zero and teal bars mark net profits above zero, while every panel shares the same solid reference line at expected value minus 5.26 dollars alongside a dashed break-even line at zero."
+set.seed(1)
+roulette_counts <- bind_rows(
+  tibble(
+    panel = "Black (1:1) — SD = $9.99, Pr(Profit) = 26.5%",
+    net = 2 * rbinom(100000, size = 100, prob = 18 / 38) - 100,
+    step = 2
+  ),
+  tibble(
+    panel = "Green (17:1) — SD = $40.19, Pr(Profit) = 43.1%",
+    net = 18 * rbinom(100000, size = 100, prob = 2 / 38) - 100,
+    step = 18
+  )
+) |>
+  summarize(sim_count = n(), width = first(step) * 0.85, .by = c(panel, net)) |>
+  mutate(outcome = if_else(net > 0, "Net profit (> $0)", "Loss or break-even (<= $0)"))
+
+ggplot(roulette_counts, aes(x = net, y = sim_count, fill = outcome)) +
+  geom_col(aes(width = width)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey25", linewidth = 0.6) +
+  geom_vline(xintercept = -200 / 38, linetype = "solid", color = "#111111", linewidth = 0.7) +
+  facet_wrap(~panel, scales = "free") +
+  scale_fill_manual(values = c(
+    "Net profit (> $0)" = "#009E73",
+    "Loss or break-even (<= $0)" = "#CC79A7"
+  )) +
+  scale_x_continuous(labels = label_dollar()) +
+  scale_y_continuous(labels = label_comma()) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Net Winnings After 100 $1 American Roulette Bets: Black vs. Green",
+    subtitle = "Both bets share E[S_100] = -$5.26 (solid line), yet higher volatility gives Green more 100-spin winners and deeper losses",
+    x = "Net Winnings After 100 Spins",
+    y = "Simulated Gamblers (out of 100,000)",
+    fill = "100-Spin Outcome",
+    caption = "Source: Monte Carlo simulation (100,000 sessions per bet, seed = 1) of a 38-pocket American Roulette wheel"
+  )
+```
+
+###
+
+From the casino's perspective across thousands of bets across many tables, the identical `-\$0.0526` expected return per dollar wagered guarantees steady house profit while pooling independent bets shrinks relative risk toward zero.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze sum scaling rules and American Roulette simulations
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: scaling-sums-averages-and-roulette-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze sum scaling rules and American Roulette simulations In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c83f41a (HEAD -> main, origin/main) Analyze sum scaling rules and American Roulette simulations
+a4c91e2 Model probability distributions and random variable moments
+7b10d3f Initial commit
+```
+
+###
+
+Expected value, standard deviation, and the square-root scaling law $\mathrm{SD}[\bar{X}] = \sigma_X / \sqrt{n}$ form the bridge from known urn probabilities to statistical inference on unknown populations.
+
+## Summary
+
+This tutorial covered [Chapter 7: Random Variables](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/random-variables.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to model discrete and continuous random variables, evaluate cumulative distribution functions and moments, apply scaling rules for sums and averages of independent and correlated draws, and analyze risk versus expected return in American Roulette.
+
+For deeper derivations of expectation linearity, variance properties, and discrete distributions, consult Joseph K. Blitzstein and Jessica Hwang's [*Introduction to Probability*](https://projects.iq.harvard.edu/stat110/home) (2nd edition, CRC Press) and Charles M. Grinstead and J. Laurie Snell's open-access textbook [*Introduction to Probability*](https://math.dartmouth.edu/~prob/prob/prob.pdf).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/random-variables/blob/main/analysis.qmd`.
+
+###
+
+Your completed report pairs exact binomial and normal approximations for `100`-coin sums with a `100,000`-session Monte Carlo comparison of low-variance and high-variance roulette wagers.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/random-variables/`.
+
+###
+
+In the next chapter, sampling models and the Central Limit Theorem generalize these exact urn calculations so we can construct confidence intervals and hypothesis tests when the urn composition is unknown.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "random-variables")
+```

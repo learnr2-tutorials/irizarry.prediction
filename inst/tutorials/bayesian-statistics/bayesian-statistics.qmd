@@ -1,0 +1,1201 @@
+---
+title: "Bayesian Statistics"
+subtitle: "Bayes' theorem for rare events, normal priors and posteriors, shrinkage toward prior expectations, and credible intervals."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 11
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 11: Bayesian Statistics](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/bayes.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to apply Bayes' theorem to rare-disease screening and courtroom evidence, update normal prior distributions with polling data into shrunk posterior estimates, and construct Bayesian credible intervals and win-probability forecasts.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `bayesian-statistics`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Bayesian Statistics"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named bayesian-statistics. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Bayesian Statistics\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+In the *frequentist* framework, population parameters such as an election spread or disease indicator are fixed unknowns and only observed data is random. Bayesian statistics treats unknown parameters as random variables with probability distributions, making direct probability statements such as a candidate having an 81% chance of winning mathematically coherent.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+```
+
+###
+
+**dslabs** provides `polls_us_election_2016` and `results_us_election_2016` for pre-election polling and actual vote shares across all 50 U.S. states and the national popular vote.
+
+## Bayes Theorem and Rare Events
+
+Bayes' theorem reverses conditional probabilities via $\Pr(A \mid B) = \Pr(B \mid A)\Pr(A) / \Pr(B)$. When an event $A$ has a tiny base rate $\Pr(A)$, even a highly accurate test or dramatic piece of forensic evidence can yield far more false alarms than true cases. This section investigates cystic fibrosis screening and the 1999 Sally Clark courtroom fallacy.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that creates a one-row summary for a hypothetical cystic fibrosis screening test with `prevalence = 0.00025` (about 1 in 4,000 people), `sensitivity = 0.99` ($\Pr(+ \mid D = 1)$), and `specificity = 0.99` ($\Pr(- \mid D = 0)$). Compute `false_pos_rate`, overall positive test probability `pr_pos`, positive predictive value `ppv` ($\Pr(D = 1 \mid +)$), and negative predictive value `npv` ($\Pr(D = 0 \mid -)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that creates a one-row summary for a hypothetical cystic fibrosis screening test with prevalence = 0.00025 (about 1 in 4,000 people), sensitivity = 0.99, and specificity = 0.99. Compute false_pos_rate, overall positive test probability pr_pos, positive predictive value ppv, and negative predictive value npv. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-1-answer
+#| echo: true
+tibble(
+  prevalence = 0.00025,
+  sensitivity = 0.99,
+  specificity = 0.99
+) |>
+  mutate(
+    false_pos_rate = 1 - specificity,
+    pr_pos = sensitivity * prevalence + false_pos_rate * (1 - prevalence),
+    ppv = (sensitivity * prevalence) / pr_pos,
+    npv = (specificity * (1 - prevalence)) /
+      ((1 - sensitivity) * prevalence + specificity * (1 - prevalence))
+  )
+```
+
+###
+
+Despite 99% sensitivity and 99% specificity, a randomly screened person who tests positive has only `ppv = 0.0242` (2.42%) probability of having cystic fibrosis because the 1% false-positive rate acts on 99.975% of the population (`pr_pos = 0.0102`).
+
+### Exercise 2
+
+Verify that exact probability with the chapter's Monte Carlo screening simulation. Replace the code in that chunk so that, with random seed `3`, it simulates `100,000` people where each person has cystic fibrosis (`"Disease"` versus `"Healthy"`) with probability `0.00025`, assigns `"Positive"` or `"Negative"` test outcomes at `0.99` accuracy separately for diseased and healthy individuals, and counts every combination of `disease` and `test_result` along with each row's share `prop_within_result` inside its test result group. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-2
+#| echo: false
+learnr2::question(
+  "Verify that exact probability with the chapter's Monte Carlo screening simulation. Replace the code in that chunk so that, with random seed 3, it simulates 100,000 people where each person has cystic fibrosis (\"Disease\" versus \"Healthy\") with probability 0.00025, assigns \"Positive\" or \"Negative\" test outcomes at 0.99 accuracy separately for diseased and healthy individuals, and counts every combination of disease and test_result along with each row's share prop_within_result inside its test result group. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-2-answer
+#| echo: true
+set.seed(3)
+n_pop <- 100000
+d_vec <- sample(c(1, 0), n_pop, replace = TRUE, prob = c(0.00025, 0.99975))
+test_vec <- character(n_pop)
+test_vec[d_vec == 1] <- sample(c("+", "-"), sum(d_vec == 1), replace = TRUE, prob = c(0.99, 0.01))
+test_vec[d_vec == 0] <- sample(c("-", "+"), sum(d_vec == 0), replace = TRUE, prob = c(0.99, 0.01))
+
+tibble(
+  disease = if_else(d_vec == 1, "Disease", "Healthy"),
+  test_result = if_else(test_vec == "+", "Positive", "Negative")
+) |>
+  count(disease, test_result) |>
+  group_by(test_result) |>
+  mutate(prop_within_result = n / sum(n)) |>
+  ungroup()
+```
+
+###
+
+In this simulated population of 100,000 people, all `23` individuals with cystic fibrosis test positive, yet `965` healthy individuals also receive false-positive results—leaving just `23` out of `988` positive tests (`0.0233`, or 2.33%) as true cases.
+
+### Exercise 3
+
+Check how much that simulated positive predictive value varies from cohort to cohort. Replace the code in that chunk so that, with random seed `11`, it simulates `500` independent cohorts of `100,000` people using binomial draws for `cases` (rate `0.00025`), `true_pos` among cases (rate `0.99`), and `false_pos` among healthy individuals (rate `0.01`), then summarizes `mean_cases`, `mean_true_pos`, `mean_false_pos`, `mean_ppv`, `sd_ppv`, and the 5th and 95th percentiles (`q05_ppv`, `q95_ppv`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-3
+#| echo: false
+learnr2::question(
+  "Check how much that simulated positive predictive value varies from cohort to cohort. Replace the code in that chunk so that, with random seed 11, it simulates 500 independent cohorts of 100,000 people using binomial draws for cases (rate 0.00025), true_pos among cases (rate 0.99), and false_pos among healthy individuals (rate 0.01), then summarizes mean_cases, mean_true_pos, mean_false_pos, mean_ppv, sd_ppv, and the 5th and 95th percentiles (q05_ppv, q95_ppv). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-3-answer
+#| echo: true
+set.seed(11)
+tibble(rep = 1:500) |>
+  mutate(
+    cases = rbinom(n(), size = 100000, prob = 0.00025),
+    healthy = 100000 - cases,
+    true_pos = rbinom(n(), size = cases, prob = 0.99),
+    false_pos = rbinom(n(), size = healthy, prob = 0.01),
+    ppv = true_pos / (true_pos + false_pos)
+  ) |>
+  summarize(
+    mean_cases = mean(cases),
+    mean_true_pos = mean(true_pos),
+    mean_false_pos = mean(false_pos),
+    mean_ppv = mean(ppv),
+    sd_ppv = sd(ppv),
+    q05_ppv = quantile(ppv, 0.05),
+    q95_ppv = quantile(ppv, 0.95)
+  )
+```
+
+###
+
+Across 500 cohorts of 100,000 people, cohorts average `24.5` true positives swamped by `997` false positives, so `mean_ppv` converges to `0.0240` (`sd_ppv = 0.00459`) with 90% of cohorts landing between `0.0171` and `0.0318`.
+
+### Exercise 4
+
+In clinical practice, an initial positive screen is followed by confirmatory testing, where the first test's posterior probability becomes the second test's prior. Replace the code in that chunk so that it tracks `positive_tests` from `0` through `3` independent tests (each with `0.99` sensitivity and `0.99` specificity, starting from base rate `0.00025`), computing `posterior_odds` and `posterior_prob` at each step. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-4
+#| echo: false
+learnr2::question(
+  "In clinical practice, an initial positive screen is followed by confirmatory testing, where the first test's posterior probability becomes the second test's prior. Replace the code in that chunk so that it tracks positive_tests from 0 through 3 independent tests (each with 0.99 sensitivity and 0.99 specificity, starting from base rate 0.00025), computing posterior_odds and posterior_prob at each step. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-4-answer
+#| echo: true
+tibble(positive_tests = 0:3) |>
+  mutate(
+    posterior_odds = (0.00025 / (1 - 0.00025)) * (0.99 / 0.01)^positive_tests,
+    posterior_prob = posterior_odds / (1 + posterior_odds)
+  )
+```
+
+###
+
+Each independent positive result multiplies the odds of disease by the likelihood ratio `0.99 / 0.01 = 99`, lifting `posterior_prob` from `0.00025` before testing to `0.0242` after one positive test, `0.710` after two, and `0.996` after three.
+
+### Exercise 5
+
+Compare how the exact same single test (`0.99` sensitivity and `0.99` specificity) performs when targeted at higher-prevalence clinical groups rather than the general public. Replace the code in that chunk so that it evaluates five clinical settings (`"General population"` at `0.00025`, `"Carrier relative"` at `0.0025`, `"Mild symptoms"` at `0.01`, `"High-risk clinic"` at `0.05`, and `"Symptomatic referral"` at `0.20`), computing `expected_true_pos` and `expected_false_pos` per `100,000` patients alongside `ppv`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-5
+#| echo: false
+learnr2::question(
+  "Compare how the exact same single test (0.99 sensitivity and 0.99 specificity) performs when targeted at higher-prevalence clinical groups rather than the general public. Replace the code in that chunk so that it evaluates five clinical settings (\"General population\" at 0.00025, \"Carrier relative\" at 0.0025, \"Mild symptoms\" at 0.01, \"High-risk clinic\" at 0.05, and \"Symptomatic referral\" at 0.20), computing expected_true_pos and expected_false_pos per 100,000 patients alongside ppv. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-5-answer
+#| echo: true
+tibble(
+  setting = c(
+    "General population",
+    "Carrier relative",
+    "Mild symptoms",
+    "High-risk clinic",
+    "Symptomatic referral"
+  ),
+  prevalence = c(0.00025, 0.0025, 0.01, 0.05, 0.20)
+) |>
+  mutate(
+    expected_true_pos = 100000 * prevalence * 0.99,
+    expected_false_pos = 100000 * (1 - prevalence) * 0.01,
+    ppv = expected_true_pos / (expected_true_pos + expected_false_pos)
+  )
+```
+
+###
+
+At `prevalence = 0.01` (`"Mild symptoms"`), `990` true positives exactly balance `990` false positives (`ppv = 0.50`), and in `"Symptomatic referral"` (`prevalence = 0.20`), `ppv` reaches `0.961` (`19,800` true positives versus `800` false positives).
+
+### Exercise 6
+
+Turn to the chapter's forensic case study from the 1999 trial of Sally Clark, whose two infant sons died with no sign of physical harm. Replace the code in that chunk so that it compares Professor Sir Roy Meadow's independent SIDS calculation (`pr_first = 1 / 8500` and `pr_second_given_first = 1 / 8500`) against a genetic shared-risk model (`pr_first = 1 / 8500` and `pr_second_given_first = 1 / 100`), computing `joint_prob` and the rounded odds denominator `one_in_n` (`1 / joint_prob` rounded to the nearest integer). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-6
+#| echo: false
+learnr2::question(
+  "Turn to the chapter's forensic case study from the 1999 trial of Sally Clark, whose two infant sons died with no sign of physical harm. Replace the code in that chunk so that it compares Professor Sir Roy Meadow's independent SIDS calculation (pr_first = 1 / 8500 and pr_second_given_first = 1 / 8500) against a genetic shared-risk model (pr_first = 1 / 8500 and pr_second_given_first = 1 / 100), computing joint_prob and the rounded odds denominator one_in_n (1 / joint_prob rounded to the nearest integer). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-6-answer
+#| echo: true
+tibble(
+  model = c("Independent SIDS (Meadow)", "Dependent SIDS (Shared risk)"),
+  pr_first = 1 / 8500,
+  pr_second_given_first = c(1 / 8500, 1 / 100)
+) |>
+  mutate(
+    joint_prob = pr_first * pr_second_given_first,
+    one_in_n = round(1 / joint_prob)
+  )
+```
+
+###
+
+Assuming independence multiplies `1 / 8500` by itself to produce `1` in `72,250,000` (reported in court as 1 in 73 million), whereas accounting for familial SIDS susceptibility (`1 / 100` after a first loss) yields `1` in `850,000`—85 times more probable.
+
+### Exercise 7
+
+Even `1` in `850,000` is the probability of the evidence given innocence, not the probability of innocence given the evidence—confusing the two is the *prosecutor's fallacy*. Replace the code in that chunk so that it applies Bayes' theorem using the chapter's assumptions: prior double-infanticide rate `pr_guilty = 1e-6` (1 in 1,000,000 mothers), `pr_evidence_given_guilty = 0.50` of leaving no physical evidence, and `pr_evidence_given_innocent = (1 / 8500) * (1 / 100)`, computing `pr_evidence`, `posterior_guilty`, and `posterior_innocent`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-7
+#| echo: false
+learnr2::question(
+  "Even 1 in 850,000 is the probability of the evidence given innocence, not the probability of innocence given the evidence—confusing the two is the prosecutor's fallacy. Replace the code in that chunk so that it applies Bayes' theorem using the chapter's assumptions: prior double-infanticide rate pr_guilty = 1e-6 (1 in 1,000,000 mothers), pr_evidence_given_guilty = 0.50 of leaving no physical evidence, and pr_evidence_given_innocent = (1 / 8500) * (1 / 100), computing pr_evidence, posterior_guilty, and posterior_innocent. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-7-answer
+#| echo: true
+tibble(
+  pr_guilty = 1e-6,
+  pr_evidence_given_guilty = 0.50,
+  pr_evidence_given_innocent = (1 / 8500) * (1 / 100)
+) |>
+  mutate(
+    pr_evidence = pr_evidence_given_guilty * pr_guilty +
+      pr_evidence_given_innocent * (1 - pr_guilty),
+    posterior_guilty = (pr_evidence_given_guilty * pr_guilty) / pr_evidence,
+    posterior_innocent = 1 - posterior_guilty
+  )
+```
+
+###
+
+Because double infanticide is itself extraordinarily rare (`1e-6`), comparing one rare tragedy against another gives `posterior_guilty = 0.298` and `posterior_innocent = 0.702`—far from proof beyond a reasonable doubt, and Sally Clark's conviction was overturned in 2003 after the Royal Statistical Society intervened.
+
+### Exercise 8
+
+Examine how sensitive `posterior_guilty` is to both courtroom assumptions at once. Replace the code in that chunk so that it crosses three prior double-infanticide rates (`prior_guilty` equal to `1e-7`, `1e-6`, and `1e-5`) with three conditional second-SIDS probabilities (`pr_second_sids` equal to `1 / 8500`, `1 / 200`, and `1 / 100`), computing `pr_ev_innocent` and `posterior_guilty` (keeping `0.50` as the probability of leaving no physical evidence when guilty). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-8
+#| echo: false
+learnr2::question(
+  "Examine how sensitive posterior_guilty is to both courtroom assumptions at once. Replace the code in that chunk so that it crosses three prior double-infanticide rates (prior_guilty equal to 1e-7, 1e-6, and 1e-5) with three conditional second-SIDS probabilities (pr_second_sids equal to 1 / 8500, 1 / 200, and 1 / 100), computing pr_ev_innocent and posterior_guilty (keeping 0.50 as the probability of leaving no physical evidence when guilty). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-8-answer
+#| echo: true
+expand_grid(
+  prior_guilty = c(1e-7, 1e-6, 1e-5),
+  pr_second_sids = c(1 / 8500, 1 / 200, 1 / 100)
+) |>
+  mutate(
+    pr_ev_innocent = (1 / 8500) * pr_second_sids,
+    posterior_guilty = (0.50 * prior_guilty) /
+      (0.50 * prior_guilty + pr_ev_innocent * (1 - prior_guilty))
+  )
+```
+
+###
+
+Under shared SIDS risk (`pr_second_sids` of `0.005` or `0.01`), `posterior_guilty` ranges from `0.0408` to `0.459` whenever `prior_guilty` is `1e-6` or lower, whereas Meadow's independence assumption (`0.000118`) inflates `posterior_guilty` to `0.973` at `prior_guilty = 1e-6`.
+
+### Exercise 9
+
+Before plotting diagnostic screening curves across base rates and test accuracies, compute exact numerical milestones so you can verify what the graphic should show. Replace the code in that chunk so that it crosses four disease prevalences (`0.0001`, `0.001`, `0.01`, `0.10`) with three symmetric test accuracies (`0.95`, `0.99`, `0.999` where sensitivity equals specificity) and computes `ppv` via Bayes' theorem. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-9
+#| echo: false
+learnr2::question(
+  "Before plotting diagnostic screening curves across base rates and test accuracies, compute exact numerical milestones so you can verify what the graphic should show. Replace the code in that chunk so that it crosses four disease prevalences (0.0001, 0.001, 0.01, 0.10) with three symmetric test accuracies (0.95, 0.99, 0.999 where sensitivity equals specificity) and computes ppv via Bayes' theorem. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-9-answer
+#| echo: true
+expand_grid(
+  prevalence = c(0.0001, 0.001, 0.01, 0.10),
+  accuracy = c(0.95, 0.99, 0.999)
+) |>
+  mutate(
+    ppv = (accuracy * prevalence) /
+      (accuracy * prevalence + (1 - accuracy) * (1 - prevalence))
+  )
+```
+
+###
+
+Notice the clean symmetry: `ppv` equals `0.50` whenever `prevalence` matches the false-positive rate `1 - accuracy` (`0.01` at `0.99` accuracy and `0.001` at `0.999` accuracy), while at `prevalence = 0.0001` even a `0.99` test yields `ppv = 0.00980` (under 1%).
+
+### Exercise 10
+
+Explore those curves visually across the full rare-to-common prevalence spectrum. Replace the code in that chunk so that it crosses 100 log-spaced prevalences from `0.0001` to `0.25` with the three symmetric test accuracies (`0.95`, `0.99`, `0.999`), computes `ppv`, and plots `ppv` against `prevalence` on a base-10 logarithmic x-axis with colored lines by `accuracy`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-10
+#| echo: false
+learnr2::question(
+  "Explore those curves visually across the full rare-to-common prevalence spectrum. Replace the code in that chunk so that it crosses 100 log-spaced prevalences from 0.0001 to 0.25 with the three symmetric test accuracies (0.95, 0.99, 0.999), computes ppv, and plots ppv against prevalence on a base-10 logarithmic x-axis with colored lines by accuracy. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-10-answer
+#| echo: true
+#| fig-alt: "Line chart of positive predictive value from 0 to 1 against disease prevalence on a log-10 scale from 0.0001 to 0.25 for test accuracies of 0.95, 0.99, and 0.999. All three S-shaped curves stay near zero at ultra-rare prevalences and climb past 0.50 only once prevalence reaches each test's false-positive rate."
+expand_grid(
+  prevalence = 10^seq(-4, log10(0.25), length.out = 100),
+  accuracy = c(0.95, 0.99, 0.999)
+) |>
+  mutate(
+    ppv = (accuracy * prevalence) /
+      (accuracy * prevalence + (1 - accuracy) * (1 - prevalence))
+  ) |>
+  ggplot(aes(x = prevalence, y = ppv, color = factor(accuracy))) +
+  geom_line() +
+  scale_x_log10()
+```
+
+###
+
+On a log-prevalence axis, the three S-curves are horizontal shifts of one another: cutting the false-positive rate tenfold from `0.01` (`99%` accuracy) to `0.001` (`99.9%` accuracy) shifts the entire curve one order of magnitude to the left.
+
+### Exercise 11
+
+Polish the rare-event screening chart into a publication-ready graphic. Format both the log-10 x-axis and the y-axis as percentages, add a dashed vertical line at the cystic fibrosis prevalence (`0.00025`, or `0.025%`), label the three accuracy levels as `"95.0%"`, `"99.0%"`, and `"99.9%"`, add a clear title, a subtitle noting that at `0.025%` prevalence positive predictive value rises from `2.4%` (`99.0%` accuracy) to `20.0%` (`99.9%` accuracy), informative axis and legend labels, a caption citing Bayes' theorem, and a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-11
+#| echo: false
+learnr2::question(
+  "Polish the rare-event screening chart into a publication-ready graphic. Format both the log-10 x-axis and the y-axis as percentages, add a dashed vertical line at the cystic fibrosis prevalence (0.00025, or 0.025%), label the three accuracy levels as \"95.0%\", \"99.0%\", and \"99.9%\", add a clear title, a subtitle noting that at 0.025% prevalence positive predictive value rises from 2.4% (99.0% accuracy) to 20.0% (99.9% accuracy), informative axis and legend labels, a caption citing Bayes' theorem, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-theorem-and-rare-events-11-answer
+#| echo: true
+#| fig-alt: "Polished line chart of posterior disease probability given a positive test (in percent) versus prior disease prevalence on a log-10 percentage scale from 0.01% to 25%, with a dashed vertical line at cystic fibrosis prevalence (0.025%). At 0.025% prevalence, positive predictive value is just 0.5% at 95.0% accuracy, 2.4% at 99.0% accuracy, and 20.0% at 99.9% accuracy."
+expand_grid(
+  prevalence = 10^seq(-4, log10(0.25), length.out = 200),
+  accuracy = c(0.95, 0.99, 0.999)
+) |>
+  mutate(
+    ppv = (accuracy * prevalence) /
+      (accuracy * prevalence + (1 - accuracy) * (1 - prevalence)),
+    accuracy_label = label_percent(accuracy = 0.1)(accuracy)
+  ) |>
+  ggplot(aes(x = prevalence, y = ppv, color = accuracy_label)) +
+  geom_vline(xintercept = 0.00025, linetype = "dashed", color = "gray45") +
+  geom_line(linewidth = 1) +
+  scale_x_log10(labels = label_percent(accuracy = 0.01)) +
+  scale_y_continuous(labels = label_percent(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Positive Predictive Value Depends Strongly on Disease Prevalence",
+    subtitle = "At cystic fibrosis prevalence (0.025%, dashed), PPV jumps from 2.4% at 99.0% accuracy to 20.0% at 99.9%",
+    x = "Prior Disease Prevalence (log scale)",
+    y = "Posterior Probability of Disease Given Positive Test",
+    color = "Test Accuracy",
+    caption = "Source: Exact Bayes' theorem calculation with symmetric sensitivity and specificity"
+  )
+```
+
+###
+
+Even a `99.9%` accurate test leaves an 80% false-positive share when screening unselected newborns for a `0.025%` condition, explaining why medical screening programs pair broad initial screens with orthogonal genetic or biochemical follow-up tests.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model rare-event screening and forensic evidence with Bayes theorem
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: bayes-theorem-and-rare-events-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model rare-event screening and forensic evidence with Bayes theorem In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4a118 (HEAD -> main, origin/main) Model rare-event screening and forensic evidence with Bayes theorem
+3f12b07 Initial commit
+```
+
+###
+
+Discrete events use Bayes' theorem on finite outcome tables, whereas continuous parameters such as an election vote spread $\theta$ combine a continuous *prior distribution* with a continuous *sampling distribution* to form a *posterior distribution*.
+
+## Priors and Posteriors in Election Polls
+
+When a continuous election spread $\theta$ has a normal prior $\theta \sim N(\theta_0, \tau)$ and the sample average across $N$ polls satisfies $\bar{Y} \mid \theta \sim N(\theta, \sigma / \sqrt{N})$, the posterior distribution $\theta \mid \bar{Y}$ is normal with mean $B\theta_0 + (1 - B)\bar{Y}$ and standard error $\sqrt{1 / (N / \sigma^2 + 1 / \tau^2)}$, where $B = (\sigma^2 / N) / (\sigma^2 / N + \tau^2)$ measures *shrinkage* toward $\theta_0$. This section applies conjugate normal updating to 2016 U.S. national polls and Florida swing-state polls in `polls_us_election_2016`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that reproduces the chapter's national polling dataset from `polls_us_election_2016`: filter to `state == "U.S."`, `enddate >= "2016-11-02"`, and likely voters (`population == "lv"`), compute `spread = rawpoll_clinton / 100 - rawpoll_trump / 100`, keep the single most recent poll (`enddate` maximum without ties) for each `pollster`, and summarize `n`, mean spread `y_bar`, standard deviation `sigma`, standard error `se`, and the frequentist 95% confidence interval (`ci_low`, `ci_high`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that reproduces the chapter's national polling dataset from polls_us_election_2016: filter to state == \"U.S.\", enddate >= \"2016-11-02\", and likely voters (population == \"lv\"), compute spread = rawpoll_clinton / 100 - rawpoll_trump / 100, keep the single most recent poll (enddate maximum without ties) for each pollster, and summarize n, mean spread y_bar, standard deviation sigma, standard error se, and the frequentist 95% confidence interval (ci_low, ci_high). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-1-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "U.S.", enddate >= "2016-11-02", population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(
+    n = n(),
+    y_bar = mean(spread),
+    sigma = sd(spread),
+    se = sigma / sqrt(n),
+    ci_low = y_bar - qnorm(0.975) * se,
+    ci_high = y_bar + qnorm(0.975) * se
+  )
+```
+
+###
+
+Across `n = 20` national pollsters in the final week, the observed popular-vote spread averages `y_bar = 0.0303` (3.03 percentage points for Clinton) with `sigma = 0.0222`, `se = 0.00496`, and a 95% confidence interval of `(0.0206, 0.0400)` that excludes zero.
+
+### Exercise 2
+
+Update those 20 national pollsters with the chapter's non-partisan prior (`theta_0 = 0` and `tau = 0.05`, meaning spreads within roughly $\pm 10\%$ are plausible before seeing polls). Replace the code in that chunk so that it computes the shrinkage weight `B`, `posterior_mean`, `posterior_se`, the 95% Bayesian credible interval (`cred_low`, `cred_high`), and Clinton's posterior probability of winning the popular vote `prob_clinton_wins` ($\Pr(\theta > 0 \mid \bar{Y})$) alongside Trump's tail probability `prob_trump_wins`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-2
+#| echo: false
+learnr2::question(
+  "Update those 20 national pollsters with the chapter's non-partisan prior (theta_0 = 0 and tau = 0.05, meaning spreads within roughly plus or minus 10% are plausible before seeing polls). Replace the code in that chunk so that it computes the shrinkage weight B, posterior_mean, posterior_se, the 95% Bayesian credible interval (cred_low, cred_high), and Clinton's posterior probability of winning the popular vote prob_clinton_wins alongside Trump's tail probability prob_trump_wins. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-2-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "U.S.", enddate >= "2016-11-02", population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(n = n(), y_bar = mean(spread), sigma = sd(spread)) |>
+  mutate(
+    theta_0 = 0,
+    tau = 0.05,
+    B = (sigma^2 / n) / (sigma^2 / n + tau^2),
+    posterior_mean = B * theta_0 + (1 - B) * y_bar,
+    posterior_se = sqrt(1 / (n / sigma^2 + 1 / tau^2)),
+    cred_low = posterior_mean - qnorm(0.975) * posterior_se,
+    cred_high = posterior_mean + qnorm(0.975) * posterior_se,
+    prob_clinton_wins = 1 - pnorm(0, posterior_mean, posterior_se),
+    prob_trump_wins = pnorm(0, posterior_mean, posterior_se)
+  )
+```
+
+###
+
+Because the polling variance `sigma^2 / n` is roughly 100 times smaller than the diffuse prior variance `tau^2 = 0.0025`, shrinkage is tiny (`B = 0.00975`), leaving `posterior_mean = 0.0300`, a 95% credible interval of `(0.0203, 0.0397)`, and an overconfident `prob_clinton_wins` near `1` (`prob_trump_wins = 6.19e-10`).
+
+### Exercise 3
+
+See how shrinkage `B` pulls the national estimate toward `theta_0 = 0` when a forecaster expresses much stronger prior conviction that national elections finish very close. Replace the code in that chunk so that it evaluates six prior standard deviations `tau` (`0.002`, `0.005`, `0.01`, `0.02`, `0.05`, `0.10`) against the 20-pollster national summary (`y_bar` and `se`), computing `B`, `posterior_mean`, `posterior_se`, `cred_low`, and `cred_high`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-3
+#| echo: false
+learnr2::question(
+  "See how shrinkage B pulls the national estimate toward theta_0 = 0 when a forecaster expresses much stronger prior conviction that national elections finish very close. Replace the code in that chunk so that it evaluates six prior standard deviations tau (0.002, 0.005, 0.01, 0.02, 0.05, 0.10) against the 20-pollster national summary (y_bar and se), computing B, posterior_mean, posterior_se, cred_low, and cred_high. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-3-answer
+#| echo: true
+us_stats <- polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "U.S.", enddate >= "2016-11-02", population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(y_bar = mean(spread), se = sd(spread) / sqrt(n()))
+
+tibble(tau = c(0.002, 0.005, 0.01, 0.02, 0.05, 0.10)) |>
+  mutate(
+    y_bar = us_stats$y_bar,
+    se = us_stats$se,
+    B = se^2 / (se^2 + tau^2),
+    posterior_mean = (1 - B) * y_bar,
+    posterior_se = sqrt(1 / (1 / se^2 + 1 / tau^2)),
+    cred_low = posterior_mean - qnorm(0.975) * posterior_se,
+    cred_high = posterior_mean + qnorm(0.975) * posterior_se
+  )
+```
+
+###
+
+When `tau = 0.005` nearly matches the data standard error `se = 0.00496`, the prior and data receive almost equal weight (`B = 0.496`), halving `posterior_mean` from `0.0303` to `0.0153`, whereas at `tau = 0.10` the data dominates (`B = 0.00246`, `posterior_mean = 0.0302`).
+
+### Exercise 4
+
+Why did FiveThirtyEight report an 81.4% popular-vote win probability for Clinton instead of `99.9999999%`? Averaging more polls shrinks $\sigma / \sqrt{N}$ toward zero, but election-wide systematic polling error—shared across all pollsters in a given year—does not average away. Replace the code in that chunk so that it compares two models under `theta_0 = 0` and `tau = 0.05`: `"Sampling + pollster SE only"` (`data_se = se`) versus `"With general bias (sd = 0.025)"` (`data_se` equal to the square root of `se^2 + 0.025^2`), computing `B`, `posterior_mean`, `posterior_se`, `cred_low`, `cred_high`, and `prob_clinton_wins`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-4
+#| echo: false
+learnr2::question(
+  "Why did FiveThirtyEight report an 81.4% popular-vote win probability for Clinton instead of 99.9999999%? Averaging more polls shrinks sigma divided by the square root of N toward zero, but election-wide systematic polling error—shared across all pollsters in a given year—does not average away. Replace the code in that chunk so that it compares two models under theta_0 = 0 and tau = 0.05: \"Sampling + pollster SE only\" (data_se = se) versus \"With general bias (sd = 0.025)\" (data_se equal to the square root of se^2 + 0.025^2), computing B, posterior_mean, posterior_se, cred_low, cred_high, and prob_clinton_wins. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-4-answer
+#| echo: true
+us_stats <- polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "U.S.", enddate >= "2016-11-02", population == "lv") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  group_by(pollster) |>
+  slice_max(enddate, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  summarize(y_bar = mean(spread), se = sd(spread) / sqrt(n()))
+
+tibble(
+  model = c("Sampling + pollster SE only", "With general bias (sd = 0.025)"),
+  data_se = c(us_stats$se, sqrt(us_stats$se^2 + 0.025^2))
+) |>
+  mutate(
+    tau = 0.05,
+    B = data_se^2 / (data_se^2 + tau^2),
+    posterior_mean = (1 - B) * us_stats$y_bar,
+    posterior_se = sqrt(1 / (1 / data_se^2 + 1 / tau^2)),
+    cred_low = posterior_mean - qnorm(0.975) * posterior_se,
+    cred_high = posterior_mean + qnorm(0.975) * posterior_se,
+    prob_clinton_wins = 1 - pnorm(0, posterior_mean, posterior_se)
+  )
+```
+
+###
+
+Incorporating a `2.5` percentage point election-level polling bias widens `posterior_se` from `0.00494` to `0.0227`, spans zero in the 95% credible interval `(-0.0205, 0.0686)`, and brings `prob_clinton_wins` down to realistic territory (`0.855`, close to FiveThirtyEight's `0.814`).
+
+### Exercise 5
+
+Now work through the chapter exercises' swing-state case study on Florida, whose 29 electoral votes made it pivotal in 2016. Replace the code in that chunk so that it filters `polls_us_election_2016` to `state == "Florida"` and `enddate >= "2016-11-04"`, computes `spread = rawpoll_clinton / 100 - rawpoll_trump / 100`, and summarizes poll count `n`, mean spread `y_bar`, standard deviation `sigma`, standard error `se`, and the frequentist 95% confidence interval (`ci_low`, `ci_high`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-5
+#| echo: false
+learnr2::question(
+  "Now work through the chapter exercises' swing-state case study on Florida, whose 29 electoral votes made it pivotal in 2016. Replace the code in that chunk so that it filters polls_us_election_2016 to state == \"Florida\" and enddate >= \"2016-11-04\", computes spread = rawpoll_clinton / 100 - rawpoll_trump / 100, and summarizes poll count n, mean spread y_bar, standard deviation sigma, standard error se, and the frequentist 95% confidence interval (ci_low, ci_high). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-5-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida", enddate >= "2016-11-04") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(
+    n = n(),
+    y_bar = mean(spread),
+    sigma = sd(spread),
+    se = sigma / sqrt(n),
+    ci_low = y_bar - qnorm(0.975) * se,
+    ci_high = y_bar + qnorm(0.975) * se
+  )
+```
+
+###
+
+Across `n = 11` late Florida polls, Clinton's average margin is a razor-thin `y_bar = 0.00415` (`0.415` percentage points) with `sigma = 0.0239`, `se = 0.00722`, and a frequentist 95% confidence interval of `(-0.00999, 0.0183)` that comfortably straddles a tie.
+
+### Exercise 6
+
+Apply the chapter exercise's historical swing-state prior for Florida (`theta_0 = 0` and `tau = 0.01`, reflecting that Florida presidential contests historically finish very close to even). Replace the code in that chunk so that it computes shrinkage `B`, `posterior_mean`, `posterior_se`, the 95% credible interval (`cred_low`, `cred_high`), Trump's posterior win probability `prob_trump_wins` ($\Pr(\theta < 0 \mid \bar{Y})$), and Clinton's posterior win probability `prob_clinton_wins` for those 11 Florida polls. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-6
+#| echo: false
+learnr2::question(
+  "Apply the chapter exercise's historical swing-state prior for Florida (theta_0 = 0 and tau = 0.01, reflecting that Florida presidential contests historically finish very close to even). Replace the code in that chunk so that it computes shrinkage B, posterior_mean, posterior_se, the 95% credible interval (cred_low, cred_high), Trump's posterior win probability prob_trump_wins, and Clinton's posterior win probability prob_clinton_wins for those 11 Florida polls. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-6-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida", enddate >= "2016-11-04") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(n = n(), y_bar = mean(spread), sigma = sd(spread)) |>
+  mutate(
+    theta_0 = 0,
+    tau = 0.01,
+    B = (sigma^2 / n) / (sigma^2 / n + tau^2),
+    posterior_mean = B * theta_0 + (1 - B) * y_bar,
+    posterior_se = sqrt(1 / (n / sigma^2 + 1 / tau^2)),
+    cred_low = posterior_mean - qnorm(0.975) * posterior_se,
+    cred_high = posterior_mean + qnorm(0.975) * posterior_se,
+    prob_trump_wins = pnorm(0, posterior_mean, posterior_se),
+    prob_clinton_wins = 1 - prob_trump_wins
+  )
+```
+
+###
+
+With `tau = 0.01`, the prior carries `B = 0.343` (34.3%) of the posterior weight, shrinking `y_bar = 0.00415` down to `posterior_mean = 0.00273` with `posterior_se = 0.00585`, a 95% credible interval of `(-0.00874, 0.0142)`, and a substantial `prob_trump_wins = 0.320` (32.0%).
+
+### Exercise 7
+
+Compare that Florida polling average and shrunk Bayesian estimate against what actually happened on Election Night in `results_us_election_2016`. Replace the code in that chunk so that it extracts Florida's realized spread `(clinton - trump) / 100` from `results_us_election_2016` alongside `y_bar`, `posterior_mean`, `posterior_se`, `poll_error` (`y_bar - actual_spread`), `posterior_error` (`posterior_mean - actual_spread`), and `z_posterior` (`(actual_spread - posterior_mean) / posterior_se`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-7
+#| echo: false
+learnr2::question(
+  "Compare that Florida polling average and shrunk Bayesian estimate against what actually happened on Election Night in results_us_election_2016. Replace the code in that chunk so that it extracts Florida's realized spread (clinton - trump) / 100 from results_us_election_2016 alongside y_bar, posterior_mean, posterior_se, poll_error (y_bar - actual_spread), posterior_error (posterior_mean - actual_spread), and z_posterior ((actual_spread - posterior_mean) / posterior_se). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-7-answer
+#| echo: true
+fl_actual <- results_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida") |>
+  mutate(actual_spread = (clinton - trump) / 100) |>
+  pull(actual_spread)
+
+polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida", enddate >= "2016-11-04") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(y_bar = mean(spread), se = sd(spread) / sqrt(n())) |>
+  mutate(
+    B = se^2 / (se^2 + 0.01^2),
+    posterior_mean = (1 - B) * y_bar,
+    posterior_se = sqrt(1 / (1 / se^2 + 1 / 0.01^2)),
+    actual_spread = fl_actual,
+    poll_error = y_bar - actual_spread,
+    posterior_error = posterior_mean - actual_spread,
+    z_posterior = (actual_spread - posterior_mean) / posterior_se
+  )
+```
+
+###
+
+Trump won Florida by `1.20` percentage points (`actual_spread = -0.0120` from `47.8%` Clinton versus `49.0%` Trump), so shrinking toward zero trimmed the raw forecast miss from `0.0162` to `0.0147`, though omitting state-level general bias still left `actual_spread` `2.52` posterior standard errors below `posterior_mean` (`z_posterior = -2.52`).
+
+### Exercise 8
+
+Check how Trump's posterior win probability in Florida behaves across five benchmark prior standard deviations (`tau` equal to `0.005`, `0.01`, `0.02`, `0.03`, `0.05`) when `theta_0 = 0`. Replace the code in that chunk so that it computes `B`, `posterior_mean`, `posterior_se`, `cred_low`, `cred_high`, and `prob_trump_wins` at each `tau`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-8
+#| echo: false
+learnr2::question(
+  "Check how Trump's posterior win probability in Florida behaves across five benchmark prior standard deviations (tau equal to 0.005, 0.01, 0.02, 0.03, 0.05) when theta_0 = 0. Replace the code in that chunk so that it computes B, posterior_mean, posterior_se, cred_low, cred_high, and prob_trump_wins at each tau. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-8-answer
+#| echo: true
+fl_stats <- polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida", enddate >= "2016-11-04") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(y_bar = mean(spread), se = sd(spread) / sqrt(n()))
+
+tibble(tau = c(0.005, 0.01, 0.02, 0.03, 0.05)) |>
+  mutate(
+    y_bar = fl_stats$y_bar,
+    se = fl_stats$se,
+    B = se^2 / (se^2 + tau^2),
+    posterior_mean = (1 - B) * y_bar,
+    posterior_se = sqrt(1 / (1 / se^2 + 1 / tau^2)),
+    cred_low = posterior_mean - qnorm(0.975) * posterior_se,
+    cred_high = posterior_mean + qnorm(0.975) * posterior_se,
+    prob_trump_wins = pnorm(0, posterior_mean, posterior_se)
+  )
+```
+
+###
+
+A tighter toss-up prior (`tau = 0.005`, `B = 0.676`) pulls `posterior_mean` closer to zero (`0.00135`) faster than it narrows `posterior_se` (`0.00411`), raising `prob_trump_wins` to `0.372`, whereas loosening `tau` to `0.05` (`B = 0.0204`) settles `prob_trump_wins` near the pure-data tail probability `0.284`.
+
+### Exercise 9
+
+What if fundamentals before polling pointed slightly toward Trump (`theta_0 = -0.01`) or slightly toward Clinton (`theta_0 = 0.01`) instead of a dead-even tie (`theta_0 = 0`)? Replace the code in that chunk so that it crosses `theta_0` (`-0.01`, `0`, `0.01`) with `tau` (`0.005`, `0.01`, `0.02`, `0.05`) for the 11 late Florida polls, computing `B`, `posterior_mean`, `posterior_se`, and `prob_trump_wins`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-9
+#| echo: false
+learnr2::question(
+  "What if fundamentals before polling pointed slightly toward Trump (theta_0 = -0.01) or slightly toward Clinton (theta_0 = 0.01) instead of a dead-even tie (theta_0 = 0)? Replace the code in that chunk so that it crosses theta_0 (-0.01, 0, 0.01) with tau (0.005, 0.01, 0.02, 0.05) for the 11 late Florida polls, computing B, posterior_mean, posterior_se, and prob_trump_wins. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-9-answer
+#| echo: true
+fl_stats <- polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida", enddate >= "2016-11-04") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(y_bar = mean(spread), se = sd(spread) / sqrt(n()))
+
+expand_grid(
+  theta_0 = c(-0.01, 0, 0.01),
+  tau = c(0.005, 0.01, 0.02, 0.05)
+) |>
+  mutate(
+    se = fl_stats$se,
+    B = se^2 / (se^2 + tau^2),
+    posterior_mean = B * theta_0 + (1 - B) * fl_stats$y_bar,
+    posterior_se = sqrt(1 / (1 / se^2 + 1 / tau^2)),
+    prob_trump_wins = pnorm(0, posterior_mean, posterior_se)
+  )
+```
+
+###
+
+At `tau = 0.005`, a one-point shift in `theta_0` swings `prob_trump_wins` from `0.906` (`theta_0 = -0.01`) to `0.0243` (`theta_0 = 0.01`) because `B = 0.676` puts two-thirds weight on the prior, whereas by `tau = 0.05` all three priors converge tightly between `0.275` and `0.294`.
+
+### Exercise 10
+
+Create the chapter's Exercise 12 sensitivity curve for Florida. Replace the code in that chunk so that it sweeps `tau` across 100 evenly spaced values from `0.005` to `0.05` under `theta_0 = 0` for the 11 late Florida polls and plots `prob_trump_wins` against `tau` as a line chart. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-10
+#| echo: false
+learnr2::question(
+  "Create the chapter's Exercise 12 sensitivity curve for Florida. Replace the code in that chunk so that it sweeps tau across 100 evenly spaced values from 0.005 to 0.05 under theta_0 = 0 for the 11 late Florida polls and plots prob_trump_wins against tau as a line chart. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-10-answer
+#| echo: true
+#| fig-alt: "Line chart of Trump's posterior probability of winning Florida against prior standard deviation tau from 0.005 to 0.05 when the prior mean spread is zero. The probability starts at 0.372 at tau = 0.005, drops steeply past 0.320 at tau = 0.01, and flattens near an asymptote of 0.284 by tau = 0.05."
+fl_stats <- polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida", enddate >= "2016-11-04") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(y_bar = mean(spread), se = sd(spread) / sqrt(n()))
+
+tibble(tau = seq(0.005, 0.05, length.out = 100)) |>
+  mutate(
+    B = fl_stats$se^2 / (fl_stats$se^2 + tau^2),
+    posterior_mean = (1 - B) * fl_stats$y_bar,
+    posterior_se = sqrt(1 / (1 / fl_stats$se^2 + 1 / tau^2)),
+    prob_trump_wins = pnorm(0, posterior_mean, posterior_se)
+  ) |>
+  ggplot(aes(x = tau, y = prob_trump_wins)) +
+  geom_line()
+```
+
+###
+
+Most of the drop from `0.372` (`tau = 0.005`) to `0.284` (`tau = 0.05`) happens before `tau = 0.02`, because once `tau` exceeds roughly three times `se = 0.00722`, shrinkage `B` falls below 12% and the 11 polls dominate the posterior.
+
+### Exercise 11
+
+Expand and polish that Florida prior-sensitivity plot to compare all three prior expectations (`"Trump +1% (-0.01)"`, `"Even Toss-Up (0.00)"`, and `"Clinton +1% (+0.01)"`) across `tau` from `0.005` to `0.05`. Format both axes as percentages, add a dashed horizontal reference line at `50%` (an even race), use clear line widths and a minimal theme, and add an informative title, subtitle summarizing how the three curves converge toward ~28% as `tau` widens, axis and legend labels, and a caption citing the 11 late Florida polls in `dslabs::polls_us_election_2016`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-11
+#| echo: false
+learnr2::question(
+  "Expand and polish that Florida prior-sensitivity plot to compare all three prior expectations (\"Trump +1% (-0.01)\", \"Even Toss-Up (0.00)\", and \"Clinton +1% (+0.01)\") across tau from 0.005 to 0.05. Format both axes as percentages, add a dashed horizontal reference line at 50% (an even race), use clear line widths and a minimal theme, and add an informative title, subtitle summarizing how the three curves converge toward ~28% as tau widens, axis and legend labels, and a caption citing the 11 late Florida polls in dslabs::polls_us_election_2016. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-11-answer
+#| echo: true
+#| fig-alt: "Polished three-curve chart of Trump's posterior win probability in Florida (in percent) versus prior standard deviation tau (0.5% to 5.0%) for prior means of Trump +1%, Even Toss-Up, and Clinton +1%, with a dashed horizontal line at 50%. At tau = 0.5% the three priors span from 2.4% to 90.6% Trump win probability, whereas as tau widens to 5.0% all three curves converge tightly around 28%."
+fl_stats <- polls_us_election_2016 |>
+  as_tibble() |>
+  filter(state == "Florida", enddate >= "2016-11-04") |>
+  mutate(spread = rawpoll_clinton / 100 - rawpoll_trump / 100) |>
+  summarize(y_bar = mean(spread), se = sd(spread) / sqrt(n()))
+
+expand_grid(
+  tau = seq(0.005, 0.05, length.out = 150),
+  prior = tibble(
+    theta_0 = c(-0.01, 0, 0.01),
+    prior_label = factor(
+      c("Trump +1% (-0.01)", "Even Toss-Up (0.00)", "Clinton +1% (+0.01)"),
+      levels = c("Trump +1% (-0.01)", "Even Toss-Up (0.00)", "Clinton +1% (+0.01)")
+    )
+  )
+) |>
+  unnest(prior) |>
+  mutate(
+    B = fl_stats$se^2 / (fl_stats$se^2 + tau^2),
+    posterior_mean = B * theta_0 + (1 - B) * fl_stats$y_bar,
+    posterior_se = sqrt(1 / (1 / fl_stats$se^2 + 1 / tau^2)),
+    prob_trump_wins = pnorm(0, posterior_mean, posterior_se)
+  ) |>
+  ggplot(aes(x = tau, y = prob_trump_wins, color = prior_label)) +
+  geom_hline(yintercept = 0.50, linetype = "dashed", color = "gray45") +
+  geom_line(linewidth = 1) +
+  scale_x_continuous(labels = label_percent(accuracy = 0.5)) +
+  scale_y_continuous(labels = label_percent(accuracy = 1), limits = c(0, 1)) +
+  theme_minimal() +
+  labs(
+    title = "Florida 2016 Posterior Win Probability Converges as Prior Uncertainty Grows",
+    subtitle = "Strong priors (tau = 0.5%) span 2% to 91% Trump win chance, converging near 28% as polls dominate",
+    x = "Prior Standard Deviation (tau)",
+    y = "Posterior Probability Trump Wins Florida",
+    color = "Prior Mean Spread",
+    caption = "Source: 11 Florida polls ending Nov 4–7, 2016, dslabs::polls_us_election_2016"
+  )
+```
+
+###
+
+Plotting all three priors together makes Bayesian updating transparent: dogmatic priors (`tau = 0.5%`) dictate the conclusion, moderately informative priors (`tau = 1%` to `2%`) temper noisy polls toward historical fundamentals, and diffuse priors (`tau = 5%`) let the polling likelihood speak almost alone.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Forecast 2016 popular vote and Florida polls with Bayesian posteriors
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: priors-and-posteriors-in-election-polls-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Forecast 2016 popular vote and Florida polls with Bayesian posteriors In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+d47b210 (HEAD -> main, origin/main) Forecast 2016 popular vote and Florida polls with Bayesian posteriors
+9c4a118 Model rare-event screening and forensic evidence with Bayes theorem
+3f12b07 Initial commit
+```
+
+###
+
+The next chapter extends these single-parameter priors and posteriors into *hierarchical models* that estimate prior means, prior variances, and election-to-election polling bias directly from historical data across multiple levels.
+
+## Summary
+
+This tutorial covered [Chapter 11: Bayesian Statistics](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/bayes.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to apply Bayes' theorem to rare-event diagnostic screening and courtroom evidence, combine normal priors and polling summaries via shrinkage weights into posterior distributions, and construct Bayesian credible intervals and probabilistic election forecasts.
+
+For a comprehensive mathematical treatment of conjugate priors, shrinkage, and multilevel Bayesian inference, read Andrew Gelman et al.'s [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/) (3rd edition, freely available online). To see how modern election forecasters layer national and state-level uncertainty on top of polling averages, explore Nate Silver's [User's Guide to FiveThirtyEight's 2016 General Election Forecast](https://fivethirtyeight.com/features/a-users-guide-to-fivethirtyeights-2016-general-election-forecast/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/bayesian-statistics/blob/main/analysis.qmd`.
+
+###
+
+Your repository now documents both discrete rare-event Bayes calculations—from cystic fibrosis screening to the Sally Clark appeal—and continuous conjugate normal updating on 2016 national and Florida election polls.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/bayesian-statistics/`.
+
+###
+
+Whether updating discrete prior odds by a test's likelihood ratio or shrinking a sample mean toward $\theta_0$ in proportion to $(\sigma^2 / N) / (\sigma^2 / N + \tau^2)$, Bayesian inference turns prior domain knowledge and noisy data into calibrated posterior probabilities.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "bayesian-statistics")
+```

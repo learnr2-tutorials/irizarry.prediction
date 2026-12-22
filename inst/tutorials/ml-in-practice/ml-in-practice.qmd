@@ -1,0 +1,1457 @@
+---
+title: "Building Machine Learning Models"
+subtitle: "Unified model training with caret, cross-validation tuning, high-dimensional PCA preprocessing, diagnostics, and ensembles."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 31
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(matrixStats)
+library(rpart)
+library(randomForest)
+library(caret)
+library(dslabs)
+library(scales)
+library(tidyverse)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 31: Building Machine Learning Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/ml-in-practice.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to train, tune, and compare diverse algorithms through a unified **caret** workflow, prevent data leakage when filtering features and applying principal component analysis inside cross-validation, diagnose class-specific weaknesses and variable importance, and combine models into probability-averaged ensembles.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `ml-in-practice`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Building Machine Learning Models"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named ml-in-practice. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Building Machine Learning Models\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Translating machine learning theory into effective real-world predictions requires systematic decisions about feature preprocessing, hyperparameter tuning, computational budgets, error diagnostics, and model ensembling.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[matrixStats](https://cran.r-project.org/package=matrixStats)**, **[rpart](https://cran.r-project.org/package=rpart)**, **[randomForest](https://cran.r-project.org/package=randomForest)**, **[caret](https://topepo.github.io/caret/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[scales](https://scales.r-lib.org/)**, and **[tidyverse](https://www.tidyverse.org/)** in that order, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads matrixStats, rpart, randomForest, caret, dslabs, scales, and tidyverse in that order, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(matrixStats)
+library(rpart)
+library(randomForest)
+library(caret)
+library(dslabs)
+library(scales)
+library(tidyverse)
+```
+
+###
+
+Loading **tidyverse** last prevents packages such as **matrixStats** from masking `dplyr::count()` and `dplyr::select()`, while **caret** provides a unified interface to over 200 modeling methods distributed across separate R packages.
+
+## Unified training, resampling, and ensembles
+
+Individual R modeling functions use incompatible syntax and return disparate prediction formats. **caret** standardizes model fitting with `train()` and test-set scoring with `predict()`, letting us tune hyperparameters via cross-validation and combine multiple classifiers on `mnist_27`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that stacks `mnist_27$train` and `mnist_27$test` with a `split` column (`"train"` and `"test"`) and summarizes sample count `n`, proportion of `"7"` digits `prop_7`, and the sample means `mean_x1` and `mean_x2` of the two quadrant-darkness predictors for each `split`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that stacks mnist_27$train and mnist_27$test with a split column (\"train\" and \"test\") and summarizes sample count n, proportion of \"7\" digits prop_7, and the sample means mean_x1 and mean_x2 of the two quadrant-darkness predictors for each split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-1-answer
+#| echo: true
+bind_rows(
+  mnist_27$train |> mutate(split = "train"),
+  mnist_27$test |> mutate(split = "test")
+) |>
+  summarize(
+    n = n(),
+    prop_7 = mean(y == "7"),
+    mean_x1 = mean(x_1),
+    mean_x2 = mean(x_2),
+    .by = split
+  )
+```
+
+###
+
+`mnist_27` contains `800` training digits (`49.9%` sevens, `mean_x1 = 0.187`, `mean_x2 = 0.288`) and `200` held-out test digits (`52.0%` sevens, `mean_x1 = 0.182`, `mean_x2 = 0.284`), giving a fast two-feature benchmark before scaling up to high dimensions.
+
+### Exercise 2
+
+Replace the code in that chunk so that it fits three **caret** models of `y` on all predictors in `mnist_27$train`—`"glm"`, `"qda"`, and default `"knn"`—setting random seed `1` immediately before each fit, and reports a three-row tibble with `model`, maximum resampling accuracy `resamp_acc`, and raw test-set accuracy `test_acc` on `mnist_27$test`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits three caret models of y on all predictors in mnist_27$train—\"glm\", \"qda\", and default \"knn\"—setting random seed 1 immediately before each fit, and reports a three-row tibble with model, maximum resampling accuracy resamp_acc, and raw test-set accuracy test_acc on mnist_27$test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-2-answer
+#| echo: true
+set.seed(1)
+fit_glm <- train(y ~ ., method = "glm", data = mnist_27$train)
+set.seed(1)
+fit_qda <- train(y ~ ., method = "qda", data = mnist_27$train)
+set.seed(1)
+fit_knn_def <- train(y ~ ., method = "knn", data = mnist_27$train)
+
+fits <- list(glm = fit_glm, qda = fit_qda, knn_default = fit_knn_def)
+
+tibble(
+  model = names(fits),
+  resamp_acc = map_dbl(fits, \(m) max(m$results$Accuracy)),
+  test_acc = map_dbl(fits, \(m) mean(predict(m, mnist_27$test) == mnist_27$test$y))
+)
+```
+
+###
+
+Even though logistic regression, **[MASS](https://cran.r-project.org/package=MASS)** quadratic discriminant analysis, and k-nearest neighbors come from different packages, `train()` and `predict()` run all three with identical syntax: `glm` reaches `0.775` test accuracy, `qda` reaches `0.815`, and default `knn` (`k` in `5, 7, 9`) reaches `0.835`.
+
+### Exercise 3
+
+In **caret**, scoring a fitted model returns predicted class labels when `type` is `"raw"` and class probability columns when `type` is `"prob"`. Replace the code in that chunk so that it fits `"qda"` on `mnist_27$train` with random seed `1`, obtains both `"raw"` class predictions and `"prob"` estimates on `mnist_27$test`, defines `confidence` as the larger of the `"2"` and `"7"` probabilities for each test digit, and summarizes count `n`, `mean_conf`, and `median_conf` grouped by whether the prediction is `correct`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-3
+#| echo: false
+learnr2::question(
+  "In caret, scoring a fitted model returns predicted class labels when type is \"raw\" and class probability columns when type is \"prob\". Replace the code in that chunk so that it fits \"qda\" on mnist_27$train with random seed 1, obtains both \"raw\" class predictions and \"prob\" estimates on mnist_27$test, defines confidence as the larger of the \"2\" and \"7\" probabilities for each test digit, and summarizes count n, mean_conf, and median_conf grouped by whether the prediction is correct. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-3-answer
+#| echo: true
+set.seed(1)
+fit_qda <- train(y ~ ., method = "qda", data = mnist_27$train)
+p_qda <- predict(fit_qda, mnist_27$test, type = "prob")
+raw_qda <- predict(fit_qda, mnist_27$test, type = "raw")
+
+tibble(
+  correct = raw_qda == mnist_27$test$y,
+  confidence = pmax(p_qda[, "2"], p_qda[, "7"])
+) |>
+  summarize(
+    n = n(),
+    mean_conf = mean(confidence),
+    median_conf = median(confidence),
+    .by = correct
+  )
+```
+
+###
+
+QDA assigns substantially higher posterior confidence to its `163` correct test predictions (`mean_conf = 0.858`, `median_conf = 0.911`) than to its `37` misclassifications (`mean_conf = 0.702`, `median_conf = 0.697`), which cluster near the `0.50` decision boundary.
+
+### Exercise 4
+
+By default, **caret** estimates tuning accuracy using `25` bootstrap resamples drawn with replacement, which duplicates observations inside each training sample so a single training point can appear multiple times among a query point's $k$ nearest neighbors. Replace the code in that chunk so that it tunes `"knn"` on `mnist_27$train` across `k` values `1, 3, 5, 7, 9` first under default bootstrap resampling (random seed `1`) and then under 10-fold cross-validation (`method = "cv"`, `number = 10`, random seed `1`), reporting `k`, `boot_acc`, `cv10_acc`, and `diff` (`boot_acc - cv10_acc`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-4
+#| echo: false
+learnr2::question(
+  "By default, caret estimates tuning accuracy using 25 bootstrap resamples drawn with replacement, which duplicates observations inside each training sample so a single training point can appear multiple times among a query point's k nearest neighbors. Replace the code in that chunk so that it tunes \"knn\" on mnist_27$train across k values 1, 3, 5, 7, 9 first under default bootstrap resampling (random seed 1) and then under 10-fold cross-validation (method = \"cv\", number = 10, random seed 1), reporting k, boot_acc, cv10_acc, and diff (boot_acc - cv10_acc). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-4-answer
+#| echo: true
+small_grid <- data.frame(k = c(1, 3, 5, 7, 9))
+
+set.seed(1)
+knn_boot <- train(y ~ ., method = "knn", data = mnist_27$train, tuneGrid = small_grid)
+
+set.seed(1)
+knn_cv10 <- train(
+  y ~ .,
+  method = "knn",
+  data = mnist_27$train,
+  tuneGrid = small_grid,
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+tibble(
+  k = small_grid$k,
+  boot_acc = knn_boot$results$Accuracy,
+  cv10_acc = knn_cv10$results$Accuracy,
+  diff = boot_acc - cv10_acc
+)
+```
+
+###
+
+Because each bootstrap resample leaves roughly `36.8%` of distinct observations out of the training bag while duplicating in-bag points as repeated neighbors, bootstrap accuracy at `k = 3` (`0.766`) sits `0.020` below 10-fold cross-validation (`0.786`), which uses `90%` distinct training points without replacement in every split.
+
+### Exercise 5
+
+Default `"knn"` tries only `k` in `5, 7, 9`, which is far too narrow for noisy two-dimensional boundaries. Replace the code in that chunk so that, with random seed `2001`, it tunes `"knn"` on `mnist_27$train` across `k` from `5` to `65` in steps of `6` using 10-fold cross-validation (`number = 10`), and displays the top `5` rows of `results` (`k`, `Accuracy`, and `AccuracySD`) ordered from highest to lowest `Accuracy`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-5
+#| echo: false
+learnr2::question(
+  "Default \"knn\" tries only k in 5, 7, 9, which is far too narrow for noisy two-dimensional boundaries. Replace the code in that chunk so that, with random seed 2001, it tunes \"knn\" on mnist_27$train across k from 5 to 65 in steps of 6 using 10-fold cross-validation (number = 10), and displays the top 5 rows of results (k, Accuracy, and AccuracySD) ordered from highest to lowest Accuracy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-5-answer
+#| echo: true
+set.seed(2001)
+fit_knn <- train(
+  y ~ .,
+  method = "knn",
+  data = mnist_27$train,
+  tuneGrid = data.frame(k = seq(5, 65, 6)),
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+fit_knn$results |>
+  select(k, Accuracy, AccuracySD) |>
+  arrange(desc(Accuracy)) |>
+  slice_head(n = 5)
+```
+
+###
+
+Expanding the search grid lifts 10-fold cross-validated accuracy to `0.828` (`AccuracySD = 0.0379`) at `bestTune` value `k = 59`, with a broad plateau from `k = 23` (`0.825`) through `k = 65` (`0.826`).
+
+### Exercise 6
+
+Tree-based learners can also be tuned through the same 10-fold cross-validation interface. Replace the code in that chunk so that, setting random seed `2001` before each fit on `mnist_27$train` with 10-fold cross-validation (`number = 10`), it tunes `"rpart"` across complexity values `cp` from `0` to `0.04` by `0.01` and tunes `"rf"` (`ntree = 150`, `nodesize = 25`) across `mtry` in `1, 2`, then reports `model`, selected `best_tune`, `cv_acc`, and `test_acc` on `mnist_27$test`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-6
+#| echo: false
+learnr2::question(
+  "Tree-based learners can also be tuned through the same 10-fold cross-validation interface. Replace the code in that chunk so that, setting random seed 2001 before each fit on mnist_27$train with 10-fold cross-validation (number = 10), it tunes \"rpart\" across complexity values cp from 0 to 0.04 by 0.01 and tunes \"rf\" (ntree = 150, nodesize = 25) across mtry in 1, 2, then reports model, selected best_tune, cv_acc, and test_acc on mnist_27$test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-6-answer
+#| echo: true
+ctrl10 <- trainControl(method = "cv", number = 10)
+
+set.seed(2001)
+fit_rpart <- train(
+  y ~ .,
+  method = "rpart",
+  data = mnist_27$train,
+  tuneGrid = data.frame(cp = seq(0, 0.04, 0.01)),
+  trControl = ctrl10
+)
+
+set.seed(2001)
+fit_rf <- train(
+  y ~ .,
+  method = "rf",
+  data = mnist_27$train,
+  ntree = 150,
+  nodesize = 25,
+  tuneGrid = data.frame(mtry = c(1, 2)),
+  trControl = ctrl10
+)
+
+tibble(
+  model = c("CART", "Random Forest"),
+  best_tune = c(
+    paste0("cp = ", fit_rpart$bestTune$cp),
+    paste0("mtry = ", fit_rf$bestTune$mtry)
+  ),
+  cv_acc = c(max(fit_rpart$results$Accuracy), max(fit_rf$results$Accuracy)),
+  test_acc = c(
+    mean(predict(fit_rpart, mnist_27$test) == mnist_27$test$y),
+    mean(predict(fit_rf, mnist_27$test) == mnist_27$test$y)
+  )
+)
+```
+
+###
+
+Averaging `150` bagged trees with `nodesize = 25` (`mtry = 2`) raises cross-validated accuracy from `0.806` for a single classification tree (`cp = 0`) to `0.833`, lifting held-out test accuracy from `0.815` to `0.820`.
+
+### Exercise 7
+
+Because `mnist_27$true_p` stores the true conditional probability `Pr(Y = 7 | x_1, x_2)` across all `15,625` grid cells, we can evaluate how accurately each algorithm recovers the underlying probability surface in addition to test classification accuracy. Replace the code in that chunk so that it fits all five models (`GLM` and `QDA` with seed `1`, plus 10-fold CV `CART`, `RandomForest`, and `kNN` with seed `2001` using the grids from Exercises 5 and 6) and reports `model`, `cv_or_boot_acc`, `test_acc`, and `grid_rmse` against `mnist_27$true_p$p`, ordered from lowest to highest `grid_rmse`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-7
+#| echo: false
+learnr2::question(
+  "Because mnist_27$true_p stores the true conditional probability p(x_1, x_2) = Pr(Y = 7 | x_1, x_2) across all 15,625 grid cells, we can evaluate how accurately each algorithm recovers the underlying probability surface in addition to test classification accuracy. Replace the code in that chunk so that it fits all five models (GLM and QDA with seed 1, plus 10-fold CV CART, RandomForest, and kNN with seed 2001 using the grids from Exercises 5 and 6) and reports model, cv_or_boot_acc, test_acc, and grid_rmse against mnist_27$true_p$p, ordered from lowest to highest grid_rmse. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-7-answer
+#| echo: true
+ctrl10 <- trainControl(method = "cv", number = 10)
+set.seed(1)
+m_glm <- train(y ~ ., method = "glm", data = mnist_27$train)
+set.seed(1)
+m_qda <- train(y ~ ., method = "qda", data = mnist_27$train)
+set.seed(2001)
+m_rpart <- train(y ~ ., method = "rpart", data = mnist_27$train, tuneGrid = data.frame(cp = seq(0, 0.04, 0.01)), trControl = ctrl10)
+set.seed(2001)
+m_rf <- train(y ~ ., method = "rf", data = mnist_27$train, ntree = 150, nodesize = 25, tuneGrid = data.frame(mtry = c(1, 2)), trControl = ctrl10)
+set.seed(2001)
+m_knn <- train(y ~ ., method = "knn", data = mnist_27$train, tuneGrid = data.frame(k = seq(5, 65, 6)), trControl = ctrl10)
+
+mods <- list(GLM = m_glm, QDA = m_qda, CART = m_rpart, RandomForest = m_rf, kNN = m_knn)
+
+tibble(
+  model = names(mods),
+  cv_or_boot_acc = map_dbl(mods, \(m) max(m$results$Accuracy)),
+  test_acc = map_dbl(mods, \(m) mean(predict(m, mnist_27$test) == mnist_27$test$y)),
+  grid_rmse = map_dbl(mods, \(m) sqrt(mean((predict(m, mnist_27$true_p, type = "prob")[, "7"] - mnist_27$true_p$p)^2)))
+) |>
+  arrange(grid_rmse)
+```
+
+###
+
+`kNN` achieves the highest test accuracy (`0.825`), while `QDA` achieves the lowest single-model probability RMSE (`0.0936`) ahead of `kNN` (`0.114`) and `RandomForest` (`0.159`), whereas `CART` (`0.247`) and linear `GLM` (`0.315`) suffer from coarse step-functions and global linearity.
+
+### Exercise 8
+
+Just as polling aggregators average independent pollsters to reduce variance, an *ensemble* combines predictions from distinct algorithms. Replace the code in that chunk so that it combines the three top nonlinear models (`QDA`, `RandomForest`, and `kNN` from Exercise 7) using both majority vote (at least `2` of `3` models predict `"7"`) and probability averaging (mean `"7"` probability above `0.50`), comparing `test_acc` and `grid_rmse` across the three individual models and both ensembles (`NA` for majority-vote `grid_rmse`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-8
+#| echo: false
+learnr2::question(
+  "Just as polling aggregators average independent pollsters to reduce variance, an ensemble combines predictions from distinct algorithms. Replace the code in that chunk so that it combines the three top nonlinear models (QDA, RandomForest, and kNN from Exercise 7) using both majority vote (at least 2 of 3 models predict \"7\") and probability averaging (mean \"7\" probability above 0.50), comparing test_acc and grid_rmse across the three individual models and both ensembles (NA for majority-vote grid_rmse). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-8-answer
+#| echo: true
+ctrl10 <- trainControl(method = "cv", number = 10)
+set.seed(1)
+m_qda <- train(y ~ ., method = "qda", data = mnist_27$train)
+set.seed(2001)
+m_rf <- train(y ~ ., method = "rf", data = mnist_27$train, ntree = 150, nodesize = 25, tuneGrid = data.frame(mtry = c(1, 2)), trControl = ctrl10)
+set.seed(2001)
+m_knn <- train(y ~ ., method = "knn", data = mnist_27$train, tuneGrid = data.frame(k = seq(5, 65, 6)), trControl = ctrl10)
+
+top3 <- list(QDA = m_qda, RandomForest = m_rf, kNN = m_knn)
+p_test <- sapply(top3, \(m) predict(m, mnist_27$test, type = "prob")[, "7"])
+p_grid <- sapply(top3, \(m) predict(m, mnist_27$true_p, type = "prob")[, "7"])
+
+tibble(
+  method = c("QDA", "RandomForest", "kNN", "Majority Vote (3-model)", "Probability Average (3-model)"),
+  test_acc = c(
+    map_dbl(colnames(p_test), \(nm) mean((p_test[, nm] > 0.5) == (mnist_27$test$y == "7"))),
+    mean((rowSums(p_test > 0.5) >= 2) == (mnist_27$test$y == "7")),
+    mean((rowMeans(p_test) > 0.5) == (mnist_27$test$y == "7"))
+  ),
+  grid_rmse = c(
+    map_dbl(colnames(p_grid), \(nm) sqrt(mean((p_grid[, nm] - mnist_27$true_p$p)^2))),
+    NA_real_,
+    sqrt(mean((rowMeans(p_grid) - mnist_27$true_p$p)^2))
+  )
+)
+```
+
+###
+
+Both 3-model ensembles match the `0.825` top test accuracy, and averaging predicted probabilities slashes conditional-probability RMSE across the `15,625`-cell surface to `0.0743`—a `20.6%` error reduction below the single best estimator `QDA` (`0.0936`).
+
+### Exercise 9
+
+Replace the code in that chunk so that it plots the 10-fold cross-validation `Accuracy` profile across `k` (`5` to `65` by `6`, seed `2001`) for `"knn"` on `mnist_27$train`, including vertical error bars of plus or minus one `AccuracySD` and highlighting the selected `bestTune` point `k = 59`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots the 10-fold cross-validation Accuracy profile across k (5 to 65 by 6, seed 2001) for \"knn\" on mnist_27$train, including vertical error bars of plus or minus one AccuracySD and highlighting the selected bestTune point k = 59. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-9-answer
+#| echo: true
+#| fig-alt: "Line and point plot of 10-fold cross-validated accuracy versus number of neighbors k from 5 to 65 on mnist_27$train, with +/- 1 SD error bars and a highlighted point at k = 59. Mean accuracy climbs steeply from 0.799 at k = 5 to a flat plateau around 0.825-0.828 between k = 23 and k = 65, peaking at 0.828 for k = 59."
+set.seed(2001)
+fit_knn <- train(
+  y ~ .,
+  method = "knn",
+  data = mnist_27$train,
+  tuneGrid = data.frame(k = seq(5, 65, 6)),
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+fit_knn$results |>
+  mutate(is_best = k == fit_knn$bestTune$k) |>
+  ggplot(aes(x = k, y = Accuracy)) +
+  geom_errorbar(aes(ymin = Accuracy - AccuracySD, ymax = Accuracy + AccuracySD), width = 1.5, alpha = 0.5) +
+  geom_line() +
+  geom_point(aes(color = is_best), size = 2.8, show.legend = FALSE) +
+  scale_y_continuous(labels = label_percent()) +
+  theme_minimal() +
+  labs(
+    title = "10-Fold Cross-Validation Accuracy Across Neighbor Count k",
+    subtitle = "Accuracy rises sharply past k = 5 and plateaus near 82.8% at k = 59 (error bars show +/- 1 fold SD)",
+    x = "Number of Nearest Neighbors (k)",
+    y = "Cross-Validated Accuracy",
+    caption = "Source: dslabs::mnist_27 (800 training digits)"
+  )
+```
+
+###
+
+Visualizing `results` shows why **caret**'s default grid (`k = 5, 7, 9`) underfits the optimal neighborhood size (`0.799` at `k = 5` versus `0.828` at `k = 59`) while also revealing that fold-to-fold standard deviations (`~3.8` percentage points) exceed tiny differences along the `k = 23` to `65` plateau.
+
+### Exercise 10
+
+Replace the code in that chunk so that it evaluates class-`"7"` probabilities across `mnist_27$true_p` for `"True Conditional Probability"`, `"kNN (k = 59)"`, `"Random Forest"`, and the `"3-Model Ensemble (QDA + RF + kNN)"`, reshapes the four surfaces into long format, and plots a 2x2 faceted raster over `(x_1, x_2)` with black `0.50` decision-boundary contours. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it evaluates class-\"7\" probabilities across mnist_27$true_p for \"True Conditional Probability\", \"kNN (k = 59)\", \"Random Forest\", and the \"3-Model Ensemble (QDA + RF + kNN)\", reshapes the four surfaces into long format, and plots a 2x2 faceted raster over (x_1, x_2) with black 0.50 decision-boundary contours. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-10-answer
+#| echo: true
+#| fig-alt: "A 2x2 faceted raster heatmap of Pr(Y = 7 | x_1, x_2) across mnist_27$true_p comparing True Conditional Probability, kNN (k = 59), Random Forest, and the 3-Model Ensemble (QDA + RF + kNN), with black p = 0.50 contour lines. Random Forest produces boxy axis-aligned steps and kNN produces wiggly local contours, whereas the 3-model ensemble recovers a smooth S-curved boundary closely matching the ground truth."
+ctrl10 <- trainControl(method = "cv", number = 10)
+set.seed(1)
+m_qda <- train(y ~ ., method = "qda", data = mnist_27$train)
+set.seed(2001)
+m_rf <- train(y ~ ., method = "rf", data = mnist_27$train, ntree = 150, nodesize = 25, tuneGrid = data.frame(mtry = c(1, 2)), trControl = ctrl10)
+set.seed(2001)
+m_knn <- train(y ~ ., method = "knn", data = mnist_27$train, tuneGrid = data.frame(k = seq(5, 65, 6)), trControl = ctrl10)
+
+p_qda <- predict(m_qda, mnist_27$true_p, type = "prob")[, "7"]
+p_rf <- predict(m_rf, mnist_27$true_p, type = "prob")[, "7"]
+p_knn <- predict(m_knn, mnist_27$true_p, type = "prob")[, "7"]
+
+panel_order <- c(
+  "True Conditional Probability",
+  "kNN (k = 59)",
+  "Random Forest",
+  "3-Model Ensemble (QDA + RF + kNN)"
+)
+
+mnist_27$true_p |>
+  mutate(
+    `True Conditional Probability` = p,
+    `kNN (k = 59)` = p_knn,
+    `Random Forest` = p_rf,
+    `3-Model Ensemble (QDA + RF + kNN)` = (p_qda + p_rf + p_knn) / 3
+  ) |>
+  pivot_longer(all_of(panel_order), names_to = "surface", values_to = "prob_7") |>
+  mutate(surface = factor(surface, levels = panel_order)) |>
+  ggplot(aes(x = x_1, y = x_2, z = prob_7)) +
+  geom_raster(aes(fill = prob_7)) +
+  stat_contour(breaks = 0.5, color = "black", linewidth = 0.6) +
+  scale_fill_gradientn(
+    colors = c("#F8766D", "white", "#00BFC4"),
+    limits = c(0, 1),
+    labels = label_percent()
+  ) +
+  facet_wrap(~surface, ncol = 2) +
+  theme_minimal() +
+  labs(
+    title = "Conditional Probability Surfaces Before and After Ensembling",
+    subtitle = "Averaging QDA, Random Forest, and kNN smooths out boxy tree splits and local kNN wiggles",
+    x = "Upper-Left Quadrant Darkness (x_1)",
+    y = "Lower-Right Quadrant Darkness (x_2)",
+    fill = "Pr(Digit = 7)",
+    caption = "Source: dslabs::mnist_27 (15,625 grid points, black curve marks p = 0.50)"
+  )
+```
+
+###
+
+`kNN` exhibits jagged local contours because unweighted neighborhoods lack kernel smoothing, and `Random Forest` creates rectangular staircase artifacts from orthogonal splits, whereas averaging both with `QDA` cancels out those uncorrelated structural biases.
+
+### Exercise 11
+
+Create a polished horizontal lollipop comparison chart across all five individual **caret** models (`GLM`, `CART`, `Random Forest`, `kNN`, `QDA`) and the `"3-Model Probability Ensemble"` on `mnist_27`. Plot conditional-probability `grid_rmse` on the horizontal axis ordered from lowest error at the top to highest at the bottom, color points and segments by `model_group` (`"Probability Ensemble"` versus `"Individual Model"`), annotate each point with its held-out test accuracy percentage, and include a clear title, takeaway subtitle citing exact RMSE values, human-readable axis and legend labels, a minimal theme, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-11
+#| echo: false
+learnr2::question(
+  "Create a polished horizontal lollipop comparison chart across all five individual caret models (GLM, CART, Random Forest, kNN, QDA) and the \"3-Model Probability Ensemble\" on mnist_27. Plot conditional-probability grid_rmse on the horizontal axis ordered from lowest error at the top to highest at the bottom, color points and segments by model_group (\"Probability Ensemble\" versus \"Individual Model\"), annotate each point with its held-out test accuracy percentage, and include a clear title, takeaway subtitle citing exact RMSE values, human-readable axis and legend labels, a minimal theme, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-11-answer
+#| echo: true
+#| fig-alt: "Horizontal lollipop chart ranking six methods by conditional-probability RMSE against mnist_27$true_p, annotated with test-set classification accuracy. The 3-Model Probability Ensemble achieves the lowest RMSE at 0.074 (82.5% test accuracy), beating QDA (0.094, 81.5%), kNN (0.114, 82.5%), Random Forest (0.159, 82.0%), CART (0.247, 81.5%), and GLM (0.315, 77.5%)."
+ctrl10 <- trainControl(method = "cv", number = 10)
+set.seed(1)
+m_glm <- train(y ~ ., method = "glm", data = mnist_27$train)
+set.seed(1)
+m_qda <- train(y ~ ., method = "qda", data = mnist_27$train)
+set.seed(2001)
+m_rpart <- train(y ~ ., method = "rpart", data = mnist_27$train, tuneGrid = data.frame(cp = seq(0, 0.04, 0.01)), trControl = ctrl10)
+set.seed(2001)
+m_rf <- train(y ~ ., method = "rf", data = mnist_27$train, ntree = 150, nodesize = 25, tuneGrid = data.frame(mtry = c(1, 2)), trControl = ctrl10)
+set.seed(2001)
+m_knn <- train(y ~ ., method = "knn", data = mnist_27$train, tuneGrid = data.frame(k = seq(5, 65, 6)), trControl = ctrl10)
+
+indiv <- list(
+  `GLM (Logistic)` = m_glm,
+  `CART (cp = 0)` = m_rpart,
+  `Random Forest (mtry = 2)` = m_rf,
+  `kNN (k = 59)` = m_knn,
+  `QDA` = m_qda
+)
+
+p_test_ens <- (
+  predict(m_qda, mnist_27$test, type = "prob")[, "7"] +
+  predict(m_rf, mnist_27$test, type = "prob")[, "7"] +
+  predict(m_knn, mnist_27$test, type = "prob")[, "7"]
+) / 3
+
+p_grid_ens <- (
+  predict(m_qda, mnist_27$true_p, type = "prob")[, "7"] +
+  predict(m_rf, mnist_27$true_p, type = "prob")[, "7"] +
+  predict(m_knn, mnist_27$true_p, type = "prob")[, "7"]
+) / 3
+
+tibble(
+  method = c(names(indiv), "3-Model Probability Ensemble"),
+  model_group = c(rep("Individual Model", length(indiv)), "Probability Ensemble"),
+  test_acc = c(
+    map_dbl(indiv, \(m) mean(predict(m, mnist_27$test) == mnist_27$test$y)),
+    mean((p_test_ens > 0.5) == (mnist_27$test$y == "7"))
+  ),
+  grid_rmse = c(
+    map_dbl(indiv, \(m) sqrt(mean((predict(m, mnist_27$true_p, type = "prob")[, "7"] - mnist_27$true_p$p)^2))),
+    sqrt(mean((p_grid_ens - mnist_27$true_p$p)^2))
+  )
+) |>
+  mutate(method = fct_reorder(method, -grid_rmse)) |>
+  ggplot(aes(x = grid_rmse, y = method, color = model_group)) +
+  geom_segment(aes(x = 0, xend = grid_rmse, yend = method), linewidth = 1) +
+  geom_point(size = 3.5) +
+  geom_text(
+    aes(label = paste0("Test acc: ", percent(test_acc, accuracy = 0.1))),
+    hjust = -0.15,
+    size = 3.3,
+    show.legend = FALSE
+  ) +
+  scale_x_continuous(limits = c(0, 0.39), labels = label_number(accuracy = 0.01)) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Probability Calibration Error and Test Accuracy Across caret Models",
+    subtitle = "Combining QDA, Random Forest, and kNN cuts true-probability RMSE to 0.074 vs. 0.094-0.315 alone",
+    x = "Root Mean Squared Error Against True Pr(Digit = 7 | x_1, x_2)",
+    y = NULL,
+    color = "Approach",
+    caption = "Source: dslabs::mnist_27 (800 train, 200 test, 15,625 true-probability grid points)"
+  )
+```
+
+###
+
+Combining diverse algorithms with comparable accuracy (`81.5%` to `82.5%`) produces better-calibrated probability estimates (`RMSE = 0.074`) than any constituent model alone (`0.094` for `QDA`, `0.114` for `kNN`, and `0.159` for `Random Forest`).
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare caret resampling and probability ensembles on mnist_27
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: unified-training-resampling-and-ensembles-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message \"Compare caret resampling and probability ensembles on mnist_27\", and push. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a1b2c3d Compare caret resampling and probability ensembles on mnist_27
+e4f5g6h Initial analysis setup
+```
+
+###
+
+Having established the **caret** workflow on two predictors, we now tackle a `500`-predictor, `7`-class high-dimensional problem where feature preprocessing, computational efficiency, and class-specific diagnostics become decisive.
+
+## Preprocessing, tuning, and diagnostics in high dimensions
+
+High-dimensional matrices often contain uninformative low-variance features and strongly correlated predictors that slow down model fitting. Using `tissue_gene_expression` (`189` biological samples across `500` genes and `7` tissue types), we apply variance filtering, leakage-free principal component analysis, coarse-to-fine tuning, tree diagnostics, and variable importance.
+
+### Exercise 1
+
+Add a new chunk to `analysis.qmd` that creates a stratified `25%` held-out test index on `tissue_gene_expression$y` with random seed `1990` (`test_idx`), splits `tissue_gene_expression` into `(x_train, y_train)` at the remaining rows and `(x_test, y_test)` at `test_idx`, and displays a seven-row table of `tissue`, `train`, `test`, and `total` sample counts. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-1
+#| echo: false
+learnr2::question(
+  "Add a new chunk to analysis.qmd that creates a stratified 25% held-out test index on tissue_gene_expression$y with random seed 1990 (test_idx), splits tissue_gene_expression into (x_train, y_train) at the remaining rows and (x_test, y_test) at test_idx, and displays a seven-row table of tissue, train, test, and total sample counts. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-1-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+
+tibble(tissue = tissue_gene_expression$y) |>
+  mutate(split = if_else(row_number() %in% test_idx, "test", "train")) |>
+  dplyr::count(tissue, split) |>
+  pivot_wider(names_from = split, values_from = n) |>
+  select(tissue, train, test) |>
+  mutate(total = train + test)
+```
+
+###
+
+Stratified partitioning allocates `139` samples to `train` and `50` to `test` across all seven tissues, while highlighting severe minority-class scarcity in `placenta` (`4` training and `2` test samples versus `29` training and `10` test samples in `kidney`).
+
+### Exercise 2
+
+Just as edge pixels in handwritten digit images rarely vary across samples, many genes in `x_train` exhibit minimal variation across tissues. Replace the code in that chunk so that, using the same seed `1990` split, it computes column standard deviations of `x_train` via **matrixStats**, filters to genes with training standard deviation at least `0.50`, and reports a summary tibble with `total_genes`, `kept_genes`, `removed_low_sd`, 5-nearest-neighbor `full_test_acc` on all `500` genes, and `filtered_test_acc` on the kept subset. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-2
+#| echo: false
+learnr2::question(
+  "Just as edge pixels in handwritten digit images rarely vary across samples, many genes in x_train exhibit minimal variation across tissues. Replace the code in that chunk so that, using the same seed 1990 split, it computes column standard deviations of x_train via matrixStats, filters to genes with training standard deviation at least 0.50, and reports a summary tibble with total_genes, kept_genes, removed_low_sd, 5-nearest-neighbor full_test_acc on all 500 genes, and filtered_test_acc on the kept subset. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-2-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+x_test <- tissue_gene_expression$x[test_idx, ]
+y_test <- tissue_gene_expression$y[test_idx]
+
+sds_train <- colSds(x_train)
+keep_genes <- sds_train >= 0.50
+
+tibble(
+  total_genes = ncol(x_train),
+  kept_genes = sum(keep_genes),
+  removed_low_sd = sum(!keep_genes),
+  min_sd = min(sds_train),
+  median_sd = median(sds_train),
+  max_sd = max(sds_train),
+  full_test_acc = mean(predict(knn3(x_train, y_train, k = 5), x_test, type = "class") == y_test),
+  filtered_test_acc = mean(predict(knn3(x_train[, keep_genes], y_train, k = 5), x_test[, keep_genes], type = "class") == y_test)
+)
+```
+
+###
+
+Training gene standard deviations span a 34-fold range (`0.0929` to `3.19`, median `0.443`), and dropping all `286` low-variability genes below `0.50` (`57.2%` of predictors) leaves 5-nearest-neighbor test accuracy unchanged at `0.980` (`49 / 50`) using only `214` genes.
+
+### Exercise 3
+
+Principal component analysis (PCA) compresses correlated genes into orthogonal linear combinations, but centering means and rotation loadings MUST be learned solely from `x_train` to prevent test-set leakage. Replace the code in that chunk so that, on the seed `1990` split, it fits PCA on `x_train`, finds the smallest component count `p90` explaining at least `90%` of variance (alongside `p80` for `80%` and `p95` for `95%`), projects `x_test` by subtracting `x_train` column means and multiplying by the first `p90` rotation columns, and reports `p80`, `p90`, `p95`, `var_prop_90`, and 5-nearest-neighbor `pca90_test_acc`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-3
+#| echo: false
+learnr2::question(
+  "Principal component analysis (PCA) compresses correlated genes into orthogonal linear combinations, but centering means and rotation loadings MUST be learned solely from x_train to prevent test-set leakage. Replace the code in that chunk so that, on the seed 1990 split, it fits PCA on x_train, finds the smallest component count p90 explaining at least 90% of variance (alongside p80 for 80% and p95 for 95%), projects x_test by subtracting x_train column means and multiplying by the first p90 rotation columns, and reports p80, p90, p95, var_prop_90, and 5-nearest-neighbor pca90_test_acc. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-3-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+x_test <- tissue_gene_expression$x[test_idx, ]
+y_test <- tissue_gene_expression$y[test_idx]
+
+pca_train <- prcomp(x_train)
+cum_var <- cumsum(pca_train$sdev^2) / sum(pca_train$sdev^2)
+p80 <- which(cum_var >= 0.80)[1]
+p90 <- which(cum_var >= 0.90)[1]
+p95 <- which(cum_var >= 0.95)[1]
+
+x_test_pca <- sweep(x_test, 2, colMeans(x_train)) %*% pca_train$rotation[, 1:p90]
+knn_pca5 <- knn3(pca_train$x[, 1:p90], y_train, k = 5)
+
+tibble(
+  p80 = p80,
+  p90 = p90,
+  p95 = p95,
+  var_prop_90 = cum_var[p90],
+  pca90_test_acc = mean(predict(knn_pca5, x_test_pca, type = "class") == y_test)
+)
+```
+
+###
+
+Just `9`, `23`, and `44` principal components capture `80%`, `90.2%`, and `95%` of total gene-expression variance across `500` genes, and projecting `x_test` onto those `23` leakage-free training PCs preserves the full `0.980` test accuracy (`95.4%` dimension reduction).
+
+### Exercise 4
+
+During cross-validation, PCA must be recomputed fresh inside each training fold and applied to that fold's validation split, which **caret** automates via `preProcess = "pca"`. Replace the code in that chunk so that, on the seed `1990` split and with random seed `1991`, it trains `"knn"` on `x_train` and `y_train` with `preProcess = "pca"`, 5-fold cross-validation (`number = 5`, `thresh = 0.90` in `preProcOptions`), and `k` from `1` to `17` by `4`, printing `k`, `Accuracy`, `AccuracySD`, and held-out `test_acc` on `x_test`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-4
+#| echo: false
+learnr2::question(
+  "During cross-validation, PCA must be recomputed fresh inside each training fold and applied to that fold's validation split, which caret automates via preProcess = \"pca\". Replace the code in that chunk so that, on the seed 1990 split and with random seed 1991, it trains \"knn\" on x_train and y_train with preProcess = \"pca\", 5-fold cross-validation (number = 5, thresh = 0.90 in preProcOptions), and k from 1 to 17 by 4, printing k, Accuracy, AccuracySD, and held-out test_acc on x_test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-4-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+x_test <- tissue_gene_expression$x[test_idx, ]
+y_test <- tissue_gene_expression$y[test_idx]
+
+set.seed(1991)
+fit_knn_pca <- train(
+  x_train,
+  y_train,
+  method = "knn",
+  preProcess = "pca",
+  trControl = trainControl(method = "cv", number = 5, preProcOptions = list(thresh = 0.90)),
+  tuneGrid = data.frame(k = seq(1, 17, 4))
+)
+
+fit_knn_pca$results |>
+  select(k, Accuracy, AccuracySD) |>
+  mutate(best_model_test_acc = mean(predict(fit_knn_pca, x_test) == y_test))
+```
+
+###
+
+Note that **caret**'s `preProcess = "pca"` automatically centers and scales every gene to unit variance (`47` standardized PCs for `90%` variance), selecting `k = 1` with `0.985` 5-fold cross-validated accuracy and `0.960` held-out test accuracy (`48 / 50`).
+
+### Exercise 5
+
+Overall accuracy can hide complete failure on rare classes. Replace the code in that chunk so that, on the seed `1990` split and with random seed `1993`, it tunes a classification tree (`"rpart"`) on `x_train` and `y_train` across `cp` from `0` to `0.05` by `0.01` with 10-fold cross-validation (`number = 10`) under default node-splitting parameters, evaluates predictions on `x_test` via **caret**'s confusion matrix, and displays per-tissue `Sensitivity` and `Specificity` alongside overall `test_acc`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-5
+#| echo: false
+learnr2::question(
+  "Overall accuracy can hide complete failure on rare classes. Replace the code in that chunk so that, on the seed 1990 split and with random seed 1993, it tunes a classification tree (\"rpart\") on x_train and y_train across cp from 0 to 0.05 by 0.01 with 10-fold cross-validation (number = 10) under default node-splitting parameters, evaluates predictions on x_test via caret's confusion matrix, and displays per-tissue Sensitivity and Specificity alongside overall test_acc. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-5-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+x_test <- tissue_gene_expression$x[test_idx, ]
+y_test <- tissue_gene_expression$y[test_idx]
+
+set.seed(1993)
+fit_rpart_def <- train(
+  x_train,
+  y_train,
+  method = "rpart",
+  tuneGrid = data.frame(cp = seq(0, 0.05, 0.01)),
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+cm_def <- confusionMatrix(predict(fit_rpart_def, x_test), y_test)
+
+as_tibble(cm_def$byClass, rownames = "tissue_class") |>
+  select(tissue_class, Sensitivity, Specificity) |>
+  mutate(overall_test_acc = cm_def$overall[["Accuracy"]])
+```
+
+###
+
+Even though overall test accuracy looks respectable at `0.900`, `Class: placenta` suffers `Sensitivity = 0.000` (`Specificity = 1.000`): because **rpart** requires `minsplit = 20` observations by default before splitting a node, no leaf can ever make the `4` training placentas a majority, causing both test placentas to be misclassified as `endometrium`.
+
+### Exercise 6
+
+Replace the code in that chunk so that, on the seed `1990` split and setting random seed `1993` before each fit, it compares the default `"rpart"` fit against a second `"rpart"` fit that allows small nodes to split (`minsplit = 0` inside **rpart** control settings) over the same `cp` grid (`0` to `0.05` by `0.01`) and 10-fold cross-validation, reporting `setting`, `best_cp`, `cv_acc`, `test_acc`, and `placenta_sensitivity`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, on the seed 1990 split and setting random seed 1993 before each fit, it compares the default \"rpart\" fit against a second \"rpart\" fit that allows small nodes to split (minsplit = 0 inside rpart control settings) over the same cp grid (0 to 0.05 by 0.01) and 10-fold cross-validation, reporting setting, best_cp, cv_acc, test_acc, and placenta_sensitivity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-6-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+x_test <- tissue_gene_expression$x[test_idx, ]
+y_test <- tissue_gene_expression$y[test_idx]
+
+set.seed(1993)
+fit_rpart_def <- train(
+  x_train,
+  y_train,
+  method = "rpart",
+  tuneGrid = data.frame(cp = seq(0, 0.05, 0.01)),
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+set.seed(1993)
+fit_rpart_min0 <- train(
+  x_train,
+  y_train,
+  method = "rpart",
+  tuneGrid = data.frame(cp = seq(0, 0.05, 0.01)),
+  control = rpart.control(minsplit = 0),
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+cm_def <- confusionMatrix(predict(fit_rpart_def, x_test), y_test)
+cm_min0 <- confusionMatrix(predict(fit_rpart_min0, x_test), y_test)
+
+tibble(
+  setting = c("Default (minsplit = 20)", "Unrestricted (minsplit = 0)"),
+  best_cp = c(fit_rpart_def$bestTune$cp, fit_rpart_min0$bestTune$cp),
+  cv_acc = c(max(fit_rpart_def$results$Accuracy), max(fit_rpart_min0$results$Accuracy)),
+  test_acc = c(cm_def$overall[["Accuracy"]], cm_min0$overall[["Accuracy"]]),
+  placenta_sensitivity = c(
+    cm_def$byClass["Class: placenta", "Sensitivity"],
+    cm_min0$byClass["Class: placenta", "Sensitivity"]
+  )
+)
+```
+
+###
+
+Permitting small splits (`minsplit = 0`) selects `cp = 0`, raises cross-validated accuracy from `0.882` to `0.898` and held-out test accuracy from `0.900` to `0.920`, and lifts `placenta` sensitivity from `0.000` to `0.500`.
+
+### Exercise 7
+
+Random forests can be expensive on `500` predictors, so Chapter 31 recommends curbing runtime during hyperparameter tuning by reducing tree count (`ntree = 100`), using 5-fold cross-validation instead of `25` bootstrap resamples, setting `nodesize = 1` so rare tissues can form pure leaves, and searching a compact `mtry` grid (`25, 50, 75, 100`). Replace the code in that chunk so that, on the seed `1990` split and with random seed `1990` before fitting `"rf"`, it prints `mtry`, `Accuracy`, `AccuracySD`, and held-out `test_acc` on `x_test`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-7
+#| echo: false
+learnr2::question(
+  "Random forests can be expensive on 500 predictors, so Chapter 31 recommends curbing runtime during hyperparameter tuning by reducing tree count (ntree = 100), using 5-fold cross-validation instead of 25 bootstrap resamples, setting nodesize = 1 so rare tissues can form pure leaves, and searching a compact mtry grid (25, 50, 75, 100). Replace the code in that chunk so that, on the seed 1990 split and with random seed 1990 before fitting \"rf\", it prints mtry, Accuracy, AccuracySD, and held-out test_acc on x_test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-7-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+x_test <- tissue_gene_expression$x[test_idx, ]
+y_test <- tissue_gene_expression$y[test_idx]
+
+set.seed(1990)
+fit_rf_tge <- train(
+  x_train,
+  y_train,
+  method = "rf",
+  ntree = 100,
+  nodesize = 1,
+  tuneGrid = data.frame(mtry = c(25, 50, 75, 100)),
+  trControl = trainControl(method = "cv", number = 5)
+)
+
+fit_rf_tge$results |>
+  select(mtry, Accuracy, AccuracySD) |>
+  mutate(test_acc = mean(predict(fit_rf_tge, x_test) == y_test))
+```
+
+###
+
+Across `mtry` from `25` to `100`, 5-fold cross-validated accuracy reaches `1.000` (`AccuracySD = 0.000`) in just a couple of seconds without needing parallel clusters, and the final random forest (`mtry = 25`, `nodesize = 1`) classifies all `50` held-out test samples without a single error (`test_acc = 1.000`).
+
+### Exercise 8
+
+Although random forests act like black boxes compared with a single tree, variable importance reveals which genes drive the forest's splits and how they compare with the single `minsplit = 0` classification tree. Replace the code in that chunk so that, on the seed `1990` split, it fits both the `minsplit = 0` `"rpart"` model (seed `1993`) and the `"rf"` model (seed `1990`), extracts the non-leaf split gene names from `finalModel$frame$var` of the tree, and displays the top `12` genes ranked by **caret** variable importance `Overall` alongside `rank` and `in_single_tree`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-8
+#| echo: false
+learnr2::question(
+  "Although random forests act like black boxes compared with a single tree, variable importance reveals which genes drive the forest's splits and how they compare with the single minsplit = 0 classification tree. Replace the code in that chunk so that, on the seed 1990 split, it fits both the minsplit = 0 \"rpart\" model (seed 1993) and the \"rf\" model (seed 1990), extracts the non-leaf split gene names from finalModel$frame$var of the tree, and displays the top 12 genes ranked by caret variable importance Overall alongside rank and in_single_tree. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-8-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+
+set.seed(1993)
+fit_rpart_min0 <- train(
+  x_train,
+  y_train,
+  method = "rpart",
+  tuneGrid = data.frame(cp = seq(0, 0.05, 0.01)),
+  control = rpart.control(minsplit = 0),
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+set.seed(1990)
+fit_rf_tge <- train(
+  x_train,
+  y_train,
+  method = "rf",
+  ntree = 100,
+  nodesize = 1,
+  tuneGrid = data.frame(mtry = c(25, 50, 75, 100)),
+  trControl = trainControl(method = "cv", number = 5)
+)
+
+tree_vars <- fit_rpart_min0$finalModel$frame$var
+tree_genes <- unique(as.character(tree_vars[tree_vars != "<leaf>"]))
+
+varImp(fit_rf_tge)$importance |>
+  rownames_to_column("gene") |>
+  as_tibble() |>
+  mutate(
+    rank = min_rank(desc(Overall)),
+    in_single_tree = gene %in% tree_genes
+  ) |>
+  arrange(rank) |>
+  slice_head(n = 12)
+```
+
+###
+
+Colon-specific marker `GPA33` (`Overall = 100`, `rank = 1`) and brain/synaptic marker `SHANK2` (`Overall = 81.5`, `rank = 4`) anchor both the single `7`-gene classification tree and the random forest, whereas random predictor subsampling (`mtry = 25`) lets the forest also recruit dozens of complementary tissue markers such as `GPM6B` (`97.3`), `COLGALT2` (`83.9`), and `LRRN3` (`80.6`) that greedy single-tree splitting skipped.
+
+### Exercise 9
+
+Chapter 31 emphasizes inspecting individual test cases where models disagree or fail. Replace the code in that chunk so that, on the seed `1990` split, it fits `minsplit = 0` `"rpart"` (seed `1993`), inside-fold PCA `"knn"` (seed `1991`), and `"rf"` (seed `1990`), constructs the two-model probability-averaged ensemble `(p_knn + p_rf) / 2` on `x_test`, and filters to every test row where `cart_pred`, `knn_pred`, or `rf_pred` differs from `true_tissue` (displaying `test_row`, `true_tissue`, `cart_pred`, `knn_pred`, `rf_pred`, `ens_pred`, and maximum ensemble probability `ens_conf`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-9
+#| echo: false
+learnr2::question(
+  "Chapter 31 emphasizes inspecting individual test cases where models disagree or fail. Replace the code in that chunk so that, on the seed 1990 split, it fits minsplit = 0 \"rpart\" (seed 1993), inside-fold PCA \"knn\" (seed 1991), and \"rf\" (seed 1990), constructs the two-model probability-averaged ensemble (p_knn + p_rf) / 2 on x_test, and filters to every test row where cart_pred, knn_pred, or rf_pred differs from true_tissue (displaying test_row, true_tissue, cart_pred, knn_pred, rf_pred, ens_pred, and maximum ensemble probability ens_conf). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-9-answer
+#| echo: true
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+x_test <- tissue_gene_expression$x[test_idx, ]
+y_test <- tissue_gene_expression$y[test_idx]
+
+set.seed(1993)
+fit_rpart_min0 <- train(
+  x_train, y_train, method = "rpart",
+  tuneGrid = data.frame(cp = seq(0, 0.05, 0.01)),
+  control = rpart.control(minsplit = 0),
+  trControl = trainControl(method = "cv", number = 10)
+)
+set.seed(1991)
+fit_knn_pca <- train(
+  x_train, y_train, method = "knn", preProcess = "pca",
+  trControl = trainControl(method = "cv", number = 5, preProcOptions = list(thresh = 0.90)),
+  tuneGrid = data.frame(k = seq(1, 17, 4))
+)
+set.seed(1990)
+fit_rf_tge <- train(
+  x_train, y_train, method = "rf", ntree = 100, nodesize = 1,
+  tuneGrid = data.frame(mtry = c(25, 50, 75, 100)),
+  trControl = trainControl(method = "cv", number = 5)
+)
+
+p_ens <- (predict(fit_knn_pca, x_test, type = "prob") + predict(fit_rf_tge, x_test, type = "prob")) / 2
+ens_pred <- factor(colnames(p_ens)[max.col(p_ens, ties.method = "first")], levels = levels(y_test))
+
+tibble(
+  test_row = seq_along(y_test),
+  true_tissue = y_test,
+  cart_pred = predict(fit_rpart_min0, x_test),
+  knn_pred = predict(fit_knn_pca, x_test),
+  rf_pred = predict(fit_rf_tge, x_test),
+  ens_pred = ens_pred,
+  ens_conf = apply(p_ens, 1, max)
+) |>
+  filter(cart_pred != true_tissue | knn_pred != true_tissue | rf_pred != true_tissue)
+```
+
+###
+
+Inspecting individual errors uncovers a subtle probability-calibration pitfall: because `fit_knn_pca` selected `k = 1`, its predicted probabilities are extreme `0` or `1` values, so on test rows `40` and `41` (`true_tissue = kidney`) a single `1.00` vote for `cerebellum` overrules the random forest's softer `~0.82` support for `kidney` (`ens_conf = 0.590` and `0.555`).
+
+### Exercise 10
+
+Replace the code in that chunk so that, on the seed `1990` `x_train` matrix, it plots the cumulative proportion of variance explained across the first `60` principal components, marking the `90%` variance threshold (`horizontal` dashed line) and component `23` (`vertical` dashed line). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, on the seed 1990 x_train matrix, it plots the cumulative proportion of variance explained across the first 60 principal components, marking the 90% variance threshold (horizontal dashed line) and component 23 (vertical dashed line). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-10-answer
+#| echo: true
+#| fig-alt: "Curve of cumulative variance explained versus principal component number from 1 to 60 on the 139x500 training gene-expression matrix, with dashed reference lines intersecting at component 23 and 90.2% cumulative variance. Variance rises steeply over the first 10 components (surpassing 80% by PC 9) before gradually approaching 97% by PC 60."
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+
+pca_train <- prcomp(x_train)
+cum_var <- cumsum(pca_train$sdev^2) / sum(pca_train$sdev^2)
+
+tibble(
+  pc = seq_along(cum_var),
+  cum_var = cum_var
+) |>
+  filter(pc <= 60) |>
+  ggplot(aes(x = pc, y = cum_var)) +
+  geom_hline(yintercept = 0.90, linetype = "dashed", color = "gray40") +
+  geom_vline(xintercept = 23, linetype = "dashed", color = "gray40") +
+  geom_line(linewidth = 0.9, color = "#0072B2") +
+  geom_point(data = \(d) filter(d, pc == 23), size = 3, color = "#D55E00") +
+  scale_y_continuous(labels = label_percent()) +
+  theme_minimal() +
+  labs(
+    title = "Cumulative Gene-Expression Variance Explained by Principal Components",
+    subtitle = "Just 23 of 500 components capture 90.2% of training variance across seven human tissues",
+    x = "Number of Principal Components Retained",
+    y = "Cumulative Variance Explained",
+    caption = "Source: dslabs::tissue_gene_expression (139 training samples, 500 genes)"
+  )
+```
+
+###
+
+Strong co-expression within tissue pathways concentrates `80.6%` of total variance into the first `9` principal components and `90.2%` into the first `23`, explaining why low-dimensional PCA neighborhoods classify tissues accurately at a fraction of the computational cost.
+
+### Exercise 11
+
+Create a polished horizontal lollipop plot of the top `15` genes ranked by random forest `Overall` importance (`0` to `100`) on `x_train` (seed `1990` split, `"rf"` with seed `1990`), colored by whether each gene was also chosen among the `7` split variables of the `minsplit = 0` classification tree (seed `1993`, labeled `"Used in Single CART Tree"` versus `"Random Forest Only"`). Include a clear title, a takeaway subtitle citing top markers (`GPA33`, `GPM6B`, `COLGALT2`, `SHANK2`) and the `3`-of-`15` overlap, human-readable labels, a minimal theme, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-11
+#| echo: false
+learnr2::question(
+  "Create a polished horizontal lollipop plot of the top 15 genes ranked by random forest Overall importance (0 to 100) on x_train (seed 1990 split, \"rf\" with seed 1990), colored by whether each gene was also chosen among the 7 split variables of the minsplit = 0 classification tree (seed 1993, labeled \"Used in Single CART Tree\" versus \"Random Forest Only\"). Include a clear title, a takeaway subtitle citing top markers (GPA33, GPM6B, COLGALT2, SHANK2) and the 3-of-15 overlap, human-readable labels, a minimal theme, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-11-answer
+#| echo: true
+#| fig-alt: "Horizontal lollipop chart of the top 15 genes in tissue_gene_expression ranked by Random Forest variable importance from GPA33 (100.0) and GPM6B (97.3) down to BDH1 (51.1), colored by whether each gene also appears in the single minsplit = 0 CART tree. Three of the top 15 genes—GPA33 (#1, 100.0), SHANK2 (#4, 81.5), and CLIP3 (#13, 55.1)—were used by the single tree, while 12 high-importance genes such as GPM6B and COLGALT2 were leveraged exclusively by the forest."
+set.seed(1990)
+test_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.25, list = FALSE)[, 1]
+x_train <- tissue_gene_expression$x[-test_idx, ]
+y_train <- tissue_gene_expression$y[-test_idx]
+
+set.seed(1993)
+fit_rpart_min0 <- train(
+  x_train, y_train, method = "rpart",
+  tuneGrid = data.frame(cp = seq(0, 0.05, 0.01)),
+  control = rpart.control(minsplit = 0),
+  trControl = trainControl(method = "cv", number = 10)
+)
+
+set.seed(1990)
+fit_rf_tge <- train(
+  x_train, y_train, method = "rf", ntree = 100, nodesize = 1,
+  tuneGrid = data.frame(mtry = c(25, 50, 75, 100)),
+  trControl = trainControl(method = "cv", number = 5)
+)
+
+tree_vars <- fit_rpart_min0$finalModel$frame$var
+tree_genes <- unique(as.character(tree_vars[tree_vars != "<leaf>"]))
+
+varImp(fit_rf_tge)$importance |>
+  rownames_to_column("gene") |>
+  as_tibble() |>
+  slice_max(Overall, n = 15) |>
+  mutate(
+    tree_role = if_else(gene %in% tree_genes, "Used in Single CART Tree", "Random Forest Only"),
+    gene = fct_reorder(gene, Overall)
+  ) |>
+  ggplot(aes(x = Overall, y = gene, color = tree_role)) +
+  geom_segment(aes(x = 0, xend = Overall, yend = gene), linewidth = 1) +
+  geom_point(size = 3.2) +
+  scale_x_continuous(limits = c(0, 105), labels = label_number(accuracy = 1)) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Top 15 Tissue-Classifying Genes by Random Forest Variable Importance",
+    subtitle = "Only 3 of the top 15 markers (GPA33, SHANK2, CLIP3) appear in the single tree, while RF averages 12 more",
+    x = "Scaled Random Forest Variable Importance (0-100)",
+    y = "Gene Symbol",
+    color = "Model Selection",
+    caption = "Source: dslabs::tissue_gene_expression (139 training samples across 7 tissues, mtry = 25, 100 trees)"
+  )
+```
+
+###
+
+By restricting each split to `mtry = 25` random candidate genes out of `500`, the random forest avoids relying solely on the seven greedy CART split genes (`92.0%` test accuracy) and spreads predictive weight across redundant biological markers (`GPM6B`, `COLGALT2`, `LRRN3`, `KCTD2`) to achieve `100%` test accuracy.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Add high-dimensional PCA preprocessing, tuning, and diagnostics
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message \"Add high-dimensional PCA preprocessing, tuning, and diagnostics\", and push. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+f7e8d9c Add high-dimensional PCA preprocessing, tuning, and diagnostics
+a1b2c3d Compare caret resampling and probability ensembles on mnist_27
+e4f5g6h Initial analysis setup
+```
+
+###
+
+Combining leakage-free preprocessing, cross-validated hyperparameter search, confusion-matrix and variable-importance diagnostics, and calibrated probability ensembling gives you an end-to-end blueprint for real-world supervised learning.
+
+## Summary
+
+This tutorial covered [Chapter 31: Building Machine Learning Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/ml-in-practice.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to standardize training and prediction across model families with **caret**, choose K-fold cross-validation over bootstrap resampling for k-nearest neighbors, filter low-variability features and perform leakage-free PCA inside resampling splits, diagnose rare-class split constraints and variable importance in trees and random forests, and improve probability calibration through multi-model ensembles.
+
+For comprehensive documentation on available algorithms, custom tuning grids, and preprocessing pipelines in R, consult Max Kuhn's [*The caret Package*](https://topepo.github.io/caret/) manual and Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani's [*An Introduction to Statistical Learning*](https://www.statlearning.com/). Modern tidyverse-native modeling workflows that extend **caret**'s design are covered in Max Kuhn and Julia Silge's [*Tidy Modeling with R*](https://www.tmwr.org/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/ml-in-practice/blob/main/analysis.qmd`.
+
+###
+
+Keeping feature filtering, centering, scaling, and PCA strictly inside training splits ensures that every cross-validation estimate and held-out test score reflects genuine out-of-sample generalization.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/ml-in-practice/`.
+
+###
+
+Ensembling works best when constituent algorithms make weakly correlated errors with calibrated probabilities, turning diverse inductive biases—smooth quadratic densities, local neighborhoods, and randomized tree splits—into a stronger combined predictor.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "ml-in-practice")
+```

@@ -1,0 +1,1186 @@
+---
+title: "Dimension Reduction"
+subtitle: "Orthogonal rotations, distance preservation, and principal component analysis for high-dimensional data."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 23
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(MASS)
+library(dslabs)
+library(scales)
+library(tidyverse)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 23: Dimension Reduction](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/dimension-reduction.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how orthogonal linear transformations rotate coordinate axes while preserving pairwise Euclidean distances and total variance, how Principal Component Analysis concentrates variation into the leading dimensions, and how to visualize and audit high-dimensional measurements using principal components.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `dimension-reduction`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Dimension Reduction"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named dimension-reduction. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Dimension Reduction\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+High-dimensional datasets such as 784-pixel handwritten digit images have over 300,000 pairs of features, making exhaustive pairwise scatterplots impractical without dimension reduction techniques that preserve geometric structure in far fewer coordinates.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[MASS](https://cran.r-project.org/package=MASS)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[scales](https://scales.r-lib.org/)**, and **[tidyverse](https://www.tidyverse.org/)** in that order, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads MASS, dslabs, scales, and tidyverse in that order, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(MASS)
+library(dslabs)
+library(scales)
+library(tidyverse)
+```
+
+###
+
+Loading **tidyverse** after **MASS** keeps `dplyr` column-selection verbs unmasked while giving you bivariate normal simulation alongside the high-dimensional genomics datasets in **dslabs**.
+
+## Orthogonal Rotations and Principal Components
+
+Reducing dimensionality requires compressing features into fewer coordinates while preserving pairwise distances between observations. Using the chapter's simulated twin-height dataset, this section traces how orthogonal rotations reorient correlated axes into principal components that concentrate nearly all variation into a single summary score.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that simulates the chapter's 100 twin pairs with random seed `1983`: 50 adult pairs drawn from a bivariate normal distribution with means `69` and `69` inches, standard deviation `3` inches, and correlation `0.9`, stacked above 50 child pairs drawn with means `60` and `60` inches and the same covariance matrix. Name the columns `twin_1` and `twin_2`, and summarize the total pair count `n`, the mean and standard deviation of `twin_1` and `twin_2`, and their overall correlation `cor_12`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that simulates the chapter's 100 twin pairs with random seed 1983: 50 adult pairs drawn from a bivariate normal distribution with means 69 and 69 inches, standard deviation 3 inches, and correlation 0.9, stacked above 50 child pairs drawn with means 60 and 60 inches and the same covariance matrix. Name the columns twin_1 and twin_2, and summarize the total pair count n, the mean and standard deviation of twin_1 and twin_2, and their overall correlation cor_12. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-1-answer
+#| echo: true
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+raw_twins <- rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+)
+colnames(raw_twins) <- c("twin_1", "twin_2")
+as_tibble(raw_twins) |>
+  summarize(
+    n = n(),
+    mean_1 = mean(twin_1),
+    sd_1 = sd(twin_1),
+    mean_2 = mean(twin_2),
+    sd_2 = sd(twin_2),
+    cor_12 = cor(twin_1, twin_2)
+  )
+```
+
+###
+
+Combining 50 adult twin pairs centered near 69 inches with 50 child twin pairs centered near 60 inches stretches both marginal standard deviations to `5.33` inches (`mean_1 = 64.8`, `mean_2 = 64.8`) and boosts the overall correlation from the within-group `0.90` to `0.970`.
+
+### Exercise 2
+
+Update that chunk so that after simulating `raw_twins` with random seed `1983`, it standardizes each column to zero mean and unit standard deviation in a matrix `x` and returns a three-row tibble of the two-dimensional Euclidean distances in `x` between observations `1` and `2` (both adults), observations `2` and `51` (adult versus child), and observations `1` and `51` (adult versus child). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-2
+#| echo: false
+learnr2::question(
+  "Update that chunk so that after simulating raw_twins with random seed 1983, it standardizes each column to zero mean and unit standard deviation in a matrix x and returns a three-row tibble of the two-dimensional Euclidean distances in x between observations 1 and 2 (both adults), observations 2 and 51 (adult versus child), and observations 1 and 51 (adult versus child). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-2-answer
+#| echo: true
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+raw_twins <- rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+)
+x <- scale(raw_twins)
+d <- as.matrix(dist(x))
+tibble(
+  pair = c("(1, 2) within adults", "(2, 51) adult vs child", "(1, 51) adult vs child"),
+  distance = c(d[1, 2], d[2, 51], d[1, 51])
+)
+```
+
+###
+
+In standardized coordinates, adult twin pairs `1` and `2` sit only `0.595` units apart, whereas crossing from adult pair `2` or `1` to child pair `51` jumps to `1.39` and `1.98` units.
+
+### Exercise 3
+
+Replace the code in that chunk so that it constructs the two-by-two planar rotation matrix $\mathbf{A} = \begin{pmatrix}\cos\theta & \sin\theta \\ -\sin\theta & \cos\theta\end{pmatrix}$ for $\theta = -45^\circ$ (converted to radians via multiplying by $\pi / 180$) and checks orthogonality by returning a summary tibble with the diagonal and off-diagonal entries of $\mathbf{A}\mathbf{A}^\top$ plus the maximum absolute deviation from the two-by-two identity matrix. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it constructs the two-by-two planar rotation matrix A for theta = -45 degrees (converted to radians via multiplying by pi / 180) and checks orthogonality by returning a summary tibble with the diagonal and off-diagonal entries of A multiplied by its transpose plus the maximum absolute deviation from the two-by-two identity matrix. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-3-answer
+#| echo: true
+theta <- -45 * pi / 180
+A <- matrix(c(cos(theta), -sin(theta), sin(theta), cos(theta)), 2, 2)
+prod_mat <- A %*% t(A)
+tibble(
+  diag_1 = prod_mat[1, 1],
+  diag_2 = prod_mat[2, 2],
+  off_diag = prod_mat[1, 2],
+  max_ident_err = max(abs(prod_mat - diag(2)))
+)
+```
+
+###
+
+Because $\mathbf{A}\mathbf{A}^\top = \mathbf{I}$ up to floating-point precision (`off_diag = 1.01e-17`), the transpose $\mathbf{A}^\top$ is the exact inverse of $\mathbf{A}$, making $\mathbf{Z} = \mathbf{X}\mathbf{A}$ an *orthogonal transformation* whose coordinate directions meet at a right angle.
+
+### Exercise 4
+
+Update that chunk so that after simulating and standardizing `x` with random seed `1983`, it applies planar rotations $\mathbf{Z} = \mathbf{X}\mathbf{A}$ of `0`, `30`, and `-45` degrees and returns for each angle the total sum of squares `tss`, the proportion of variance in column 1 (`var_col1`) and column 2 (`var_col2`), and the maximum absolute change in all pairwise distances relative to `x`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-4
+#| echo: false
+learnr2::question(
+  "Update that chunk so that after simulating and standardizing x with random seed 1983, it applies planar rotations Z = X A of 0, 30, and -45 degrees and returns for each angle the total sum of squares tss, the proportion of variance in column 1 (var_col1) and column 2 (var_col2), and the maximum absolute change in all pairwise distances relative to x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-4-answer
+#| echo: true
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+x <- scale(rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+))
+d_orig <- as.matrix(dist(x))
+rotate_xy <- function(mat, deg) {
+  rad <- deg * pi / 180
+  mat %*% matrix(c(cos(rad), -sin(rad), sin(rad), cos(rad)), 2, 2)
+}
+tibble(angle_deg = c(0, 30, -45)) |>
+  mutate(
+    tss = map_dbl(angle_deg, \(a) sum(rotate_xy(x, a)^2)),
+    var_col1 = map_dbl(angle_deg, \(a) sum(rotate_xy(x, a)[, 1]^2) / sum(x^2)),
+    var_col2 = map_dbl(angle_deg, \(a) sum(rotate_xy(x, a)[, 2]^2) / sum(x^2)),
+    max_dist_diff = map_dbl(angle_deg, \(a) max(abs(as.matrix(dist(rotate_xy(x, a))) - d_orig)))
+  )
+```
+
+###
+
+Every orthogonal rotation preserves the exact total sum of squares (`tss = 198`, since two standardized columns each contribute $n - 1 = 99$) and all pairwise distances (`max_dist_diff` at `1.78e-15`), yet redistributes column 1's share of variance from `50.0%` at `0` degrees down to `8.02%` at `30` degrees or up to `98.5%` at `-45` degrees.
+
+### Exercise 5
+
+Update that chunk so that it evaluates every integer rotation angle from `0` down to `-90` degrees on `x` (with random seed `1983`), computes the proportion of total sum of squares captured by column 1 (`var_explained_1`) and column 2 (`var_explained_2`), and displays the top 5 angles ranked by `var_explained_1`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-5
+#| echo: false
+learnr2::question(
+  "Update that chunk so that it evaluates every integer rotation angle from 0 down to -90 degrees on x (with random seed 1983), computes the proportion of total sum of squares captured by column 1 (var_explained_1) and column 2 (var_explained_2), and displays the top 5 angles ranked by var_explained_1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-5-answer
+#| echo: true
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+x <- scale(rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+))
+rotate_xy <- function(mat, deg) {
+  rad <- deg * pi / 180
+  mat %*% matrix(c(cos(rad), -sin(rad), sin(rad), cos(rad)), 2, 2)
+}
+tibble(angle_deg = seq(0, -90, by = -1)) |>
+  mutate(
+    var_explained_1 = map_dbl(angle_deg, \(a) sum(rotate_xy(x, a)[, 1]^2) / sum(x^2)),
+    var_explained_2 = 1 - var_explained_1
+  ) |>
+  slice_max(var_explained_1, n = 5)
+```
+
+###
+
+Rotating by `-45` degrees aligns the first coordinate axis directly with the 45-degree diagonal along which twin heights covary, maximizing `var_explained_1` at `98.5%` and leaving only `1.52%` in the orthogonal twin-difference coordinate.
+
+### Exercise 6
+
+Replace the table output in that chunk with a line plot of `var_explained_1` against `angle_deg` from `-90` to `0` degrees (with random seed `1983`), adding a vertical dashed reference line at `-45` degrees and formatting the y-axis as percentages. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-6
+#| echo: false
+learnr2::question(
+  "Replace the table output in that chunk with a line plot of var_explained_1 against angle_deg from -90 to 0 degrees (with random seed 1983), adding a vertical dashed reference line at -45 degrees and formatting the y-axis as percentages. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-6-answer
+#| echo: true
+#| fig-alt: "A smooth curve plots the percentage of total variance captured by the first rotated coordinate across rotation angles from -90 to 0 degrees, rising symmetrically from 50.0% at both endpoints to a peak of 98.5% at a vertical dashed line marking -45 degrees."
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+x <- scale(rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+))
+rotate_xy <- function(mat, deg) {
+  rad <- deg * pi / 180
+  mat %*% matrix(c(cos(rad), -sin(rad), sin(rad), cos(rad)), 2, 2)
+}
+tibble(angle_deg = seq(0, -90, by = -1)) |>
+  mutate(var_explained_1 = map_dbl(angle_deg, \(a) sum(rotate_xy(x, a)[, 1]^2) / sum(x^2))) |>
+  ggplot(aes(x = angle_deg, y = var_explained_1)) +
+  geom_line(linewidth = 1, color = "steelblue") +
+  geom_vline(xintercept = -45, linetype = "dashed", color = "firebrick") +
+  scale_y_continuous(labels = label_percent(accuracy = 1)) +
+  labs(
+    title = "Variance Captured by First Coordinate Across Planar Rotations",
+    x = "Rotation angle (degrees)",
+    y = "Variance explained by dimension 1"
+  ) +
+  theme_minimal()
+```
+
+###
+
+Principal Component Analysis replaces brute-force angle searches—which become computationally impossible across hundreds of dimensions—with singular value decomposition to solve for all orthogonal variance-maximizing directions at once.
+
+### Exercise 7
+
+Replace the code in that chunk so that after simulating and standardizing `x` (with random seed `1983` and column names `"twin_1"` and `"twin_2"`), it computes the principal components of `x` without re-centering and returns a two-row tibble reporting each component's loading on `twin_1`, loading on `twin_2`, standard deviation `sdev`, and proportion of variance `prop_var`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that after simulating and standardizing x (with random seed 1983 and column names \"twin_1\" and \"twin_2\"), it computes the principal components of x without re-centering and returns a two-row tibble reporting each component's loading on twin_1, loading on twin_2, standard deviation sdev, and proportion of variance prop_var. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-7-answer
+#| echo: true
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+raw_twins <- rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+)
+colnames(raw_twins) <- c("twin_1", "twin_2")
+x <- scale(raw_twins)
+pca_twins <- prcomp(x, center = FALSE)
+tibble(
+  component = c("PC1", "PC2"),
+  loading_twin_1 = pca_twins$rotation["twin_1", ],
+  loading_twin_2 = pca_twins$rotation["twin_2", ],
+  sdev = pca_twins$sdev,
+  prop_var = pca_twins$sdev^2 / sum(pca_twins$sdev^2)
+)
+```
+
+###
+
+Both `PC1` loadings equal `-0.707` ($-1/\sqrt{2}$), matching the `-45` degree rotation up to an arbitrary sign flip since $\|\mathbf{X}\mathbf{v}\| = \|-\mathbf{X}\mathbf{v}\|$, with `PC1` reaching `sdev = 1.40` (`98.5%` of variance) versus `sdev = 0.174` (`1.52%`) for `PC2`.
+
+### Exercise 8
+
+Update that chunk to verify the matrix projection and inverse-reconstruction formulas $\mathbf{Z} = \mathbf{X}\mathbf{V}$ and $\mathbf{X} = \mathbf{Z}\mathbf{V}^\top$ on `x` (with random seed `1983`): report `max_score_diff` between the PCA score matrix and $\mathbf{X}\mathbf{V}$, `max_full_recon_diff` between $\mathbf{X}$ and $\mathbf{Z}\mathbf{V}^\top$, and `rank1_rmse` for reconstructing $\mathbf{X}$ from `PC1` alone ($\mathbf{z}_1 \mathbf{v}_1^\top$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-8
+#| echo: false
+learnr2::question(
+  "Update that chunk to verify the matrix projection and inverse-reconstruction formulas Z = X V and X = Z V^T on x (with random seed 1983): report max_score_diff between the PCA score matrix and X V, max_full_recon_diff between X and Z V^T, and rank1_rmse for reconstructing X from PC1 alone. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-8-answer
+#| echo: true
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+x <- scale(rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+))
+pca_twins <- prcomp(x, center = FALSE)
+x_rank1 <- pca_twins$x[, 1, drop = FALSE] %*% t(pca_twins$rotation[, 1, drop = FALSE])
+tibble(
+  max_score_diff = max(abs(pca_twins$x - x %*% pca_twins$rotation)),
+  max_full_recon_diff = max(abs(x - pca_twins$x %*% t(pca_twins$rotation))),
+  rank1_rmse = sqrt(mean((x - x_rank1)^2))
+)
+```
+
+###
+
+Both $\mathbf{X}\mathbf{V}$ and $\mathbf{Z}\mathbf{V}^\top$ match to machine precision (`2.22e-16`), and reconstructing all `200` standardized twin heights from `PC1` alone incurs an entrywise RMSE of just `0.123` standard deviations.
+
+### Exercise 9
+
+Update that chunk so that across all `4,950` pairs of the 100 twin observations (with random seed `1983`), it compares two one-dimensional distance approximations against the exact two-dimensional Euclidean distances in `x`: using standardized `twin_1` alone versus using `PC1` alone. Report each approximation's Pearson correlation `r` and root mean squared error `rmse` relative to the two-dimensional distances. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-9
+#| echo: false
+learnr2::question(
+  "Update that chunk so that across all 4,950 pairs of the 100 twin observations (with random seed 1983), it compares two one-dimensional distance approximations against the exact two-dimensional Euclidean distances in x: using standardized twin_1 alone versus using PC1 alone. Report each approximation's Pearson correlation r and root mean squared error rmse relative to the two-dimensional distances. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-9-answer
+#| echo: true
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+x <- scale(rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+))
+pca_twins <- prcomp(x, center = FALSE)
+d_full <- as.vector(dist(x))
+tibble(
+  summary_1d = c("Standardized twin_1 only", "First principal component (PC1)"),
+  r = c(
+    cor(d_full, as.vector(dist(x[, 1]))),
+    cor(d_full, as.vector(dist(pca_twins$x[, 1])))
+  ),
+  rmse = c(
+    sqrt(mean((d_full - as.vector(dist(x[, 1])))^2)),
+    sqrt(mean((d_full - as.vector(dist(pca_twins$x[, 1])))^2))
+  )
+)
+```
+
+###
+
+Discarding the second twin's height systematically shrinks pairwise distances (`rmse = 0.619`), whereas `PC1` alone achieves $r = 0.999$ and cuts distance approximation RMSE nearly ninefold to `0.0720`.
+
+### Exercise 10
+
+Replace the table in that chunk with a scatterplot comparing the `4,950` pairwise distances computed from `PC1` alone (y-axis) against the full two-dimensional Euclidean distances in `x` (x-axis, with random seed `1983`), adding a dashed red `y = x` identity line. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-10
+#| echo: false
+learnr2::question(
+  "Replace the table in that chunk with a scatterplot comparing the 4,950 pairwise distances computed from PC1 alone (y-axis) against the full two-dimensional Euclidean distances in x (x-axis, with random seed 1983), adding a dashed red y = x identity line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-10-answer
+#| echo: true
+#| fig-alt: "A scatterplot of 4,950 pairwise distances shows 1D distances from PC1 on the y-axis tightly hugging a dashed red 45-degree identity line against full 2D Euclidean distances ranging from 0 to 5.5 on the x-axis. Every point lies on or fractionally below the y = x line, visually confirming high accuracy across both within-group and between-group pairs."
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+x <- scale(rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+))
+pca_twins <- prcomp(x, center = FALSE)
+tibble(
+  dist_2d = as.vector(dist(x)),
+  dist_pc1 = as.vector(dist(pca_twins$x[, 1]))
+) |>
+  ggplot(aes(x = dist_2d, y = dist_pc1)) +
+  geom_point(alpha = 0.2, size = 1, color = "steelblue4") +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "firebrick", linewidth = 0.8) +
+  labs(
+    title = "One-Dimensional PC1 Distances Approximate Full 2D Distances",
+    x = "Full 2D Euclidean distance",
+    y = "1D distance using PC1 only"
+  ) +
+  theme_minimal()
+```
+
+###
+
+Every 1D distance sits on or slightly below $y = x$ because omitting `PC2` drops $(z_{h2} - z_{i2})^2 \ge 0$ from the squared Euclidean distance, and because `PC2` accounts for only `1.52%` of total variance that downward gap stays negligible.
+
+### Exercise 11
+
+Replace that plot with a polished, publication-ready three-panel faceted histogram comparing standardized `Twin 1`, standardized `Twin 2`, and `PC1` (oriented so positive scores correspond to taller twins) across the `50` `"Adult twins"` and `50` `"Child twins"` pairs simulated with random seed `1983`. Use bin width `0.4`, semi-transparent bars (`alpha = 0.75`), and informative title, subtitle, axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-11
+#| echo: false
+learnr2::question(
+  "Replace that plot with a polished, publication-ready three-panel faceted histogram comparing standardized Twin 1, standardized Twin 2, and PC1 (oriented so positive scores correspond to taller twins) across the 50 \"Adult twins\" and 50 \"Child twins\" pairs simulated with random seed 1983. Use bin width 0.4, semi-transparent bars (alpha = 0.75), and informative title, subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-11-answer
+#| echo: true
+#| fig-alt: "A three-panel faceted histogram compares standardized Twin 1, standardized Twin 2, and PC1 scores across 50 Child twins and 50 Adult twins. Standardized Twin 1 and Twin 2 span roughly -2 to +2 with narrower separation around zero, whereas PC1 stretches from roughly -3 to +3 and widens the gap separating the Child cluster on the left from the Adult cluster on the right."
+set.seed(1983)
+Sigma <- 3^2 * matrix(c(1, 0.9, 0.9, 1), 2, 2)
+raw_twins <- rbind(
+  mvrnorm(50, c(69, 69), Sigma),
+  mvrnorm(50, c(60, 60), Sigma)
+)
+x <- scale(raw_twins)
+pc1_taller <- -prcomp(x, center = FALSE)$x[, 1]
+tibble(
+  group = rep(c("Adult twins", "Child twins"), each = 50),
+  `Twin 1 (standardized)` = x[, 1],
+  `Twin 2 (standardized)` = x[, 2],
+  `PC1 (98.5% of variance)` = pc1_taller
+) |>
+  pivot_longer(-group, names_to = "coordinate", values_to = "value") |>
+  mutate(
+    coordinate = factor(
+      coordinate,
+      levels = c("Twin 1 (standardized)", "Twin 2 (standardized)", "PC1 (98.5% of variance)")
+    )
+  ) |>
+  ggplot(aes(x = value, fill = group)) +
+  geom_histogram(binwidth = 0.4, position = "identity", alpha = 0.75, color = "white") +
+  facet_wrap(~coordinate, nrow = 1) +
+  scale_fill_manual(values = c("Adult twins" = "#1b7837", "Child twins" = "#762a83")) +
+  labs(
+    title = "First Principal Component Sharpens Group Separation Over Single Features",
+    subtitle = "Combining both standardized twin heights expands spread (SD = 1.40 vs. 1.00) while averaging out noise",
+    x = "Coordinate value (standard units)",
+    y = "Number of twin pairs",
+    fill = "Group",
+    caption = "Source: Simulated twin heights (n = 100 pairs, seed = 1983) following Irizarry, Chapter 23."
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top")
+```
+
+###
+
+Because `PC1` sums the two correlated standardized heights divided by $\sqrt{2}$, it expands the overall standard deviation from `1.00` to `1.40` while averaging out within-pair variation, revealing the adult-versus-child bimodality more cleanly than either single height column.
+
+### Exercise 12
+
+Commit your changes to `analysis.qmd` and push to GitHub with a descriptive commit message:
+
+```default
+Complete orthogonal rotations and PCA twin-height analysis
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: orthogonal-rotations-and-principal-components-12
+#| echo: false
+learnr2::question(
+  "Commit your changes to analysis.qmd and push to GitHub with a descriptive commit message: Complete orthogonal rotations and PCA twin-height analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a1b2c3d Complete orthogonal rotations and PCA twin-height analysis
+e4f5g6h Load packages and configure YAML header
+i7j8k9l Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Orthogonal transformations guarantee that no distance information is distorted before truncating low-variance coordinates, making PCA ready to scale from two twin measurements up to hundreds of predictors.
+
+## High-Dimensional PCA in Practice
+
+In real datasets with four botanical measurements (`iris`) or 500 microarray gene-expression predictors (`tissue_gene_expression`), strongly correlated features allow a handful of principal components to approximate full high-dimensional distances while exposing both biological clusters and technical measurement biases.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that extracts the four numeric measurements of `iris` (`Sepal.Length`, `Sepal.Width`, `Petal.Length`, and `Petal.Width` across 150 flowers) and returns a tidy six-row summary of all unique feature pairs and their Pearson correlations `r` sorted from largest absolute correlation to smallest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that extracts the four numeric measurements of iris (Sepal.Length, Sepal.Width, Petal.Length, and Petal.Width across 150 flowers) and returns a tidy six-row summary of all unique feature pairs and their Pearson correlations r sorted from largest absolute correlation to smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-1-answer
+#| echo: true
+x_iris <- as.matrix(iris[, 1:4])
+as_tibble(cor(x_iris), rownames = "var_1") |>
+  pivot_longer(-var_1, names_to = "var_2", values_to = "r") |>
+  filter(var_1 < var_2) |>
+  arrange(desc(abs(r)))
+```
+
+###
+
+Three of the four `iris` measurements—`Petal.Length`, `Petal.Width`, and `Sepal.Length`—correlate strongly with one another ($r = 0.963$, `0.872`, and `0.818`), indicating that four dimensions contain substantial redundancy.
+
+### Exercise 2
+
+Replace the code in that chunk so that it runs centered principal component analysis on the four numeric columns of `iris` and returns a four-row tibble of `PC1` through `PC4` showing each component's standard deviation `sdev`, proportion of variance `prop_var`, cumulative proportion `cum_var`, and loadings on `Petal.Length` and `Sepal.Width`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it runs centered principal component analysis on the four numeric columns of iris and returns a four-row tibble of PC1 through PC4 showing each component's standard deviation sdev, proportion of variance prop_var, cumulative proportion cum_var, and loadings on Petal.Length and Sepal.Width. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-2-answer
+#| echo: true
+pca_iris <- prcomp(as.matrix(iris[, 1:4]))
+var_prop <- pca_iris$sdev^2 / sum(pca_iris$sdev^2)
+tibble(
+  pc = colnames(pca_iris$rotation),
+  sdev = pca_iris$sdev,
+  prop_var = var_prop,
+  cum_var = cumsum(var_prop),
+  petal_length_loading = pca_iris$rotation["Petal.Length", ],
+  sepal_width_loading = pca_iris$rotation["Sepal.Width", ]
+)
+```
+
+###
+
+`PC1` alone captures `92.5%` of variance (weighted heavily on `Petal.Length` at `0.857` and slightly negatively on `Sepal.Width` at `-0.0845`), and adding `PC2` (`5.31%` of variance, weighted at `-0.730` on `Sepal.Width`) brings cumulative variance explained to `97.8%`.
+
+### Exercise 3
+
+Update that chunk to compare pairwise Euclidean distances across all `11,175` pairs of the 150 `iris` flowers when using `PC1` alone versus `PC1` and `PC2` together against the exact four-dimensional distances, reporting Pearson correlation `r` and root mean squared error `rmse` for each low-dimensional approximation. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-3
+#| echo: false
+learnr2::question(
+  "Update that chunk to compare pairwise Euclidean distances across all 11,175 pairs of the 150 iris flowers when using PC1 alone versus PC1 and PC2 together against the exact four-dimensional distances, reporting Pearson correlation r and root mean squared error rmse for each low-dimensional approximation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-3-answer
+#| echo: true
+x_iris <- as.matrix(iris[, 1:4])
+pca_iris <- prcomp(x_iris)
+d_4d <- as.vector(dist(x_iris))
+tibble(
+  approximation = c("1D (PC1 only)", "2D (PC1 and PC2)"),
+  r = c(
+    cor(d_4d, as.vector(dist(pca_iris$x[, 1]))),
+    cor(d_4d, as.vector(dist(pca_iris$x[, 1:2])))
+  ),
+  rmse = c(
+    sqrt(mean((d_4d - as.vector(dist(pca_iris$x[, 1])))^2)),
+    sqrt(mean((d_4d - as.vector(dist(pca_iris$x[, 1:2])))^2))
+  )
+)
+```
+
+###
+
+Retaining `PC1` and `PC2` reproduces all `11,175` four-dimensional flower distances with $r = 0.998$ and an RMSE of just `0.126` centimeters, confirming that a two-dimensional scatterplot faithfully reflects the four-dimensional geometry.
+
+### Exercise 4
+
+Replace that table with a scatterplot of `PC2` versus `PC1` for `iris` colored by `Species`, using a fixed 1:1 aspect ratio so visual distances between points match Euclidean distances in the two-component plane. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-4
+#| echo: false
+learnr2::question(
+  "Replace that table with a scatterplot of PC2 versus PC1 for iris colored by Species, using a fixed 1:1 aspect ratio so visual distances between points match Euclidean distances in the two-component plane. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-4-answer
+#| echo: true
+#| fig-alt: "A scatterplot of PC2 versus PC1 with equal 1:1 coordinate scaling displays 150 iris flowers colored by species. Setosa forms an isolated cluster on the far left around PC1 = -2.6, while versicolor (near PC1 = 0.5) and virginica (near PC1 = 2.1) form two distinct elongated bands extending rightward."
+pca_iris <- prcomp(as.matrix(iris[, 1:4]))
+as_tibble(pca_iris$x[, 1:2]) |>
+  mutate(Species = iris$Species) |>
+  ggplot(aes(x = PC1, y = PC2, color = Species)) +
+  geom_point(size = 2.5, alpha = 0.85) +
+  coord_fixed(ratio = 1) +
+  labs(
+    title = "First Two Principal Components of Iris Botanical Measurements",
+    x = "PC1 (92.5% of variance)",
+    y = "PC2 (5.3% of variance)"
+  ) +
+  theme_minimal()
+```
+
+###
+
+With equal 1:1 coordinate scaling, `setosa` stands completely isolated near `PC1 = -2.6`, while `versicolor` and `virginica` separate cleanly along `PC1` with only a handful of boundary flowers touching.
+
+### Exercise 5
+
+Turn to the chapter's 500-gene microarray case study `tissue_gene_expression` from **dslabs**. Replace the code in that chunk so that it counts samples per tissue in `tissue_gene_expression$y` sorted from largest count to smallest, along with a column `n_genes` recording the number of gene predictors in `tissue_gene_expression$x`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-5
+#| echo: false
+learnr2::question(
+  "Turn to the chapter's 500-gene microarray case study tissue_gene_expression from dslabs. Replace the code in that chunk so that it counts samples per tissue in tissue_gene_expression$y sorted from largest count to smallest, along with a column n_genes recording the number of gene predictors in tissue_gene_expression$x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-5-answer
+#| echo: true
+tibble(tissue = tissue_gene_expression$y) |>
+  count(tissue, name = "n_samples", sort = TRUE) |>
+  mutate(n_genes = ncol(tissue_gene_expression$x))
+```
+
+###
+
+Exploring `500` gene predictors across `189` samples (`kidney = 39` and `cerebellum = 38` down to `placenta = 6`) via pairwise scatterplots would require $\binom{500}{2} = 124,750$ plots, making dimension reduction indispensable.
+
+### Exercise 6
+
+Replace the code in that chunk so that it runs principal component analysis on `tissue_gene_expression$x`, computes each observation's average expression across all `500` genes (`sample_avg`), and returns a summary row with `n_samples`, the variance proportions `prop_pc1`, `prop_pc2`, and `cum_pc1_pc2`, and the Pearson correlation `cor_avg_pc1` between `sample_avg` and `PC1`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it runs principal component analysis on tissue_gene_expression$x, computes each observation's average expression across all 500 genes (sample_avg), and returns a summary row with n_samples, the variance proportions prop_pc1, prop_pc2, and cum_pc1_pc2, and the Pearson correlation cor_avg_pc1 between sample_avg and PC1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-6-answer
+#| echo: true
+pca_tge <- prcomp(tissue_gene_expression$x)
+var_tge <- pca_tge$sdev^2 / sum(pca_tge$sdev^2)
+sample_avg <- rowMeans(tissue_gene_expression$x)
+tibble(
+  n_samples = nrow(tissue_gene_expression$x),
+  prop_pc1 = var_tge[1],
+  prop_pc2 = var_tge[2],
+  cum_pc1_pc2 = sum(var_tge[1:2]),
+  cor_avg_pc1 = cor(sample_avg, pca_tge$x[, 1])
+)
+```
+
+###
+
+Across `500` genes, `PC1` (`33.6%`) and `PC2` (`13.8%`) capture `47.4%` of total variance, yet `PC1` correlates strongly ($r = 0.597$) with each observation's 500-gene average, signaling potential microarray-wide technical bias.
+
+### Exercise 7
+
+Replace that summary with a scatterplot of `PC1` (y-axis) against each observation's 500-gene average `sample_avg` (x-axis) colored by `tissue` to inspect how array-wide baseline shifts associate with `PC1` within and across tissues. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-7
+#| echo: false
+learnr2::question(
+  "Replace that summary with a scatterplot of PC1 (y-axis) against each observation's 500-gene average sample_avg (x-axis) colored by tissue to inspect how array-wide baseline shifts associate with PC1 within and across tissues. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-7-answer
+#| echo: true
+#| fig-alt: "A scatterplot of PC1 scores against each sample's 500-gene average across 189 microarray observations colored by 7 tissues shows positive slopes both overall (correlation 0.597) and within individual tissue clusters. Cerebellum and hippocampus sit near PC1 = -11 while liver sits near PC1 = +12, with higher-average arrays shifted upward within every tissue."
+pca_tge <- prcomp(tissue_gene_expression$x)
+tibble(
+  tissue = tissue_gene_expression$y,
+  sample_avg = rowMeans(tissue_gene_expression$x),
+  PC1 = pca_tge$x[, 1]
+) |>
+  ggplot(aes(x = sample_avg, y = PC1, color = tissue)) +
+  geom_point(size = 2.2, alpha = 0.85) +
+  labs(
+    title = "First Principal Component Tracks Sample-Wide Mean Expression",
+    x = "Observation average across all 500 genes",
+    y = "PC1 score",
+    color = "Tissue"
+  ) +
+  theme_minimal()
+```
+
+###
+
+Because each sample is measured on its own microarray device after a separate experimental procedure, sample-wide baseline shifts push all `500` predictors up or down together and create positive within-tissue slopes along `PC1`.
+
+### Exercise 8
+
+Remove each observation's baseline shift by subtracting every row's 500-gene average from `tissue_gene_expression$x` before running principal component analysis. Replace the code in that chunk so that it summarizes by `tissue` the sample count `n` and the median scores on row-centered `PC1`, `PC2`, and `PC3`, ordered by `median_pc1`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-8
+#| echo: false
+learnr2::question(
+  "Remove each observation's baseline shift by subtracting every row's 500-gene average from tissue_gene_expression$x before running principal component analysis. Replace the code in that chunk so that it summarizes by tissue the sample count n and the median scores on row-centered PC1, PC2, and PC3, ordered by median_pc1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-8-answer
+#| echo: true
+x_rc <- sweep(tissue_gene_expression$x, 1, rowMeans(tissue_gene_expression$x))
+pca_rc <- prcomp(x_rc)
+as_tibble(pca_rc$x[, 1:3]) |>
+  mutate(tissue = tissue_gene_expression$y) |>
+  summarize(
+    n = n(),
+    median_pc1 = median(PC1),
+    median_pc2 = median(PC2),
+    median_pc3 = median(PC3),
+    .by = tissue
+  ) |>
+  arrange(median_pc1)
+```
+
+###
+
+After row-centering, `PC1` separates neural tissues (`cerebellum` median `-11.9` and `hippocampus` `-11.2`) from `liver` (`12.5`), `PC2` separates `liver` (`-11.2`) from `endometrium` (`6.32`) and `colon` (`6.22`), and `PC3` splits `colon` (`-6.31`) from `kidney` (`6.70`) and `cerebellum` (`-2.11`) from `hippocampus` (`2.60`).
+
+### Exercise 9
+
+Replace the code in that chunk so that it computes the standard deviation `sdev`, proportion of variance explained `prop_var`, and cumulative variance explained `cum_var` for the first `10` principal components of row-centered `tissue_gene_expression$x`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes the standard deviation sdev, proportion of variance explained prop_var, and cumulative variance explained cum_var for the first 10 principal components of row-centered tissue_gene_expression$x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-9-answer
+#| echo: true
+x_rc <- sweep(tissue_gene_expression$x, 1, rowMeans(tissue_gene_expression$x))
+pca_rc <- prcomp(x_rc)
+var_rc <- pca_rc$sdev^2 / sum(pca_rc$sdev^2)
+tibble(
+  pc = 1:10,
+  sdev = pca_rc$sdev[1:10],
+  prop_var = var_rc[1:10],
+  cum_var = cumsum(var_rc)[1:10]
+)
+```
+
+###
+
+Compressing `500` row-centered genes into `7` principal components retains `76.4%` of total variance, and the first `10` components capture `81.6%`—achieving a 50-fold dimension reduction while keeping over four-fifths of all variation.
+
+### Exercise 10
+
+Evaluate how accurately low-dimensional principal components preserve biological neighborhood structure in row-centered `tissue_gene_expression$x`: update that chunk to find each of the `189` samples' closest Euclidean neighbor using `2` PCs, `5` PCs, `10` PCs, and all `500` row-centered genes, reporting the proportion `same_tissue_nn` whose nearest neighbor belongs to the exact same `tissue`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-10
+#| echo: false
+learnr2::question(
+  "Evaluate how accurately low-dimensional principal components preserve biological neighborhood structure in row-centered tissue_gene_expression$x: update that chunk to find each of the 189 samples' closest Euclidean neighbor using 2 PCs, 5 PCs, 10 PCs, and all 500 row-centered genes, reporting the proportion same_tissue_nn whose nearest neighbor belongs to the exact same tissue. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-10-answer
+#| echo: true
+x_rc <- sweep(tissue_gene_expression$x, 1, rowMeans(tissue_gene_expression$x))
+pca_rc <- prcomp(x_rc)
+nn_match <- function(mat, labels) {
+  dmat <- as.matrix(dist(mat))
+  diag(dmat) <- Inf
+  mean(labels[apply(dmat, 1, which.min)] == labels)
+}
+tibble(
+  representation = c("First 2 PCs", "First 5 PCs", "First 10 PCs", "All 500 row-centered genes"),
+  n_dimensions = c(2, 5, 10, 500),
+  same_tissue_nn = c(
+    nn_match(pca_rc$x[, 1:2], tissue_gene_expression$y),
+    nn_match(pca_rc$x[, 1:5], tissue_gene_expression$y),
+    nn_match(pca_rc$x[, 1:10], tissue_gene_expression$y),
+    nn_match(x_rc, tissue_gene_expression$y)
+  )
+)
+```
+
+###
+
+Two principal components place `75.7%` of samples next to a same-tissue neighbor, and by `5` principal components (`68.8%` of total variance, or just `1%` of the original `500` dimensions) `100%` of all `189` samples match the exact nearest-neighbor tissue concordance of the full 500-gene matrix.
+
+### Exercise 11
+
+Replace that table with a polished, publication-ready scatterplot of row-centered `PC2` versus `PC1` for all `189` samples in `tissue_gene_expression`, mapping `tissue` to both color and point shape so all seven human tissues are clearly distinguishable. Include exact variance percentages in the axis labels along with a clear title, subtitle, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-11
+#| echo: false
+learnr2::question(
+  "Replace that table with a polished, publication-ready scatterplot of row-centered PC2 versus PC1 for all 189 samples in tissue_gene_expression, mapping tissue to both color and point shape so all seven human tissues are clearly distinguishable. Include exact variance percentages in the axis labels along with a clear title, subtitle, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: high-dimensional-pca-in-practice-11-answer
+#| echo: true
+#| fig-alt: "A scatterplot of row-centered PC2 (13.8% of variance) versus PC1 (33.6% of variance) displays 189 human gene-expression samples across 7 tissues using distinct colors and shapes. Brain tissues (cerebellum and hippocampus) cluster tightly on the left near PC1 = -11.5, liver forms an isolated cluster in the lower right near PC1 = 12.5 and PC2 = -11.2, placenta clusters near PC1 = 4.4 and PC2 = 2.6, and colon, endometrium, and kidney occupy the upper-right quadrant."
+x_rc <- sweep(tissue_gene_expression$x, 1, rowMeans(tissue_gene_expression$x))
+pca_rc <- prcomp(x_rc)
+as_tibble(pca_rc$x[, 1:2]) |>
+  mutate(tissue = tissue_gene_expression$y) |>
+  ggplot(aes(x = PC1, y = PC2, color = tissue, shape = tissue)) +
+  geom_point(size = 2.7, alpha = 0.88) +
+  scale_color_brewer(palette = "Dark2") +
+  scale_shape_manual(values = c(16, 17, 15, 18, 3, 7, 8)) +
+  labs(
+    title = "Principal Components Separate Human Tissues from 500 Gene Predictors",
+    subtitle = "First two row-centered PCs capture 47.4% of total variance across 189 microarray samples",
+    x = "PC1 (33.6% of variance)",
+    y = "PC2 (13.8% of variance)",
+    color = "Tissue",
+    shape = "Tissue",
+    caption = "Source: dslabs::tissue_gene_expression (189 samples, 500 genes), row-centered per observation."
+  ) +
+  theme_minimal()
+```
+
+###
+
+Projecting `500` row-centered genes onto `PC1` and `PC2` (`47.4%` of total variance) cleanly isolates neural tissues on the left and `liver` in the lower right, leaving `PC3` through `PC5` to separate the overlapping upper-right tissues (`colon`, `endometrium`, and `kidney`) without needing 124,750 pairwise gene plots.
+
+### Exercise 12
+
+Commit your changes to `analysis.qmd` and push to GitHub with a descriptive commit message:
+
+```default
+Complete high-dimensional PCA analysis of iris and tissue gene expression
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: high-dimensional-pca-in-practice-12
+#| echo: false
+learnr2::question(
+  "Commit your changes to analysis.qmd and push to GitHub with a descriptive commit message: Complete high-dimensional PCA analysis of iris and tissue gene expression In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+d4e5f6g Complete high-dimensional PCA analysis of iris and tissue gene expression
+a1b2c3d Complete orthogonal rotations and PCA twin-height analysis
+e4f5g6h Load packages and configure YAML header
+```
+
+###
+
+Testing whether top principal components correlate with technical summaries such as per-sample averages or batch indicators is an essential quality-control habit whenever PCA is applied to high-throughput measurements.
+
+## Summary
+
+This tutorial covered [Chapter 23: Dimension Reduction](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/dimension-reduction.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how planar rotations and general orthogonal transformations preserve Euclidean distances and total sum of squares, how Principal Component Analysis finds orthogonal directions that concentrate variance into the first few components, and how PCA compresses correlated botanical and 500-gene expression measurements while exposing technical sample biases.
+
+For deeper mathematical and practical treatments of Principal Component Analysis, singular value decomposition, and unsupervised learning in high dimensions, see Chapter 12 (*Unsupervised Learning*) of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani, as well as Chapter 7 (*Multivariate Analysis*) of [*Modern Statistics for Modern Biology*](https://www.huber.embl.de/msmb/) by Susan Holmes and Wolfgang Huber.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/dimension-reduction/blob/main/analysis.qmd`.
+
+###
+
+Committing a reproducible Quarto script ensures that every preprocessing decision—such as standardizing columns versus centering sample rows before PCA—is transparent and auditable.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/dimension-reduction/`.
+
+###
+
+Principal Component Analysis laid the foundation for modern high-dimensional data exploration and directly connects to singular value decomposition, regularization, and latent factor models in the chapters ahead.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "dimension-reduction")
+```
