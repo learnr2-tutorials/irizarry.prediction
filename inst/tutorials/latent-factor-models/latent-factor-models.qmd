@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 25: Latent Factor Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/latent-factor-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how matrix factorization decomposes correlated residuals into low-dimensional user and item traits, how principal component analysis and the singular value decomposition recover orthogonal latent factors, and how regularized alternating least squares predicts ratings in sparse MovieLens data.
+This tutorial covers [Chapter 25: Latent Factor Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/latent-factor-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how matrix factorization explains correlated ratings with a few hidden factors, how PCA and the SVD find those factors, and how a regularized model predicts sparse MovieLens ratings. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -70,7 +70,7 @@ analysis_files
 
 ###
 
-Additive user-and-movie models $Y_{ij} = \mu + \alpha_i + \beta_j + \varepsilon_{ij}$ treat all films as independent once overall popularity is removed, missing the hidden genre and actor affinities that latent factor models capture through low-rank products $\mathbf{P}\mathbf{Q}^\top$.
+An additive model of users and movies treats films as unrelated once overall popularity is removed. Latent factor models capture the hidden genre and actor affinities that it misses.
 
 ### Exercise 2
 
@@ -101,15 +101,15 @@ library(scales)
 
 ###
 
-Loading **MASS** before **tidyverse** gives us multivariate normal simulation for synthetic factor benchmarks while keeping **dplyr**'s column-selection verbs unmasked alongside **dslabs**'s `movielens` dataset and recommender solver.
+Loading **MASS** before the **tidyverse** keeps **MASS** from masking **dplyr**'s column selection. **MASS** simulates multivariate normal data, and **dslabs** supplies `movielens` and a recommender model.
 
 ## Matrix Factorization, PCA, and SVD
 
-When observed variables share hidden structure, an $I \times J$ residual matrix $\mathbf{Y}$ can be approximated by multiplying an $I \times K$ score matrix $\mathbf{P}$ and a $J \times K$ loading matrix $\mathbf{Q}$ so that $\mathbf{Y} \approx \mathbf{P}\mathbf{Q}^\top$. This section builds one- and two-factor models on the chapter's six-movie example, links matrix factorization to uncentered PCA and the Singular Value Decomposition, and extracts three academic factors from 24 student course grades.
+When ratings share hidden structure, a matrix of residuals can be approximated by the product of a small matrix of user scores and a small matrix of movie loadings. This section builds such models for six movies, links them to PCA and the SVD, and applies them to 24 course grades.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that simulates the chapter's $120 \times 6$ rating-residual matrix `y` with random seed `1987` for `"Godfather"`, `"Godfather 2"`, `"Goodfellas"`, `"Scent of a Woman"`, `"You've Got Mail"`, and `"Sleepless in Seattle"`. Construct the $6 \times 2$ true movie matrix `q_true` with columns `(1, 1, 1, -1, -1, -1)` and `(1, 1, -1, 1, -1, -1)`, construct the $120 \times 2$ user matrix `p_true` whose first column repeats `(-1, 0, 1)` in blocks of `(30, 60, 30)` multiplied by $\sqrt{2}$ and whose second column repeats `(-1, 1, 0, 1, 0, -1)` in blocks of `(10, 20, 30, 20, 10, 30)` divided by $\sqrt{2}$, add independent normal noise with mean `0` and standard deviation `0.5`, and print the pairwise correlation matrix of `y` rounded to two decimal places. Render.
+Add a chunk that simulates, with seed 1987, the chapter's matrix `y` of rating residuals for 120 users and six movies, built from two hidden factors plus noise with standard deviation 0.5. Show the correlations between the movies. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: matrix-factorization-pca-and-svd-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that simulates the chapter's 120 x 6 rating-residual matrix y with random seed 1987 for \"Godfather\", \"Godfather 2\", \"Goodfellas\", \"Scent of a Woman\", \"You've Got Mail\", and \"Sleepless in Seattle\". Construct the 6 x 2 true movie matrix q_true with columns (1, 1, 1, -1, -1, -1) and (1, 1, -1, 1, -1, -1), construct the 120 x 2 user matrix p_true whose first column repeats (-1, 0, 1) in blocks of (30, 60, 30) multiplied by the square root of 2 and whose second column repeats (-1, 1, 0, 1, 0, -1) in blocks of (10, 20, 30, 20, 10, 30) divided by the square root of 2, add independent normal noise with mean 0 and standard deviation 0.5, and print the pairwise correlation matrix of y rounded to two decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that simulates, with seed 1987, the chapter's matrix y of rating residuals for 120 users and six movies, built from two hidden factors plus noise with standard deviation 0.5. Show the correlations between the movies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -147,13 +147,15 @@ y <- p_true %*% t(q_true) + matrix(rnorm(nrow(p_true) * nrow(q_true), 0, 0.5), n
 round(cor(y), 2)
 ```
 
+The rest of this section uses this object. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Ratings correlate strongly within genres—`0.67` between *Godfather* and *Godfather 2* and `0.76` between *You've Got Mail* and *Sleepless in Seattle*—while correlating negatively across genres (`-0.72` to `-0.74` between the *Godfather* films and *Sleepless in Seattle*).
+Ratings correlate strongly within a genre, such as 0.67 between the two Godfather films. They correlate negatively across genres, near -0.72 between the Godfather films and Sleepless in Seattle.
 
 ### Exercise 2
 
-Keeping `y` in that chunk, define a single known genre factor `q1` with entries `(1, 1, 1, -1, -1, -1)` contrasting mob films against romance dramas, estimate each user's least-squares preference `p1` without an intercept via $\mathbf{y}\mathbf{q}_1 / (\mathbf{q}_1^\top \mathbf{q}_1)$, and summarize `min_p1`, `median_p1`, `max_p1`, `sd_p1`, raw root mean squared magnitude `rmse_0`, and one-factor residual root mean squared error `rmse_1`. Render.
+Keep the code that builds `y`, and add a one-factor model that contrasts the three mob films with the other three. Estimate each user's score on that factor, and compare the root mean squared error before and after. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -161,7 +163,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: matrix-factorization-pca-and-svd-2
 #| echo: false
 learnr2::question(
-  "Keeping y in that chunk, define a single known genre factor q1 with entries (1, 1, 1, -1, -1, -1) contrasting mob films against romance dramas, estimate each user's least-squares preference p1 without an intercept, and summarize min_p1, median_p1, max_p1, sd_p1, raw root mean squared magnitude rmse_0, and one-factor residual root mean squared error rmse_1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the code that builds y, and add a one-factor model that contrasts the three mob films with the other three. Estimate each user's score on that factor, and compare the root mean squared error before and after. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -188,11 +190,11 @@ tibble(
 
 ###
 
-Solving the normal equations $(\mathbf{q}_1^\top \mathbf{q}_1)^{-1}\mathbf{q}_1^\top \mathbf{y}_i$ in one matrix multiplication produces identical slopes to running 120 separate no-intercept regressions, spanning user genre scores from `-1.88` to `1.52` and cutting root mean squared error from `1.16` to `0.698`.
+Estimating all 120 user scores takes one matrix multiplication, which gives the same slopes as 120 separate regressions. The single factor cuts the root mean squared error from 1.16 to 0.698.
 
 ### Exercise 3
 
-Update that chunk to print the pairwise correlation matrix of the one-factor residuals `res1` rounded to two decimal places so we can inspect what structure remains after removing the mob-versus-romance factor. Render.
+Keep the model, and replace its summary with the correlations between movies in the residuals of the one-factor model. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -200,7 +202,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: matrix-factorization-pca-and-svd-3
 #| echo: false
 learnr2::question(
-  "Update that chunk to print the pairwise correlation matrix of the one-factor residuals res1 rounded to two decimal places so we can inspect what structure remains after removing the mob-versus-romance factor. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the model, and replace its summary with the correlations between movies in the residuals of the one-factor model. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -216,11 +218,11 @@ round(cor(res1), 2)
 
 ###
 
-Substantial correlation remains in `res1`: *Scent of a Woman* now correlates positively with *Godfather* (`0.56`) and *Godfather 2* (`0.59`)—all three star Al Pacino—while correlating negatively with non-Pacino films like *Goodfellas* (`-0.67`) and *Sleepless in Seattle* (`-0.66`).
+Structure remains. Scent of a Woman now correlates positively with both Godfather films, at 0.56 and 0.59, and all three star Al Pacino.
 
 ### Exercise 4
 
-Update that chunk to add a second column `(1, 1, -1, 1, -1, -1)` for Al Pacino films in `q2`, estimate the $120 \times 2$ user preference matrix `p2` via the two-column least-squares projection $\mathbf{Y}\mathbf{Q}_2(\mathbf{Q}_2^\top \mathbf{Q}_2)^{-1}$, and build a three-row table comparing zero, one, and two factors by total `parameters`, residual `rmse`, and residual correlation between `"Godfather"` and `"Goodfellas"`. Render.
+Add a second factor for the Al Pacino films. Compare models with zero, one, and two factors by number of parameters, root mean squared error, and the residual correlation between Godfather and Goodfellas. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -228,7 +230,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: matrix-factorization-pca-and-svd-4
 #| echo: false
 learnr2::question(
-  "Update that chunk to add a second column (1, 1, -1, 1, -1, -1) for Al Pacino films in q2, estimate the 120 x 2 user preference matrix p2 via the two-column least-squares projection, and build a three-row table comparing zero, one, and two factors by total parameters, residual rmse, and residual correlation between \"Godfather\" and \"Goodfellas\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a second factor for the Al Pacino films. Compare models with zero, one, and two factors by number of parameters, root mean squared error, and the residual correlation between Godfather and Goodfellas. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -260,11 +262,11 @@ tibble(
 
 ###
 
-Compressing the `720` entries of `y` into `120 * 2 + 6 * 2 = 252` parameters drops residual RMSE to `0.416` (matching the `0.50` noise standard deviation shrunk by $6 - 2 = 4$ residual degrees of freedom per user) and drives the residual correlation between *Godfather* and *Goodfellas* from `0.556` down to `0.008`.
+Two factors cut the error to 0.416 and leave almost no correlation between the residuals of Godfather and Goodfellas, 0.008.
 
 ### Exercise 5
 
-In real applications we do not know $\mathbf{Q}$ in advance. Replace the model-comparison output in that chunk so that it runs uncentered principal component analysis on `y` and prints both a six-row variance-explained summary (`pc`, `sdev`, `prop_var`, `cum_var`) and a six-row table of `PC1` and `PC2` rotation loadings for each `movie`. Render.
+In real data the factors are unknown. Replace the comparison with a principal component analysis of `y`, without centering, showing the variance each component explains and the loadings of the first two components. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -272,7 +274,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: matrix-factorization-pca-and-svd-5
 #| echo: false
 learnr2::question(
-  "In real applications we do not know Q in advance. Replace the model-comparison output in that chunk so that it runs uncentered principal component analysis on y and prints both a six-row variance-explained summary (pc, sdev, prop_var, cum_var) and a six-row table of PC1 and PC2 rotation loadings for each movie. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In real data the factors are unknown. Replace the comparison with a principal component analysis of y, without centering, showing the variance each component explains and the loadings of the first two components. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -298,11 +300,11 @@ as_tibble(pca$rotation[, 1:2], rownames = "movie")
 
 ###
 
-Without any genre labels, uncentered PCA discovers `87.3%` of total variance in two orthogonal components (`69.4%` in `PC1` and `17.9%` in `PC2`): `PC1` assigns positive weights (`0.261` to `0.581`) to all three mob films and negative weights (`-0.294` to `-0.570`) to the others, while `PC2` assigns positive weights (`0.354` to `0.437`) exclusively to the three Al Pacino films.
+Without any genre labels, the first two components explain 87.3% of the variance. The first separates the mob films from the others, and the second picks out the three Al Pacino films.
 
 ### Exercise 6
 
-Update that chunk to compute the Singular Value Decomposition $\mathbf{Y} = \mathbf{U}\mathbf{D}\mathbf{V}^\top$ of `y` and return a one-row check table showing `tss_y`, `tss_svd` (sum of squared singular values), and the maximum absolute discrepancies between uncentered `pca` and SVD across right singular vectors (`max_diff_v`), variances (`max_diff_var` comparing `pca$sdev^2` to $d_k^2 / (N - 1)$), and component scores (`max_diff_scores` comparing `pca$x` to $\mathbf{U}\mathbf{D}$ up to column sign). Render.
+Add the singular value decomposition of `y`, and check that it matches the principal component analysis: the same total sum of squares, loadings, variances, and scores. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -310,7 +312,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: matrix-factorization-pca-and-svd-6
 #| echo: false
 learnr2::question(
-  "Update that chunk to compute the Singular Value Decomposition Y = U D V^T of y and return a one-row check table showing tss_y, tss_svd (sum of squared singular values), and the maximum absolute discrepancies between uncentered pca and SVD across right singular vectors (max_diff_v), variances (max_diff_var), and component scores (max_diff_scores up to column sign). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add the singular value decomposition of y, and check that it matches the principal component analysis: the same total sum of squares, loadings, variances, and scores. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -334,19 +336,44 @@ tibble(
 
 ###
 
-Both `sum(y^2)` and `sum(s_y$d^2)` equal `967.0`, and every discrepancy between uncentered PCA and SVD sits at floating-point machine precision (`0` to `7.55e-15`), confirming that $\mathbf{V}$ holds the principal component rotations while $\mathbf{U}\mathbf{D}$ holds the principal component scores.
+The PCA and the SVD agree to machine precision. The SVD's right singular vectors are the principal component loadings, and U times D gives the principal component scores.
 
 ### Exercise 7
 
-Now turn to Chapter 25's 24-course student-grades benchmark. Replace the code in that chunk so that with random seed `1987` it simulates `n = 100` students across `k = 8` courses in each of `"Math"`, `"Science"`, and `"Arts"` (`24` columns total): draw `100` three-dimensional subject means from a zero-mean multivariate normal with covariance `64` on the diagonal, `64 * 0.85` between Math and Science, and `64 * 0.50` with Arts, sort rows by each student's three-subject average, expand each subject across `8` courses via a Kronecker product, and add independent normal exam noise with mean `0` and standard deviation `3` to form `grades`. Summarize all `276` off-diagonal course pairs by subject-pair group (`n_pairs`, `mean_cor`, `min_cor`, and `max_cor`). Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, how is the singular value decomposition related to principal component analysis?
 
 ```{r}
 #| label: matrix-factorization-pca-and-svd-7
 #| echo: false
 learnr2::question(
-  "Now turn to Chapter 25's 24-course student-grades benchmark. Replace the code in that chunk so that with random seed 1987 it simulates n = 100 students across k = 8 courses in each of \"Math\", \"Science\", and \"Arts\" (24 columns total): draw 100 three-dimensional subject means from a zero-mean multivariate normal with covariance 64 on the diagonal, 64 * 0.85 between Math and Science, and 64 * 0.50 with Arts, sort rows by each student's three-subject average, expand each subject across 8 courses via a Kronecker product, and add independent normal exam noise with mean 0 and standard deviation 3 to form grades. Summarize all 276 off-diagonal course pairs by subject-pair group (n_pairs, mean_cor, min_cor, and max_cor). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, how is the singular value decomposition related to principal component analysis?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+They give the same answer. The SVD's right singular vectors are the principal component loadings, and U times D gives the principal component scores.
+
+###
+
+Both order their components from most to least variance explained. That is why the first columns of each match.
+
+### Exercise 8
+
+Replace the code so that it simulates, with seed 1987, the chapter's `grades` matrix for 100 students in 8 courses each of Math, Science, and Arts. Summarize the correlations between courses by pair of subjects. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: matrix-factorization-pca-and-svd-8
+#| echo: false
+learnr2::question(
+  "Replace the code so that it simulates, with seed 1987, the chapter's grades matrix for 100 students in 8 courses each of Math, Science, and Arts. Summarize the correlations between courses by pair of subjects. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -355,7 +382,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-7-answer
+#| label: matrix-factorization-pca-and-svd-8-answer
 #| echo: true
 set.seed(1987)
 n <- 100
@@ -391,21 +418,23 @@ expand_grid(i = 1:24, j = 1:24) |>
   )
 ```
 
+The rest of this section uses this object. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Every test correlates positively with every other test, forming a three-tier hierarchy: within-subject correlations average `0.869` to `0.891`, cross-STEM `Math-Science` pairs average `0.750`, and `Arts-Math` / `Arts-Science` pairs average `0.464` and `0.465`.
+Every course correlates positively with every other. Courses in the same subject correlate most, Math with Science next at 0.750, and Arts with the others least, at about 0.46.
 
-### Exercise 8
+### Exercise 9
 
-Keeping `grades` in that chunk, compute its SVD `s_g`, check the correlation between student overall mean score and the first principal component score $d_1 \mathbf{u}_1$, and build a four-row table evaluating rank-$K$ reconstructions $\hat{\mathbf{Y}}_K = \sum_{m=1}^K d_m \mathbf{u}_m \mathbf{v}_m^\top$ for $K = 1, 2, 3, 4$ by residual `rmse`, maximum absolute off-diagonal residual correlation `max_abs_resid_cor`, and cumulative `var_explained` (alongside `cor_mean_pc1`). Render.
+Keep `grades`, and add its singular value decomposition. Compare approximations of rank 1, 2, 3, and 4 by error, largest residual correlation, and variance explained, and check how the first component relates to each student's average. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-8
+#| label: matrix-factorization-pca-and-svd-9
 #| echo: false
 learnr2::question(
-  "Keeping grades in that chunk, compute its SVD s_g, check the correlation between student overall mean score and the first principal component score d_1 u_1, and build a four-row table evaluating rank-K reconstructions for K = 1, 2, 3, 4 by residual rmse, maximum absolute off-diagonal residual correlation max_abs_resid_cor, and cumulative var_explained (alongside cor_mean_pc1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep grades, and add its singular value decomposition. Compare approximations of rank 1, 2, 3, and 4 by error, largest residual correlation, and variance explained, and check how the first component relates to each student's average. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -414,7 +443,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-8-answer
+#| label: matrix-factorization-pca-and-svd-9-answer
 #| echo: true
 s_g <- svd(grades)
 cor_pc1 <- cor(rowMeans(grades), s_g$u[, 1] * s_g$d[1])
@@ -438,19 +467,19 @@ map_dfr(1:4, function(K) {
 
 ###
 
-The first component tracks overall student GPA almost perfectly (`cor_mean_pc1 = 0.999`, explaining `68.5%` of total sum of squares), while adding components 2 and 3 lifts cumulative variance explained to `85.0%` and `90.1%` and reduces residual RMSE to `2.82`—right at the `3.0` independent exam-noise standard deviation, where adding a fourth factor (`91.1%`) yields only random noise.
+The first component tracks each student's average almost perfectly, with a correlation of 0.999. Three components bring the error to 2.82, close to the exam noise of 3, so a fourth adds only noise.
 
-### Exercise 9
+### Exercise 10
 
-Update that chunk to extract the first three right singular vectors (`Factor1`, `Factor2`, `Factor3`) from `s_g$v` across the 24 courses and summarize their mean loading within each `subject` (`Math`, `Science`, `Arts`). Render.
+Replace the comparison with the mean loading of each of the first three right singular vectors within each subject. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-9
+#| label: matrix-factorization-pca-and-svd-10
 #| echo: false
 learnr2::question(
-  "Update that chunk to extract the first three right singular vectors (Factor1, Factor2, Factor3) from s_g$v across the 24 courses and summarize their mean loading within each subject (Math, Science, Arts). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the comparison with the mean loading of each of the first three right singular vectors within each subject. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -459,7 +488,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-9-answer
+#| label: matrix-factorization-pca-and-svd-10-answer
 #| echo: true
 as_tibble(s_g$v[, 1:3], .name_repair = ~ c("Factor1", "Factor2", "Factor3")) |>
   mutate(subject = factor(subj, levels = c("Math", "Science", "Arts"))) |>
@@ -468,19 +497,19 @@ as_tibble(s_g$v[, 1:3], .name_repair = ~ c("Factor1", "Factor2", "Factor3")) |>
 
 ###
 
-Each right singular vector has a transparent educational meaning: `Factor1` weights `Math` (`0.216`), `Science` (`0.217`), and `Arts` (`0.176`) in the same direction for overall academic ability, `Factor2` contrasts STEM (`0.117` and `0.131`) against `Arts` (`-0.306`), and `Factor3` contrasts `Math` (`0.251`) against `Science` (`-0.243`) while leaving `Arts` near zero (`-0.007`).
+Each factor has a clear meaning. The first weights all subjects alike, the second contrasts Math and Science with Arts, and the third contrasts Math with Science.
 
-### Exercise 10
+### Exercise 11
 
-Update that chunk to plot a horizontal bar chart of the first three right singular vector loadings across all 24 courses, colored by `subject` and faceted across the three factors. Render.
+Replace the code with a bar chart of the first three right singular vectors for all 24 courses, colored by subject, with one panel per factor. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-10
+#| label: matrix-factorization-pca-and-svd-11
 #| echo: false
 learnr2::question(
-  "Update that chunk to plot a horizontal bar chart of the first three right singular vector loadings across all 24 courses, colored by subject and faceted across the three factors. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a bar chart of the first three right singular vectors for all 24 courses, colored by subject, with one panel per factor. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -491,7 +520,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-10-answer
+#| label: matrix-factorization-pca-and-svd-11-answer
 #| echo: true
 #| fig-alt: "Three-panel horizontal bar chart of SVD right singular vector loadings across 24 Math, Science, and Arts courses. Factor 1 has positive bars near 0.20 across all 24 courses, Factor 2 shows positive bars around 0.12 for Math and Science versus negative bars near -0.31 for Arts, and Factor 3 separates positive Math bars near 0.25 from negative Science bars near -0.24 with Arts near zero."
 as_tibble(s_g$v[, 1:3], .name_repair = ~ c("Factor 1", "Factor 2", "Factor 3")) |>
@@ -507,19 +536,19 @@ as_tibble(s_g$v[, 1:3], .name_repair = ~ c("Factor 1", "Factor 2", "Factor 3")) 
 
 ###
 
-Even within each eight-course block, individual course loadings vary only slightly around their subject mean because SVD pools strength across all 24 columns to filter out independent exam noise.
+Within each subject, the course loadings vary only slightly around the subject mean. The SVD pools all 24 courses, which filters out independent exam noise.
 
-### Exercise 11
+### Exercise 12
 
-Improve the 24-course SVD loadings plot into a publication-quality visual: label the three facets with their substantive meaning and variance share (`"PC1: Overall Strength (68.5%)"`, `"PC2: STEM vs. Arts (16.5%)"`, `"PC3: Math vs. Science (5.1%)"`), add a dashed vertical zero line, apply a colorblind-safe palette, use a minimal theme, and add an informative title, subtitle, axis labels, and source caption. Render.
+Improve the plot. Name the panels "PC1: Overall Strength (68.5%)", "PC2: STEM vs. Arts (16.5%)", and "PC3: Math vs. Science (5.1%)", add a dashed line at zero, and use a colorblind-safe palette. Add a title, subtitle, axis labels, and caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-11
+#| label: matrix-factorization-pca-and-svd-12
 #| echo: false
 learnr2::question(
-  "Improve the 24-course SVD loadings plot into a publication-quality visual: label the three facets with their substantive meaning and variance share (\"PC1: Overall Strength (68.5%)\", \"PC2: STEM vs. Arts (16.5%)\", \"PC3: Math vs. Science (5.1%)\"), add a dashed vertical zero line, apply a colorblind-safe palette, use a minimal theme, and add an informative title, subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Name the panels \"PC1: Overall Strength (68.5%)\", \"PC2: STEM vs. Arts (16.5%)\", and \"PC3: Math vs. Science (5.1%)\", add a dashed line at zero, and use a colorblind-safe palette. Add a title, subtitle, axis labels, and caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -530,7 +559,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-11-answer
+#| label: matrix-factorization-pca-and-svd-12-answer
 #| echo: true
 #| fig-alt: "Polished three-panel horizontal bar chart of the top three right singular vectors across 24 Math, Science, and Arts courses, explaining 90.1% of total variance. PC1 loads positively on all 24 courses (0.18 to 0.22), PC2 contrasts Math and Science (+0.12) against Arts (-0.31), and PC3 contrasts Math (+0.25) against Science (-0.24) while Arts hovers near 0.00."
 as_tibble(
@@ -564,9 +593,34 @@ as_tibble(
 
 ###
 
-Three singular vector pairs compress `2,400` student-course entries into `3 * (100 + 24 + 1) = 375` numbers while separating overall academic preparation, STEM-versus-Arts inclination, and Math-versus-Science specialization.
+Three factors compress 2,400 student-course grades into 375 numbers. They separate overall strength, a leaning toward STEM or Arts, and Math against Science.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: matrix-factorization-pca-and-svd-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It shows how the 24 courses load on the first three factors. The first, overall strength, explains 68.5% of the variance, the second contrasts Math and Science with Arts, and the third contrasts Math with Science.
+
+###
+
+Naming factors means reading their loadings, as these panel titles do. The SVD finds the factors, but a person has to say what they mean.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -577,7 +631,7 @@ Analyze matrix factorization, PCA, and SVD on rating and grade matrices
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: matrix-factorization-pca-and-svd-12
+#| label: matrix-factorization-pca-and-svd-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Analyze matrix factorization, PCA, and SVD on rating and grade matrices In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -595,15 +649,15 @@ learnr2::question(
 
 ###
 
-Standard PCA and SVD require a complete matrix, whereas real recommendation matrices are overwhelmingly missing—requiring penalized alternating least squares on observed ratings alone.
+PCA and the SVD need a complete matrix. Real rating matrices are mostly empty, so recommenders fit the factors to the observed ratings alone.
 
 ## Latent Factor Recommendation Systems
 
-In collaborative filtering, we extend the regularized user-and-movie model to $Y_{ij} = \mu + \alpha_i + \beta_j + \sum_{k=1}^K p_{ik}q_{jk} + \varepsilon_{ij}$ and minimize penalized squared error with separate penalties $\lambda_1$ on main effects and $\lambda_2$ on latent factors. This section fits baseline and latent factor models on `movielens`, evaluates out-of-sample RMSE across factor ranks, and maps the learned movie embedding space.
+Recommendation systems add latent factors to the regularized user-and-movie model, with one penalty on the user and movie effects and another on the factors. This section fits that model to `movielens` and maps the movie factors it learns.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that filters `movielens` to movies with at least `30` ratings and then to active users with at least `100` remaining ratings, converts `userId` and `movieId` to character strings, and splits each user's ratings into an 80% `train_set` and 20% `test_set` (retaining test movies that appear in `train_set`) with random seed `2006`. Return a one-row summary with `train_rows`, `test_rows`, `n_users`, `n_movies`, and `sparsity` (the missing fraction $1 - N_{\text{train}} / (I \times J)$ of the training rating matrix). Render.
+Start a new chunk that keeps the `movielens` movies with at least 30 ratings and the users with at least 100 of those. With seed 2006, split each user's ratings into 80% `train_set` and 20% `test_set`. Summarize their sizes and sparsity. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -611,7 +665,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that filters movielens to movies with at least 30 ratings and then to active users with at least 100 remaining ratings, converts userId and movieId to character strings, and splits each user's ratings into an 80% train_set and 20% test_set (retaining test movies that appear in train_set) with random seed 2006. Return a one-row summary with train_rows, test_rows, n_users, n_movies, and sparsity (the missing fraction of the training rating matrix). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that keeps the movielens movies with at least 30 ratings and the users with at least 100 of those. With seed 2006, split each user's ratings into 80% train_set and 20% test_set. Summarize their sizes and sparsity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -644,13 +698,15 @@ tibble(
 )
 ```
 
+The rest of this section uses this object. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Even after restricting to `180` prolific users and `848` well-rated movies (`30,067` training ratings and `7,608` test ratings), `80.3%` of the `152,640` cells in the user-by-movie matrix are unobserved, ruling out direct PCA or SVD without imputation or alternating least squares.
+Even among 180 active users and 848 well-rated movies, 80.3% of the user-by-movie matrix is empty. PCA and the SVD cannot handle that directly.
 
 ### Exercise 2
 
-Keeping `train_set` and `test_set` in that chunk, fit the regularized additive baseline $Y_{ij} = \mu + \alpha_i + \beta_j + \varepsilon_{ij}$ using `20` alternating least squares updates with $\lambda_1 = 5 \times 10^{-5}$, clamp predicted ratings to `[0.5, 5]`, and report `mu`, `rmse_mean` (predicting $\hat{\mu}$ everywhere), and `rmse_baseline` on `test_set`. Render.
+Keep `train_set` and `test_set`, and fit the regularized user-and-movie baseline with 20 rounds of alternating least squares and a penalty of 0.00005. Compare its test error with that of predicting the overall mean. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -658,7 +714,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-2
 #| echo: false
 learnr2::question(
-  "Keeping train_set and test_set in that chunk, fit the regularized additive baseline Y_ij = mu + alpha_i + beta_j + epsilon_ij using 20 alternating least squares updates with lambda_1 = 5e-5, clamp predicted ratings to [0.5, 5], and report mu, rmse_mean (predicting mu_hat everywhere), and rmse_baseline on test_set. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep train_set and test_set, and fit the regularized user-and-movie baseline with 20 rounds of alternating least squares and a penalty of 0.00005. Compare its test error with that of predicting the overall mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -704,11 +760,11 @@ tibble(
 
 ###
 
-Accounting for user generosity $\hat{\alpha}_i$ and movie acclaim $\hat{\beta}_j$ around $\hat{\mu} = 3.633$ cuts test-set RMSE by over sixteen percent, from `1.007` stars down to `0.844` stars.
+User and movie effects cut the test error from 1.007 stars to 0.844. Some users rate generously, and some movies are widely loved.
 
 ### Exercise 3
 
-Keeping `train_set`, `mu`, `a_vec`, and `b_vec`, compute clamped baseline residuals on `train_set` and display the pairwise complete-observation correlation matrix rounded to two decimal places across the six benchmark films (`"Godfather, The"`, `"Godfather: Part II, The"`, `"Goodfellas"`, `"Scent of a Woman"`, `"You've Got Mail"`, and `"Sleepless in Seattle"`). Render.
+Keep the baseline, and add the correlations between its training residuals for the chapter's six movies. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -716,7 +772,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-3
 #| echo: false
 learnr2::question(
-  "Keeping train_set, mu, a_vec, and b_vec, compute clamped baseline residuals on train_set and display the pairwise complete-observation correlation matrix rounded to two decimal places across the six benchmark films (\"Godfather, The\", \"Godfather: Part II, The\", \"Goodfellas\", \"Scent of a Woman\", \"You've Got Mail\", and \"Sleepless in Seattle\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the baseline, and add the correlations between its training residuals for the chapter's six movies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -745,11 +801,11 @@ round(cor(resid_wide, use = "pairwise.complete.obs"), 2)
 
 ###
 
-Real MovieLens residuals echo our earlier simulation: *The Godfather* and *The Godfather: Part II* correlate at `0.94`, both correlate positively with *Goodfellas* (`0.46` and `0.53`), *You've Got Mail* and *Sleepless in Seattle* correlate at `0.50`, and crime classics correlate negatively with romantic comedies (`-0.57` between *Goodfellas* and *You've Got Mail*).
+The real residuals echo the simulation. The two Godfather films correlate at 0.94, and Goodfellas correlates negatively with You've Got Mail, at -0.57.
 
 ### Exercise 4
 
-Fit the **dslabs** regularized latent factor recommender model (`fit_recommender_model`) on `train_set` with random seed `2025`, `K = 8` factors, and relative tolerance `reltol = 1e-3` (wrapping the call to silence warnings from sparse per-user counts), store it as `rec_fit`, clamp its test predictions $\hat{\mu} + \hat{\alpha}_i + \hat{\beta}_j + \sum_{k=1}^8 \hat{p}_{ik}\hat{q}_{jk}$ to `[0.5, 5]`, and return a three-row comparison table across `"Grand mean"`, `"Regularized user + movie"`, and `"Latent factor ALS (K = 8)"`. Render.
+Fit the **dslabs** latent factor model to `train_set` with seed 2025, 8 factors, and a relative tolerance of 0.001, saved as `rec_fit`. Compare its test error with the mean and baseline models. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -757,7 +813,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-4
 #| echo: false
 learnr2::question(
-  "Fit the dslabs regularized latent factor recommender model (fit_recommender_model) on train_set with random seed 2025, K = 8 factors, and relative tolerance reltol = 1e-3 (wrapping the call to silence warnings from sparse per-user counts), store it as rec_fit, clamp its test predictions to [0.5, 5], and return a three-row comparison table across \"Grand mean\", \"Regularized user + movie\", and \"Latent factor ALS (K = 8)\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Fit the dslabs latent factor model to train_set with seed 2025, 8 factors, and a relative tolerance of 0.001, saved as rec_fit. Compare its test error with the mean and baseline models. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -791,11 +847,11 @@ tibble(
 
 ###
 
-Adding eight regularized user-movie interaction factors ($\lambda_1 = 5 \times 10^{-5}$, $\lambda_2 = 10^{-4}$) lowers out-of-sample RMSE further from `0.844` to `0.830` without tuning hyperparameters, mirroring the core matrix-factorization gain behind the Netflix Prize.
+Eight factors lower the test error from 0.844 to 0.830, with no tuning. Matrix factorization of this kind was the core of the Netflix Prize.
 
 ### Exercise 5
 
-Because `fit_recommender_model` orthogonalizes and SVD-orders the columns of `rec_fit$p` and `rec_fit$q` from strongest to weakest factor, update that chunk's output to evaluate test-set RMSE when retaining the first `0`, `1`, `2`, `4`, `6`, and `8` factor columns of `rec_fit`. Render.
+The model orders its factors from strongest to weakest. Replace the comparison with the test error when keeping the first 0, 1, 2, 4, 6, and 8 factors of `rec_fit`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -803,7 +859,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-5
 #| echo: false
 learnr2::question(
-  "Because fit_recommender_model orthogonalizes and SVD-orders the columns of rec_fit$p and rec_fit$q from strongest to weakest factor, update that chunk's output to evaluate test-set RMSE when retaining the first 0, 1, 2, 4, 6, and 8 factor columns of rec_fit. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "The model orders its factors from strongest to weakest. Replace the comparison with the test error when keeping the first 0, 1, 2, 4, 6, and 8 factors of rec_fit. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -827,11 +883,11 @@ map_dfr(c(0L, 1L, 2L, 4L, 6L, 8L), function(k_sub) {
 
 ###
 
-The very first latent factor delivers most of the gain (`0.847` down to `0.835`), adding factors 2 through 6 reaches `0.829`, and factors 7 and 8 level off at `0.830`—showing how higher ranks eventually saturate on sparse test data.
+The first factor gives most of the gain, from 0.847 to 0.835. After six factors, the error levels off near 0.829.
 
 ### Exercise 6
 
-Extract the movie loading matrix `factors` from `rec_fit$q` for movies with at least `rec_fit$min_ratings` (`20`) training ratings, replace its row names with movie titles from `train_set`, and summarize each of the 8 factors by its squared Euclidean norm `sq_norm_q` and standard deviation `sd_q` alongside the count of eligible movies. Render.
+Replace the code so that it saves the movie factors of `rec_fit` as `factors`, keeping movies with at least 20 training ratings and naming the rows by title. Summarize the size of each factor. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -839,7 +895,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-6
 #| echo: false
 learnr2::question(
-  "Extract the movie loading matrix factors from rec_fit$q for movies with at least rec_fit$min_ratings (20) training ratings, replace its row names with movie titles from train_set, and summarize each of the 8 factors by its squared Euclidean norm sq_norm_q and standard deviation sd_q alongside the count of eligible movies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it saves the movie factors of rec_fit as factors, keeping movies with at least 20 training ratings and naming the rows by title. Summarize the size of each factor. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -864,11 +920,11 @@ tibble(
 
 ###
 
-Of the `848` movies in `train_set`, `696` meet the `20`-rating threshold (`152` sparser titles have their latent factors set to zero for stability), and `Factor 1` carries `2.6` times the squared norm of `Factor 2` (`77.0` vs. `29.4`).
+Of the 848 movies, 696 have at least 20 ratings, and the rest get zero factors for stability. Factor 1 carries 2.6 times the squared size of Factor 2.
 
 ### Exercise 7
 
-Inspect what `Factor 1` represents by building a ten-row table of the five highest-scoring and five lowest-scoring movies in `factors[, 1]`, showing `pole`, `rank`, `title`, and `factor_1`. Render.
+Replace the summary with the five highest and five lowest movies on the first factor. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -876,7 +932,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-7
 #| echo: false
 learnr2::question(
-  "Inspect what Factor 1 represents by building a ten-row table of the five highest-scoring and five lowest-scoring movies in factors[, 1], showing pole, rank, title, and factor_1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the summary with the five highest and five lowest movies on the first factor. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -905,11 +961,11 @@ bind_rows(
 
 ###
 
-`Factor 1` cleanly separates acclaimed arthouse and cult classics—*The Royal Tenenbaums* (`1.02`), *Taxi Driver* (`0.993`), *2001: A Space Odyssey* (`0.915`), and *A Clockwork Orange* (`0.817`)—from big-budget popcorn blockbusters led by *Pearl Harbor* (`-1.14`), *Independence Day* (`-0.872`), and *Con Air* (`-0.805`).
+Factor 1 separates acclaimed arthouse and cult films, such as Taxi Driver, from big-budget blockbusters, such as Pearl Harbor and Independence Day.
 
 ### Exercise 8
 
-Now inspect `Factor 2` by building the analogous ten-row table of the five highest-scoring and five lowest-scoring movies in `factors[, 2]`, showing `pole`, `rank`, `title`, and `factor_2`. Render.
+Do the same for the second factor. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -917,7 +973,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-8
 #| echo: false
 learnr2::question(
-  "Now inspect Factor 2 by building the analogous ten-row table of the five highest-scoring and five lowest-scoring movies in factors[, 2], showing pole, rank, title, and factor_2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Do the same for the second factor. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -946,11 +1002,11 @@ bind_rows(
 
 ###
 
-`Factor 2` contrasts dark horror, gothic, and irreverent cult comedies—*Interview with the Vampire* (`0.749`), *The Nightmare Before Christmas* (`0.643`), *American Psycho* (`0.632`), and *Happy Gilmore* (`0.631`)—against earnest prestige dramas and animated family epics like *Sling Blade* (`-0.547`), *Gandhi* (`-0.514`), and *WALL-E* (`-0.507`).
+Factor 2 contrasts dark and irreverent cult films, such as Interview with the Vampire and Happy Gilmore, with earnest dramas and family films, such as Gandhi and WALL-E.
 
 ### Exercise 9
 
-Check where our six benchmark movies sit in `(Factor 1, Factor 2)` space by extracting their rows from `factors` into a tibble with `title`, `factor_1`, and `factor_2`, sorted in descending order of `factor_1`. Render.
+Replace the table with the first two factor values of the chapter's six movies, sorted by the first factor. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -958,7 +1014,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: latent-factor-recommendation-systems-9
 #| echo: false
 learnr2::question(
-  "Check where our six benchmark movies sit in (Factor 1, Factor 2) space by extracting their rows from factors into a tibble with title, factor_1, and factor_2, sorted in descending order of factor_1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the table with the first two factor values of the chapter's six movies, sorted by the first factor. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -980,11 +1036,11 @@ tibble(
 
 ###
 
-The learned MovieLens embedding reproduces our residual correlation table geometrically: *Goodfellas* (`0.620`), *The Godfather* (`0.356`), and *The Godfather: Part II* (`0.285`) cluster on the positive `Factor 1` side, *Scent of a Woman* sits near the origin (`0.069, -0.057`), and *Sleepless in Seattle* (`-0.424`) and *You've Got Mail* (`-0.483`) sit together on the negative `Factor 1` side.
+Goodfellas and the two Godfather films sit on the positive side of Factor 1, and the two romantic comedies sit together on the negative side. Scent of a Woman sits near the origin.
 
 ### Exercise 10
 
-Plot all `696` eligible movies in `(Factor 1, Factor 2)` space as grey points and overlay repelled labels (**ggrepel**) highlighting the six benchmark movies (`ms`) and the three most extreme movies at both ends of `Factor 1` and `Factor 2`. Render.
+Replace the code with a scatter plot of all 696 movies on the first two factors, with labels for the chapter's six movies and the three most extreme movies at each end of each factor. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -992,7 +1048,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: latent-factor-recommendation-systems-10
 #| echo: false
 learnr2::question(
-  "Plot all 696 eligible movies in (Factor 1, Factor 2) space as grey points and overlay repelled labels (ggrepel) highlighting the six benchmark movies (ms) and the three most extreme movies at both ends of Factor 1 and Factor 2. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatter plot of all 696 movies on the first two factors, with labels for the chapter's six movies and the three most extreme movies at each end of each factor. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1032,11 +1088,11 @@ pcs_df |>
 
 ###
 
-Seeing all `696` movies in two dimensions shows why inner products $\hat{p}_i^\top \hat{q}_j$ generalize across sparse ratings: a user whose past ratings place $\hat{p}_i$ in the positive `Factor 1` quadrant automatically receives higher predicted scores for nearby arthouse and crime classics they have not yet watched.
+A user whose ratings place her on the positive side of Factor 1 gets higher predictions for nearby films she has not yet rated. That is how the factors fill in missing ratings.
 
 ### Exercise 11
 
-Polish the MovieLens latent-factor scatterplot into a publication-ready chart: shorten trailing `", The"` and subtitle clutter in the callout labels, add dashed zero reference lines on both axes, color-code `"Six Benchmark Classics"` versus `"Extreme Factor Poles"`, use a minimal theme with a top legend, and add descriptive axis titles naming each factor's poles, a title, a subtitle citing the test-RMSE drop (`0.844` to `0.830`), and a source caption. Render.
+Improve the plot. Shorten the labels, add dashed lines at zero, color the chapter's movies apart from the extreme ones, and name each axis for its two poles. Add a title, subtitle, and caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1044,7 +1100,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: latent-factor-recommendation-systems-11
 #| echo: false
 learnr2::question(
-  "Polish the MovieLens latent-factor scatterplot into a publication-ready chart: shorten trailing \", The\" and subtitle clutter in the callout labels, add dashed zero reference lines on both axes, color-code \"Six Benchmark Classics\" versus \"Extreme Factor Poles\", use a minimal theme with a top legend, and add descriptive axis titles naming each factor's poles, a title, a subtitle citing the test-RMSE drop (0.844 to 0.830), and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Shorten the labels, add dashed lines at zero, color the chapter's movies apart from the extreme ones, and name each axis for its two poles. Add a title, subtitle, and caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1098,9 +1154,34 @@ pcs_df |>
 
 ###
 
-Purely from user rating patterns—with zero metadata on cast, director, or studio—penalized matrix factorization organizes hundreds of films along interpretable aesthetic axes that improve out-of-sample predictions.
+From rating patterns alone, with no data on cast or director, matrix factorization arranges films along axes a person can interpret.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: latent-factor-recommendation-systems-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It shows 696 movies placed by the first two latent factors, with some movies labeled. Goodfellas and The Godfather sit on the right, while the romantic comedies sit on the left, toward blockbusters such as Pearl Harbor.
+
+###
+
+The subtitle reports the payoff: eight factors lower the test error from 0.844 to 0.830. Movies close together on this map get similar predictions from the same user.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1111,7 +1192,7 @@ Fit regularized latent factor recommender on MovieLens
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: latent-factor-recommendation-systems-12
+#| label: latent-factor-recommendation-systems-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Fit regularized latent factor recommender on MovieLens In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1130,13 +1211,13 @@ e83d51a (HEAD -> main, origin/main) Fit regularized latent factor recommender on
 
 ###
 
-Beyond rating values themselves, the Netflix Prize winners showed that *which* movies a user chooses to rate—implicit feedback from non-random missingness—carries additional latent signal for collaborative filtering.
+The Netflix Prize winners also found that *which* movies a user chooses to rate carries signal of its own.
 
 ## Summary
 
-This tutorial covered [Chapter 25: Latent Factor Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/latent-factor-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how matrix factorization represents correlated residuals through low-rank user and item matrices, how uncentered PCA and SVD solve least-squares rank-$K$ approximations on complete matrices, and how regularized alternating least squares uncovers interpretable genre factors and lowers test RMSE on sparse MovieLens ratings.
+This tutorial covered [Chapter 25: Latent Factor Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/latent-factor-models.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how matrix factorization explains correlated residuals with a few user and movie factors, how PCA and the SVD find those factors in a complete matrix, and how a regularized model learns them from sparse MovieLens ratings.
 
-For the collaborative-filtering breakthrough that won the Netflix Prize, read Koren, Bell, and Volinsky's 2009 *Computer* article "[Matrix Factorization Techniques for Recommender Systems](https://doi.org/10.1109/MC.2009.263)". For deeper mathematical treatment of singular value decomposition, matrix completion, and low-rank approximations, see Chapter 12 of James, Witten, Hastie, and Tibshirani's [*An Introduction to Statistical Learning*](https://www.statlearning.com/).
+For the method behind the Netflix Prize, read "[Matrix Factorization Techniques for Recommender Systems](https://doi.org/10.1109/MC.2009.263)" by Koren, Bell, and Volinsky. For more on the SVD and low-rank approximation, see Chapter 12 of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by James, Witten, Hastie, and Tibshirani.
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1162,7 +1243,7 @@ Your answer should look like `https://github.com/your-github-username/latent-fac
 
 ###
 
-Your completed report connects exact SVD factorizations on complete matrices to penalized alternating least squares on 80%-sparse MovieLens ratings.
+A low-rank approximation keeps the largest singular values and treats the rest as noise.
 
 ### Exercise 2
 
@@ -1190,7 +1271,7 @@ Your answer should look like `https://your-github-username.github.io/latent-fact
 
 ###
 
-Whether summarizing 24 academic tests into three subject abilities or embedding hundreds of films into low-dimensional taste space, latent factor models turn correlated high-dimensional tables into compact, interpretable predictors.
+Whether a table holds 24 course grades or ratings of hundreds of films, a latent factor model turns it into a few interpretable factors.
 
 ## Your Answers
 

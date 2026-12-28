@@ -31,7 +31,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 21: Working with Matrices in R](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/matrices-in-R.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to construct, index, transpose, and summarize matrices across rows and columns, filter out uninformative features, and standardize high-dimensional predictors with vectorized arithmetic.
+This tutorial covers [Chapter 21: Working with Matrices in R](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/matrices-in-R.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn to build, index, and summarize matrices, and to filter and standardize their columns. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -69,7 +69,7 @@ analysis_files
 
 ###
 
-When each observation has hundreds of numerical features—such as the 784 pixel intensities of a handwritten digit or 500 gene-expression measurements on a tissue sample—storing the data in an $n \times p$ matrix $\mathbf{X}$ lets linear algebra and vectorized operations replace slow column-by-column wrangling.
+When each observation has hundreds of numerical features, such as the 784 pixels of a handwritten digit or the 500 genes of a tissue sample, we store the data in a matrix. Vectorized operations on the matrix then replace slow column-by-column wrangling.
 
 ### Exercise 2
 
@@ -99,15 +99,15 @@ library(scales)
 
 ###
 
-Loading **matrixStats** before **tidyverse** gives you fast C-level row and column summary functions like `rowSds` and `colSds` while keeping `dplyr` verbs unmasked. **dslabs** includes two high-dimensional matrix datasets we will analyze directly: `tissue_gene_expression` (`189` samples across `500` genes) and `brca` (`569` breast biopsies across `30` cell-nucleus features).
+**dslabs** holds the two matrices we analyze, `tissue_gene_expression` and `brca`. **matrixStats** adds fast row and column summaries, such as standard deviations, that base R lacks.
 
 ## Creating, Indexing, and Summarizing Matrices
 
-In data analysis, a matrix $\mathbf{X}$ of dimension $n \times p$ stores $n$ observations in its rows and $p$ variables (often called *features* in machine learning or *covariates* in statistics) in its columns. This section explores matrix construction, dimension rules, subsetting, transposition, row and column summaries, and variance-based feature filtering on `tissue_gene_expression`.
+A matrix of dimension $n \times p$ stores $n$ observations in its rows and $p$ variables, often called *features*, in its columns. This section builds and summarizes matrices, then filters the genes in `tissue_gene_expression`.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that builds four small matrices to test R's matrix-filling conventions: a `3 x 5` matrix filled with `1:15` by default column-major order, a `3 x 5` matrix filled with `1:15` row by row, a `3 x 5` matrix built from `1:3` to demonstrate silent vector recycling, and a one-column matrix built from `1:10`. Print both `1:15` matrices, check whether flattening the column-major matrix back to a vector equals `1:15`, print the recycled `1:3` matrix, and display the dimensions of the `1:10` column vector. Render.
+Add a chunk that fills a matrix of 3 rows and 5 columns with the numbers 1 to 15, once by column and once by row, and prints both. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -115,7 +115,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that builds four small matrices to test R's matrix-filling conventions: a 3 x 5 matrix filled with 1:15 by default column-major order, a 3 x 5 matrix filled with 1:15 row by row, a 3 x 5 matrix built from 1:3 to demonstrate silent vector recycling, and a one-column matrix built from 1:10. Print both 1:15 matrices, check whether flattening the column-major matrix back to a vector equals 1:15, print the recycled 1:3 matrix, and display the dimensions of the 1:10 column vector. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that fills a matrix of 3 rows and 5 columns with the numbers 1 to 15, once by column and once by row, and prints both. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -140,11 +140,11 @@ dim(col_vec)
 
 ###
 
-R fills matrices column by column by default, so `1:15` places `1, 2, 3` in column 1 and unrolls back to `1:15` in the exact same order, whereas `1:3` silently repeats across all 5 columns without warning because `3` divides `15` evenly. Converting a length-10 vector to a matrix yields dimensions `10 x 1`, matching linear algebra's *column vector* convention.
+R fills a matrix column by column by default, so 1, 2, and 3 make up the first column. A shorter vector, such as `1:3`, is recycled across all the columns without a warning.
 
 ### Exercise 2
 
-Work through Exercises 1, 2, 5, and 6 from the end of Chapter 21 in one summary table. Replace the code in that chunk so that, with random seed `1`, it generates a `100 x 10` matrix `sim_mat` of standard normal draws and summarizes its row count `rows`, column count `cols`, dimension string `dim_text`, minimum and maximum row averages (`min_row_mean` and `max_row_mean`), and minimum and maximum column averages (`min_col_mean` and `max_col_mean`). Render.
+Replace the code in that chunk so that, with the seed set to 1, it creates `sim_mat`, a 100 by 10 matrix of standard normal draws. Show its dimensions and its smallest and largest row and column averages. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -152,7 +152,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-2
 #| echo: false
 learnr2::question(
-  "Work through Exercises 1, 2, 5, and 6 from the end of Chapter 21 in one summary table. Replace the code in that chunk so that, with random seed 1, it generates a 100 x 10 matrix sim_mat of standard normal draws and summarizes its row count rows, column count cols, dimension string dim_text, minimum and maximum row averages (min_row_mean and max_row_mean), and minimum and maximum column averages (min_col_mean and max_col_mean). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, with the seed set to 1, it creates sim_mat, a 100 by 10 matrix of standard normal draws. Show its dimensions and its smallest and largest row and column averages. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -179,11 +179,11 @@ tibble(
 
 ###
 
-Across this `100 x 10` standard normal matrix, the 100 row averages (each averaging only 10 draws, so $SE = 1/\sqrt{10} \approx 0.316$) span `-1.05` to `0.733`, whereas the 10 column averages (each averaging 100 draws, so $SE = 1/\sqrt{100} = 0.10$) stay much tighter between `-0.200` and `0.109`.
+A row average uses 10 draws and a column average uses 100, so the row averages vary much more. The smallest row average is -1.05.
 
 ### Exercise 3
 
-Now examine the high-dimensional `tissue_gene_expression` dataset from **dslabs**, which plays the same structural role (`$x` feature matrix plus `$y` class labels) as the MNIST training set in Chapter 21. Replace the code in that chunk so that it prints the object class and dimensions of `tissue_gene_expression$x` and displays a frequency table of tissue types in `tissue_gene_expression$y`. Render.
+Replace the code in that chunk so that it shows the class and dimensions of the gene-expression matrix `tissue_gene_expression$x`, and counts the samples of each tissue in `tissue_gene_expression$y`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -191,7 +191,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-3
 #| echo: false
 learnr2::question(
-  "Now examine the high-dimensional tissue_gene_expression dataset from dslabs, which plays the same structural role ($x feature matrix plus $y class labels) as the MNIST training set in Chapter 21. Replace the code in that chunk so that it prints the object class and dimensions of tissue_gene_expression$x and displays a frequency table of tissue types in tissue_gene_expression$y. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it shows the class and dimensions of the gene-expression matrix tissue_gene_expression$x, and counts the samples of each tissue in tissue_gene_expression$y. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -209,11 +209,11 @@ table(tissue_gene_expression$y)
 
 ###
 
-`tissue_gene_expression$x` has class `"matrix" "array"` (since every matrix in R is a two-dimensional array) with `189` biological samples in rows and `500` genes in columns. Sample counts range from `39` kidney and `38` cerebellum specimens down to `15` endometrium and `6` placenta specimens.
+The matrix holds 189 samples in its rows and 500 genes in its columns, with the tissue labels kept separately in `y`. The tissues are unbalanced, with only 6 placenta samples.
 
 ### Exercise 4
 
-Test matrix subsetting, single-row dimension dropping, and transposition on `tissue_gene_expression$x`. Replace the code in that chunk so that it displays the upper-left `3 x 4` submatrix of `tissue_gene_expression$x`, and then prints a named list comparing the class and dimensions of row 1 extracted normally (`x[1, ]`) versus row 1 extracted without dropping dimensions, along with the dimensions of the transposed matrix $\mathbf{X}^\top$. Render.
+Replace the code in that chunk so that it shows the first 3 rows and 4 columns of `tissue_gene_expression$x`, and compares row 1 pulled out normally with row 1 kept as a matrix. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -221,7 +221,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-4
 #| echo: false
 learnr2::question(
-  "Test matrix subsetting, single-row dimension dropping, and transposition on tissue_gene_expression$x. Replace the code in that chunk so that it displays the upper-left 3 x 4 submatrix of tissue_gene_expression$x, and then prints a named list comparing the class and dimensions of row 1 extracted normally (x[1, ]) versus row 1 extracted without dropping dimensions, along with the dimensions of the transposed matrix. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it shows the first 3 rows and 4 columns of tissue_gene_expression$x, and compares row 1 pulled out normally with row 1 kept as a matrix. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -246,11 +246,11 @@ list(
 
 ###
 
-Subsetting a single row `x_tge[1, ]` silently strips its matrix structure (`class = "numeric"`, `dim = NULL`), whereas setting `drop = FALSE` preserves a `1 x 500` matrix that linear algebra functions expect. Transposing turns the `189 x 500` sample-by-gene matrix into a `500 x 189` gene-by-sample matrix.
+Pulling out a single row drops the matrix structure and leaves a plain numeric vector. Setting `drop = FALSE` keeps a 1 by 500 matrix, which linear algebra functions expect.
 
 ### Exercise 5
 
-Compare general margin-wise iteration (`MARGIN = 1` for rows, `MARGIN = 2` for columns) against the specialized row and column mean and standard deviation functions on `tissue_gene_expression$x`. Replace the code in that chunk so that it reports the maximum absolute discrepancy between the general and specialized row means (`max_diff_row_mean`) and column standard deviations (`max_diff_col_sd`), alongside the mean and SD of the 189 sample averages and the median and maximum of the 500 gene standard deviations. Render.
+Replace the code in that chunk so that it computes the row means and column standard deviations of `tissue_gene_expression$x` both with a general apply approach and with dedicated row and column functions, and shows that they agree. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -258,7 +258,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-5
 #| echo: false
 learnr2::question(
-  "Compare general margin-wise iteration (MARGIN = 1 for rows, MARGIN = 2 for columns) against the specialized row and column mean and standard deviation functions on tissue_gene_expression$x. Replace the code in that chunk so that it reports the maximum absolute discrepancy between the general and specialized row means (max_diff_row_mean) and column standard deviations (max_diff_col_sd), alongside the mean and SD of the 189 sample averages and the median and maximum of the 500 gene standard deviations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it computes the row means and column standard deviations of tissue_gene_expression$x both with a general apply approach and with dedicated row and column functions, and shows that they agree. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -287,11 +287,11 @@ tibble(
 
 ###
 
-The dedicated C-level functions `rowMeans` and `colSds` match `apply` to machine precision (`0` and `6.66e-16`) while running orders of magnitude faster on large matrices. Sample-level averages cluster tightly around `7.48` (`SD = 0.040`), whereas individual gene standard deviations range from a median of `0.448` up to `3.17`.
+The dedicated functions match the general approach to machine precision and run much faster on large matrices. The sample averages cluster tightly around 7.48, while the gene standard deviations reach 3.17.
 
 ### Exercise 6
 
-Just as Chapter 21 asks whether some handwritten digits use more ink than others by stratifying row averages across labels, let's check how sample-level expression summaries vary across the 7 human tissues. Replace the code in that chunk so that it computes each sample's row average and row standard deviation in `tissue_gene_expression$x`, groups by `tissue_gene_expression$y`, and reports sample count `n`, median row average `median_avg`, IQR of row averages `iqr_avg`, and mean within-sample SD `mean_sd`, sorted from highest to lowest `median_avg`. Render.
+Replace the code in that chunk so that, for each tissue in `tissue_gene_expression$y`, it summarizes the samples' average expression across the 500 genes, sorted from highest to lowest median. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -299,7 +299,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-6
 #| echo: false
 learnr2::question(
-  "Just as Chapter 21 asks whether some handwritten digits use more ink than others by stratifying row averages across labels, let's check how sample-level expression summaries vary across the 7 human tissues. Replace the code in that chunk so that it computes each sample's row average and row standard deviation in tissue_gene_expression$x, groups by tissue_gene_expression$y, and reports sample count n, median row average median_avg, IQR of row averages iqr_avg, and mean within-sample SD mean_sd, sorted from highest to lowest median_avg. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, for each tissue in tissue_gene_expression$y, it summarizes the samples' average expression across the 500 genes, sorted from highest to lowest median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -327,11 +327,11 @@ tibble(
 
 ###
 
-Microarray normalization keeps overall tissue averages close together, yet systematic tissue differences remain: `kidney` (`7.53`) and `liver` (`7.52`) exhibit the highest median expression across the 500 genes, while `cerebellum` (`7.43`) and `placenta` (`7.43`) sit at the bottom.
+Normalizing the microarrays keeps the tissue averages close together, yet differences remain. Kidney has the highest median, 7.53, while cerebellum and placenta have the lowest, 7.43.
 
 ### Exercise 7
 
-In Chapter 21, pixels near the corners of the $28 \times 28$ box have near-zero standard deviation across digits and can be dropped with logical column indexing. Replace the code in that chunk so that it evaluates four column-SD cutoffs (`0.5`, `1.0`, `1.5`, and `2.0`) on `tissue_gene_expression$x`, reporting `cutoff`, the number of retained columns `genes_kept` after logical column filtering, and the percentage of the 500 genes retained `pct_kept`. Render.
+Replace the code in that chunk so that it counts how many of the 500 genes in `tissue_gene_expression$x` have a standard deviation above each of the cutoffs 0.5, 1.0, 1.5, and 2.0, and what percentage that is. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -339,7 +339,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-7
 #| echo: false
 learnr2::question(
-  "In Chapter 21, pixels near the corners of the 28 x 28 box have near-zero standard deviation across digits and can be dropped with logical column indexing. Replace the code in that chunk so that it evaluates four column-SD cutoffs (0.5, 1.0, 1.5, and 2.0) on tissue_gene_expression$x, reporting cutoff, the number of retained columns genes_kept after logical column filtering, and the percentage of the 500 genes retained pct_kept. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it counts how many of the 500 genes in tissue_gene_expression$x have a standard deviation above each of the cutoffs 0.5, 1.0, 1.5, and 2.0, and what percentage that is. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -362,11 +362,11 @@ tibble(
 
 ###
 
-Over half of the 500 genes (`56.8%`) have a column standard deviation at or below `0.5` across all 189 samples: filtering to `SD > 0.5` retains `216` genes (`43.2%`), `SD > 1.0` retains `57` genes (`11.4%`), and `SD > 1.5` narrows the matrix to just `16` highly tissue-specific genes (`3.2%`).
+Most genes barely vary across samples, and only 16 of the 500 have a standard deviation above 1.5. Chapter 21 drops low-variance columns in the same way, removing the near-blank corner pixels of the digit images.
 
 ### Exercise 8
 
-Inspect the most informative columns of `tissue_gene_expression$x` directly. Replace the code in that chunk so that it builds a table of all 500 genes with their column name `gene`, column average `col_mean`, column standard deviation `col_sd`, column minimum `col_min`, and column maximum `col_max`, sorted in descending order of `col_sd` and sliced to the top 10 genes. Render.
+Replace the code in that chunk so that it shows the 10 genes in `tissue_gene_expression$x` with the largest standard deviations, along with each gene's mean, minimum, and maximum. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -374,7 +374,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: creating-indexing-and-summarizing-matrices-8
 #| echo: false
 learnr2::question(
-  "Inspect the most informative columns of tissue_gene_expression$x directly. Replace the code in that chunk so that it builds a table of all 500 genes with their column name gene, column average col_mean, column standard deviation col_sd, column minimum col_min, and column maximum col_max, sorted in descending order of col_sd and sliced to the top 10 genes. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it shows the 10 genes in tissue_gene_expression$x with the largest standard deviations, along with each gene's mean, minimum, and maximum. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -400,11 +400,11 @@ tibble(
 
 ###
 
-`GPM6B` (a neural membrane glycoprotein highly expressed in brain tissue) tops the dataset with `col_sd = 3.17` and log2 expression spanning `5.36` to `13.6` (over a 300-fold difference in raw intensity), followed by `SPP1` (`2.54`), liver-specific `HAMP` (`2.24`), and `COL1A2` (`2.14`).
+GPM6B, a gene highly expressed in brain tissue, varies the most, with log2 expression from 5.36 to 13.6. That is more than a 300-fold difference in raw intensity.
 
 ### Exercise 9
 
-Plot a histogram of the 500 column standard deviations in `tissue_gene_expression$x` using 30 bins and a dashed vertical line at `1.5`, mirroring Chapter 21's feature-variability histogram used to separate low-variance predictors from informative ones. Render.
+Replace the code in that chunk with a histogram of the 500 gene standard deviations in `tissue_gene_expression$x`, with a dashed vertical line at 1.5. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -412,7 +412,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: creating-indexing-and-summarizing-matrices-9
 #| echo: false
 learnr2::question(
-  "Plot a histogram of the 500 column standard deviations in tissue_gene_expression$x using 30 bins and a dashed vertical line at 1.5, mirroring Chapter 21's feature-variability histogram used to separate low-variance predictors from informative ones. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a histogram of the 500 gene standard deviations in tissue_gene_expression$x, with a dashed vertical line at 1.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -438,11 +438,11 @@ tibble(gene_sd = colSds(tissue_gene_expression$x)) |>
 
 ###
 
-Unlike MNIST corner pixels that pile up near exact zero, microarray background fluorescence gives low-information genes a baseline SD around `0.2` to `0.5`, while tissue-marker genes form the long right tail past `1.5`.
+Unlike the blank corner pixels of digit images, uninformative genes still vary a little, with standard deviations of about 0.2 to 0.5. The tissue-marker genes form the long right tail past 1.5.
 
 ### Exercise 10
 
-Now mirror Chapter 21's digit-ink boxplot by plotting sample-level row averages of `tissue_gene_expression$x` across the 7 tissues in `tissue_gene_expression$y`, ordering tissues from lowest to highest median row average. Render.
+Replace the code in that chunk with boxplots of each sample's average expression across the 500 genes, one box per tissue, ordered from lowest to highest median. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -450,7 +450,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: creating-indexing-and-summarizing-matrices-10
 #| echo: false
 learnr2::question(
-  "Now mirror Chapter 21's digit-ink boxplot by plotting sample-level row averages of tissue_gene_expression$x across the 7 tissues in tissue_gene_expression$y, ordering tissues from lowest to highest median row average. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with boxplots of each sample's average expression across the 500 genes, one box per tissue, ordered from lowest to highest median. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -474,11 +474,11 @@ tibble(
 
 ###
 
-Plain boxplots show the steady upward shift in median expression from `placenta` (`7.43`) and `cerebellum` (`7.43`) to `liver` (`7.52`) and `kidney` (`7.53`), though they hide the wide sample-size imbalance (`6` placenta samples versus `39` kidney samples).
+Chapter 21 makes the same kind of plot for digits, to ask whether some digits use more ink. These boxplots show the shift in medians but hide that placenta has only 6 samples, against 39 for kidney.
 
 ### Exercise 11
 
-Improve the tissue row-average plot in that chunk. Overlay jittered sample points (with random seed `1` for reproducible horizontal jitter) on semi-transparent boxplots colored by tissue (hiding the redundant legend), add a clear title, a subtitle citing the shift from `cerebellum` (`7.43`) to `kidney` (`7.53`), informative axis titles, and a source caption naming `dslabs::tissue_gene_expression` (`189` samples, `500` genes). Use a minimal theme. Render.
+Improve the plot. Show each sample as a jittered point, with the seed set to 1, and color the boxes by tissue. Add a title, a subtitle that states the main finding, axis labels, and a caption naming the source. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -486,7 +486,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: creating-indexing-and-summarizing-matrices-11
 #| echo: false
 learnr2::question(
-  "Improve the tissue row-average plot in that chunk. Overlay jittered sample points (with random seed 1 for reproducible horizontal jitter) on semi-transparent boxplots colored by tissue (hiding the redundant legend), add a clear title, a subtitle citing the shift from cerebellum (7.43) to kidney (7.53), informative axis titles, and a source caption naming dslabs::tissue_gene_expression (189 samples, 500 genes). Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Show each sample as a jittered point, with the seed set to 1, and color the boxes by tissue. Add a title, a subtitle that states the main finding, axis labels, and a caption naming the source. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -524,9 +524,34 @@ tibble(
 
 ###
 
-Overlaying the 189 individual row means makes both the subtle location shift (`7.43` to `7.53`) and the sparse `6`-sample `Placenta` group immediately visible alongside dense `38`- and `39`-sample `Cerebellum` and `Kidney` groups.
+The points show what the boxes hid, that placenta has only 6 samples while kidney has 39. A median from so few samples is much less certain.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: creating-indexing-and-summarizing-matrices-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows each sample's average expression across 500 genes, for seven tissues. The averages rise from 7.43 in cerebellum and placenta to 7.53 in kidney, and placenta has only 6 samples.
+
+###
+
+A row summary describes one observation, here a sample, and a column summary describes one feature, here a gene. This plot used row averages, while the gene filter used column standard deviations.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -537,7 +562,7 @@ Explore matrix indexing, summaries, and gene filtering
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: creating-indexing-and-summarizing-matrices-12
+#| label: creating-indexing-and-summarizing-matrices-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Explore matrix indexing, summaries, and gene filtering In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -555,15 +580,15 @@ learnr2::question(
 
 ###
 
-Row summaries and logical column masks let you audit observations and drop low-variance predictors in one line, setting up the vectorized centering, thresholding, and standardization operations in the next section.
+Logical column indexing keeps only the columns that meet a condition, such as a standard deviation above 1.5. In one step it turns the 189 by 500 matrix into a much smaller one of informative genes.
 
 ## Vectorization, Sweep, and Feature Standardization
 
-When you add, subtract, multiply, or divide a matrix by a vector in R, R recycles the vector down each column—so subtracting a length-$n$ vector from an $n \times p$ matrix operates row by row, whereas operating column by column requires `sweep` or transposition. This section tests matrix-vector recycling, conditional matrix indexing, binarization, and feature standardization on the `569 x 30` breast cancer biopsy matrix `brca$x`.
+When you subtract a vector from a matrix, R recycles the vector down each column, so the subtraction works row by row. This section uses that rule to clean and standardize `brca$x`, a matrix of 569 breast biopsies and 30 features.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that solves Exercises 3 and 4 from Chapter 21. With random seed `1`, generate a `100 x 10` standard normal matrix `x_sim`, create `row_shifted` by adding `1:100` directly to `x_sim` (adding `1` to row 1, `2` to row 2, through `100` to row 100), and create `col_shifted` by sweeping `1:10` across the columns with addition (adding `1` to column 1 through `10` to column 10). Report the mean of row 1 and row 100 of `row_shifted` alongside the mean of column 1 and column 10 of `col_shifted`. Render.
+Start a new chunk. With the seed set to 1, make a 100 by 10 matrix of standard normal draws. Add 1 through 100 to its rows in one copy, and 1 through 10 to its columns in another. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -571,7 +596,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: vectorization-sweep-and-feature-standardization-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that solves Exercises 3 and 4 from Chapter 21. With random seed 1, generate a 100 x 10 standard normal matrix x_sim, create row_shifted by adding 1:100 directly to x_sim (adding 1 to row 1, 2 to row 2, through 100 to row 100), and create col_shifted by sweeping 1:10 across the columns with addition (adding 1 to column 1 through 10 to column 10). Report the mean of row 1 and row 100 of row_shifted alongside the mean of column 1 and column 10 of col_shifted. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk. With the seed set to 1, make a 100 by 10 matrix of standard normal draws. Add 1 through 100 to its rows in one copy, and 1 through 10 to its columns in another. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -597,11 +622,11 @@ tibble(
 
 ###
 
-Because R stores matrices in column-major order, `x_sim + (1:100)` aligns element $i$ of `1:100` with row $i$ of every column (`row1_mean = 0.753`, `row100_mean = 99.8`). To add `1:10` across the 10 columns instead, `sweep` with `MARGIN = 2` shifts column 1's average to `1.11` and column 10's average to `10.0`.
+Adding `1:100` directly works because R lines up element i of the vector with row i of every column, so row 100 averages 99.8. Adding `1:10` to the columns needs a column-wise sweep, which shifts column 10's average to 10.0.
 
 ### Exercise 2
 
-See firsthand why subtracting the vector of column averages directly from a matrix fails to center columns. Replace the code in that chunk so that it creates a `4 x 3` matrix `demo` filled column-wise with the values `10, 12, 14, 20, 100, 110, 120, 130, 1, 2, 3, 6` and column names `"v1"`, `"v2"`, and `"v3"`, and prints the original column means, the column means after subtracting the column-mean vector directly from `demo`, the column means after column-wise sweeping of the column averages, and the maximum absolute difference between column-wise sweeping and the double-transpose idiom. Render.
+Replace the code in that chunk with a 4 by 3 matrix `demo`, filled by column with 10, 12, 14, 20, 100, 110, 120, 130, 1, 2, 3, 6. Center its columns by subtracting the column means directly, and again with a column-wise sweep. Compare the column means. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -609,7 +634,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: vectorization-sweep-and-feature-standardization-2
 #| echo: false
 learnr2::question(
-  "See firsthand why subtracting the vector of column averages directly from a matrix fails to center columns. Replace the code in that chunk so that it creates a 4 x 3 matrix demo filled column-wise with the values 10, 12, 14, 20, 100, 110, 120, 130, 1, 2, 3, 6 and column names \"v1\", \"v2\", and \"v3\", and prints the original column means, the column means after subtracting the column-mean vector directly from demo, the column means after column-wise sweeping of the column averages, and the maximum absolute difference between column-wise sweeping and the double-transpose idiom. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a 4 by 3 matrix demo, filled by column with 10, 12, 14, 20, 100, 110, 120, 130, 1, 2, 3, 6. Center its columns by subtracting the column means directly, and again with a column-wise sweep. Compare the column means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -639,19 +664,44 @@ max(abs(right_centered - trans_centered))
 
 ###
 
-Subtracting the length-3 vector of column means (`14`, `115`, `3`) directly recycles `14, 115, 3, 14` down column 1, scrambling the column means to `-22.50`, `53.25`, and `-30.75` without even throwing a warning when $n \times p$ (`12`) is a multiple of $p$ (`3`)! Using `sweep` with `MARGIN = 2` (or `t(t(demo) - colMeans(demo))`, discrepancy `0`) centers every column cleanly to `0`.
+Subtracting the column means directly recycles them down each column, so the new column means are -22.50, 53.25, and -30.75 instead of 0, with no warning. A column-wise sweep, or a double transpose, centers every column at 0.
 
 ### Exercise 3
 
-Practice two cleanup idioms from Chapter 21: dropping rows with any missing value and zeroing out low-intensity noise ("smudges" below `50`) via logical matrix indexing. Replace the code in that chunk so that it constructs the `5 x 4` matrix `messy` filled column-wise with `12, 65, NA, 180, 30, 210, 45, 95, 240, 15, NA, 200, 80, 130, 25, 190, 5, 160, 110, 220`, removes rows containing any `NA` using **matrixStats**, replaces remaining entries strictly below `50` with `0`, and prints a named list containing the original dimensions, the cleaned row dimensions, the count of zero entries after thresholding, and the final denoised matrix. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, how does R line up a vector with a matrix when you subtract one from the other?
 
 ```{r}
 #| label: vectorization-sweep-and-feature-standardization-3
 #| echo: false
 learnr2::question(
-  "Practice two cleanup idioms from Chapter 21: dropping rows with any missing value and zeroing out low-intensity noise (\"smudges\" below 50) via logical matrix indexing. Replace the code in that chunk so that it constructs the 5 x 4 matrix messy filled column-wise with 12, 65, NA, 180, 30, 210, 45, 95, 240, 15, NA, 200, 80, 130, 25, 190, 5, 160, 110, 220, removes rows containing any NA using matrixStats, replaces remaining entries strictly below 50 with 0, and prints a named list containing the original dimensions, the cleaned row dimensions, the count of zero entries after thresholding, and the final denoised matrix. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, how does R line up a vector with a matrix when you subtract one from the other?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+R recycles the vector down each column, so element i of the vector lines up with row i. To subtract a different value from each column, we need a column-wise sweep or a double transpose.
+
+###
+
+R gives no warning when the matrix size is a multiple of the vector's length. The wrong answer looks like a perfectly ordinary matrix, so check the column means after centering.
+
+### Exercise 4
+
+Replace the code in that chunk with the 5 by 4 matrix `messy`, filled by column with 12, 65, NA, 180, 30, 210, 45, 95, 240, 15, NA, 200, 80, 130, 25, 190, 5, 160, 110, 220. Drop the rows with a missing value, and set entries below 50 to 0. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: vectorization-sweep-and-feature-standardization-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the 5 by 4 matrix messy, filled by column with 12, 65, NA, 180, 30, 210, 45, 95, 240, 15, NA, 200, 80, 130, 25, 190, 5, 160, 110, 220. Drop the rows with a missing value, and set entries below 50 to 0. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -660,7 +710,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-3-answer
+#| label: vectorization-sweep-and-feature-standardization-4-answer
 #| echo: true
 messy <- matrix(
   c(12, 65, NA, 180, 30, 210, 45, 95, 240, 15, NA, 200, 80, 130, 25, 190, 5, 160, 110, 220),
@@ -681,19 +731,19 @@ list(
 
 ###
 
-`!rowAnyNAs(messy)` drops rows 1 and 3 in one fast scan (shrinking `5 x 4` to `3 x 4`), and indexing `denoised` with the logical matrix `denoised < 50` zeros out all `5` sub-threshold entries in place without writing a single loop.
+Removing the two rows with missing values leaves a 3 by 4 matrix. Chapter 21 uses the same one-step replacement to set faint smudges in digit images to 0.
 
-### Exercise 4
+### Exercise 5
 
-Turn to the `brca` dataset in **dslabs**, which records `30` numeric cell-nucleus features in `brca$x` (`569` breast mass biopsies) and biopsy diagnosis `"B"` (benign) or `"M"` (malignant) in `brca$y`. Replace the code in that chunk so that it computes each feature's column mean `col_mean` and column standard deviation `col_sd`, sorts from largest to smallest `col_sd`, and slices rows `1:4` and `27:30` to contrast the highest-spread and lowest-spread predictors. Render.
+Turn to `brca$x`, which holds 30 cell-nucleus features for 569 breast biopsies. Replace the code in that chunk so that it shows the mean and standard deviation of the four features that vary most and the four that vary least. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-4
+#| label: vectorization-sweep-and-feature-standardization-5
 #| echo: false
 learnr2::question(
-  "Turn to the brca dataset in dslabs, which records 30 numeric cell-nucleus features in brca$x (569 breast mass biopsies) and biopsy diagnosis \"B\" (benign) or \"M\" (malignant) in brca$y. Replace the code in that chunk so that it computes each feature's column mean col_mean and column standard deviation col_sd, sorts from largest to smallest col_sd, and slices rows 1:4 and 27:30 to contrast the highest-spread and lowest-spread predictors. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Turn to brca$x, which holds 30 cell-nucleus features for 569 breast biopsies. Replace the code in that chunk so that it shows the mean and standard deviation of the four features that vary most and the four that vary least. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -702,7 +752,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-4-answer
+#| label: vectorization-sweep-and-feature-standardization-5-answer
 #| echo: true
 tibble(
   feature = colnames(brca$x),
@@ -715,19 +765,19 @@ tibble(
 
 ###
 
-Unscaled predictors in `brca$x` span five orders of magnitude: `area_worst` has mean `881` and standard deviation `569`, whereas `fractal_dim_se` has mean `0.00379` and standard deviation `0.00265`. Without column standardization, `area_worst` and `area_mean` (`SD = 352`) would completely dominate Euclidean distances and regularized models.
+The features have very different scales. `area_worst` has a standard deviation of 569, while `fractal_dim_se` has one of 0.00265.
 
-### Exercise 5
+### Exercise 6
 
-First test row standardization (subtracting row averages and dividing by row standard deviations) from Chapter 21 on `brca$x` to see what it guarantees—and what it does not guarantee—across columns. Replace the code in that chunk so that it computes the row-standardized matrix `row_z` of `brca$x` and summarizes the maximum absolute row mean `max_abs_row_mean`, minimum and maximum row SD (`min_row_sd` and `max_row_sd`), and minimum and maximum column SD (`min_col_sd` and `max_col_sd`). Render.
+Replace the code in that chunk so that it standardizes each row of `brca$x`, subtracting the row's mean and dividing by its standard deviation. Show the range of the row and column standard deviations afterward. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-5
+#| label: vectorization-sweep-and-feature-standardization-6
 #| echo: false
 learnr2::question(
-  "First test row standardization (subtracting row averages and dividing by row standard deviations) from Chapter 21 on brca$x to see what it guarantees—and what it does not guarantee—across columns. Replace the code in that chunk so that it computes the row-standardized matrix row_z of brca$x and summarizes the maximum absolute row mean max_abs_row_mean, minimum and maximum row SD (min_row_sd and max_row_sd), and minimum and maximum column SD (min_col_sd and max_col_sd). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it standardizes each row of brca$x, subtracting the row's mean and dividing by its standard deviation. Show the range of the row and column standard deviations afterward. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -736,7 +786,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-5-answer
+#| label: vectorization-sweep-and-feature-standardization-6-answer
 #| echo: true
 x_brca <- brca$x
 row_z <- (x_brca - rowMeans(x_brca)) / rowSds(x_brca)
@@ -752,19 +802,19 @@ tibble(
 
 ###
 
-Vectorized subtraction and division standardize every one of the 569 rows to mean `0` (within `5.55e-17`) and standard deviation `1`, which makes sense when all columns share identical units (like pixels), yet across heterogeneous features like `brca$x` the column standard deviations still vary more than 30-fold (`0.00811` to `0.267`).
+Row standardization gives every biopsy a mean of 0 and a standard deviation of 1, which makes sense when all columns share one unit, like pixels. Here the column standard deviations still range from 0.00811 to 0.267.
 
-### Exercise 6
+### Exercise 7
 
-Now standardize the 30 columns of `brca$x` using two nested column-wise `sweep` calls—first subtracting column means, then dividing by column standard deviations—and compare the result to base R's column-scaling function. Replace the code in that chunk so that it builds `col_z` via nested `sweep` calls on `brca$x` and summarizes `max_abs_col_mean`, `min_col_sd`, `max_col_sd`, and `max_diff_vs_scale` against base column scaling. Render.
+Replace the code in that chunk so that it standardizes each column of `brca$x` instead, and checks the result against base R's scaling function. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-6
+#| label: vectorization-sweep-and-feature-standardization-7
 #| echo: false
 learnr2::question(
-  "Now standardize the 30 columns of brca$x using two nested column-wise sweep calls—first subtracting column means, then dividing by column standard deviations—and compare the result to base R's column-scaling function. Replace the code in that chunk so that it builds col_z via nested sweep calls on brca$x and summarizes max_abs_col_mean, min_col_sd, max_col_sd, and max_diff_vs_scale against base column scaling. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it standardizes each column of brca$x instead, and checks the result against base R's scaling function. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -773,7 +823,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-6-answer
+#| label: vectorization-sweep-and-feature-standardization-7-answer
 #| echo: true
 x_brca <- brca$x
 col_z <- sweep(sweep(x_brca, 2, colMeans(x_brca)), 2, colSds(x_brca), FUN = "/")
@@ -789,19 +839,19 @@ tibble(
 
 ###
 
-Nested `sweep` calls put all 30 predictors on a common z-score scale with mean `0` (`max_abs_col_mean = 4.81e-16`) and standard deviation `1.00`, matching `scale` to `3.55e-15` without attaching extra `"scaled:center"` or `"scaled:scale"` attributes.
+After standardizing, all 30 features have mean 0 and standard deviation 1, so each value is a z-score. Our two column-wise sweeps match base R's scaling to within 3.55e-15.
 
-### Exercise 7
+### Exercise 8
 
-Combine Chapter 21's logical binarization `(x > cutoff) * 1` and Exercise 7's intermediate-band row proportions on the standardized biopsy matrix `col_z`. Replace the code in that chunk so that, for each of the 569 biopsies in `col_z`, it computes `prop_high` (the proportion of the 30 features exceeding `z > 1`) and `prop_mid` (the proportion of features in the moderate band `-0.5 < z < 0.5`), then summarizes biopsy count `n`, `median_high`, `mean_high`, `median_mid`, and `mean_mid` grouped by `"Benign"` versus `"Malignant"` diagnosis. Render.
+Replace the code in that chunk so that, for each biopsy, it finds the share of its 30 standardized features above 1 and the share between -0.5 and 0.5. Summarize both by diagnosis. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-7
+#| label: vectorization-sweep-and-feature-standardization-8
 #| echo: false
 learnr2::question(
-  "Combine Chapter 21's logical binarization (x > cutoff) * 1 and Exercise 7's intermediate-band row proportions on the standardized biopsy matrix col_z. Replace the code in that chunk so that, for each of the 569 biopsies in col_z, it computes prop_high (the proportion of the 30 features exceeding z > 1) and prop_mid (the proportion of features in the moderate band -0.5 < z < 0.5), then summarizes biopsy count n, median_high, mean_high, median_mid, and mean_mid grouped by \"Benign\" versus \"Malignant\" diagnosis. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, for each biopsy, it finds the share of its 30 standardized features above 1 and the share between -0.5 and 0.5. Summarize both by diagnosis. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -810,7 +860,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-7-answer
+#| label: vectorization-sweep-and-feature-standardization-8-answer
 #| echo: true
 col_z <- sweep(sweep(brca$x, 2, colMeans(brca$x)), 2, colSds(brca$x), FUN = "/")
 bin_high <- (col_z > 1) * 1
@@ -833,19 +883,19 @@ tibble(
 
 ###
 
-Coercing logical matrices to `0`/`1` and taking `rowMeans` yields instant per-biopsy proportions: the median benign biopsy (`n = 357`) has `0%` of its 30 features above `+1 SD` (`mean = 4.75%`), whereas the median malignant biopsy (`n = 212`) has `30.0%` (`9` of `30` features) above `+1 SD`.
+Turning a condition into 0s and 1s and taking row means gives a proportion for each biopsy. The median benign biopsy has no features above 1, while the median malignant biopsy has 9 of its 30.
 
-### Exercise 8
+### Exercise 9
 
-Identify which standardized cell-nucleus features separate malignant and benign tumors most strongly. Replace the code in that chunk so that it subsets `col_z` by `brca$y == "M"` and `brca$y == "B"`, computes column averages `mean_malignant` and `mean_benign` along with their difference `z_gap`, and displays the top 10 features ranked by absolute `z_gap`. Render.
+Replace the code in that chunk so that it shows the 10 standardized features whose averages differ most between malignant and benign biopsies. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-8
+#| label: vectorization-sweep-and-feature-standardization-9
 #| echo: false
 learnr2::question(
-  "Identify which standardized cell-nucleus features separate malignant and benign tumors most strongly. Replace the code in that chunk so that it subsets col_z by brca$y == \"M\" and brca$y == \"B\", computes column averages mean_malignant and mean_benign along with their difference z_gap, and displays the top 10 features ranked by absolute z_gap. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it shows the 10 standardized features whose averages differ most between malignant and benign biopsies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -854,7 +904,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-8-answer
+#| label: vectorization-sweep-and-feature-standardization-9-answer
 #| echo: true
 col_z <- sweep(sweep(brca$x, 2, colMeans(brca$x)), 2, colSds(brca$x), FUN = "/")
 
@@ -870,19 +920,19 @@ tibble(
 
 ###
 
-Once all 30 features share unit variance, tiny-scale boundary-indentation predictors jump to the top: `concave_pts_worst` (`+1.03` vs `-0.611`, gap `1.64 SD`), `perimeter_worst` (`1.62 SD`), `concave_pts_mean` (`1.60 SD`), and `radius_worst` (`1.60 SD`) show the sharpest malignant-versus-benign separation.
+Once every feature has a standard deviation of 1, the gaps can be compared across features. `concave_pts_worst` separates the groups most, by 1.64 standard deviations.
 
-### Exercise 9
+### Exercise 10
 
-Mirror Exercise 7 at the end of Chapter 21 by plotting boxplots of each biopsy's proportion of elevated features (`col_z > 1`) stratified by `"Benign"` versus `"Malignant"` diagnosis. Render.
+Replace the code in that chunk with boxplots of each biopsy's share of standardized features above 1, by diagnosis. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-9
+#| label: vectorization-sweep-and-feature-standardization-10
 #| echo: false
 learnr2::question(
-  "Mirror Exercise 7 at the end of Chapter 21 by plotting boxplots of each biopsy's proportion of elevated features (col_z > 1) stratified by \"Benign\" versus \"Malignant\" diagnosis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with boxplots of each biopsy's share of standardized features above 1, by diagnosis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -893,7 +943,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-9-answer
+#| label: vectorization-sweep-and-feature-standardization-10-answer
 #| echo: true
 #| fig-alt: "Boxplots comparing the per-biopsy proportion of standardized features above z = 1 for 357 Benign and 212 Malignant breast biopsies. Benign biopsies have a median proportion of 0 with an upper quartile of 0.067, whereas Malignant biopsies have a median of 0.30 and span from 0.13 at the first quartile to 0.47 at the third quartile."
 col_z <- sweep(sweep(brca$x, 2, colMeans(brca$x)), 2, colSds(brca$x), FUN = "/")
@@ -912,19 +962,19 @@ tibble(
 
 ###
 
-Over three-quarters of benign biopsies have at most `2` of `30` features (`6.7%`) exceeding `+1 SD`, whereas half of malignant biopsies exceed `+1 SD` on at least `9` of `30` features (`30%`).
+Over three-quarters of benign biopsies have at most 2 of their 30 features above 1. Half of malignant biopsies have at least 9.
 
-### Exercise 10
+### Exercise 11
 
-Just as Chapter 21 visualizes a matrix as a grey-scale raster image, let's visualize the column-standardized `brca` feature matrix directly as a tile heatmap. Replace the code in that chunk so that it selects the first 30 benign rows and first 30 malignant rows of `col_z` (`60` biopsies total, numbered `1` to `60`), reshapes the `60 x 30` submatrix into long format, and plots a tile grid of `feature` on the x-axis, `biopsy_id` on the y-axis, and standardized z-score as fill. Render.
+Replace the code in that chunk with a heatmap of the standardized values for the first 30 benign and first 30 malignant biopsies, with features on the x-axis and biopsies on the y-axis. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-10
+#| label: vectorization-sweep-and-feature-standardization-11
 #| echo: false
 learnr2::question(
-  "Just as Chapter 21 visualizes a matrix as a grey-scale raster image, let's visualize the column-standardized brca feature matrix directly as a tile heatmap. Replace the code in that chunk so that it selects the first 30 benign rows and first 30 malignant rows of col_z (60 biopsies total, numbered 1 to 60), reshapes the 60 x 30 submatrix into long format, and plots a tile grid of feature on the x-axis, biopsy_id on the y-axis, and standardized z-score as fill. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a heatmap of the standardized values for the first 30 benign and first 30 malignant biopsies, with features on the x-axis and biopsies on the y-axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -935,7 +985,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-10-answer
+#| label: vectorization-sweep-and-feature-standardization-11-answer
 #| echo: true
 #| fig-alt: "Tile heatmap of standardized z-scores across 30 cell-nucleus features on the x-axis and 60 breast biopsies (30 benign in rows 1 to 30 and 30 malignant in rows 31 to 60) on the y-axis. Rows 31 to 60 show noticeably brighter, higher z-scores across most columns than rows 1 to 30, though overlapping x-axis labels and a sequential color scale obscure the zero midpoint."
 col_z <- sweep(sweep(brca$x, 2, colMeans(brca$x)), 2, colSds(brca$x), FUN = "/")
@@ -950,19 +1000,19 @@ as_tibble(col_z[idx, ]) |>
 
 ###
 
-Even with default styling, rows `31` through `60` (malignant) light up relative to rows `1` through `30` (benign), though overlapping feature names, unordered columns, and a one-hue color scale obscure zero-centered deviations.
+Chapter 21 shows a matrix as an image in the same way, one tile per entry. Even with default styling, the malignant rows, 31 to 60, look brighter than the benign rows.
 
-### Exercise 11
+### Exercise 12
 
-Improve the `60 x 30` standardized biopsy heatmap in that chunk. Order the 30 features on the x-axis from largest to smallest malignant-minus-benign `z_gap`, facet vertically by `"Benign (n = 30)"` versus `"Malignant (n = 30)"` with free y-scales, clamp `z` to `[-3, 3]` on a diverging blue-white-red color scale centered at `0`, rotate x-axis feature labels cleanly, and add a title, a subtitle citing the `1.64 SD` separation on `concave_pts_worst`, axis and legend titles, and a source caption naming `dslabs::brca`. Use a minimal theme. Render.
+Improve the heatmap. Order the features by how well they separate the groups, put each diagnosis in its own panel, and use a color scale centered at 0. Add a title, a subtitle that states the main finding, axis labels, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-11
+#| label: vectorization-sweep-and-feature-standardization-12
 #| echo: false
 learnr2::question(
-  "Improve the 60 x 30 standardized biopsy heatmap in that chunk. Order the 30 features on the x-axis from largest to smallest malignant-minus-benign z_gap, facet vertically by \"Benign (n = 30)\" versus \"Malignant (n = 30)\" with free y-scales, clamp z to [-3, 3] on a diverging blue-white-red color scale centered at 0, rotate x-axis feature labels cleanly, and add a title, a subtitle citing the 1.64 SD separation on concave_pts_worst, axis and legend titles, and a source caption naming dslabs::brca. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the heatmap. Order the features by how well they separate the groups, put each diagnosis in its own panel, and use a color scale centered at 0. Add a title, a subtitle that states the main finding, axis labels, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -973,7 +1023,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-11-answer
+#| label: vectorization-sweep-and-feature-standardization-12-answer
 #| echo: true
 #| fig-alt: "Faceted diverging blue-white-red heatmap of column-standardized z-scores across all 30 brca features ordered from largest to smallest class gap for 30 Benign and 30 Malignant biopsies. Leftmost size and concavity features such as concave_pts_worst, perimeter_worst, and radius_worst form a cool blue block below zero in Benign biopsies and a warm red block above zero in Malignant biopsies, while rightmost texture_se and symmetry_se columns show mixed white noise in both groups."
 col_z <- sweep(sweep(brca$x, 2, colMeans(brca$x)), 2, colSds(brca$x), FUN = "/")
@@ -1021,9 +1071,34 @@ as_tibble(col_z[idx, ]) |>
 
 ###
 
-Ordering the 30 columns by standardized class gap turns the `60 x 30` matrix into a clear visual diagnostic: nuclear size, perimeter, and concave-point columns on the left separate cool blue benign biopsies from warm red malignant ones, whereas standard-error columns on the far right (`texture_se`, `symmetry_se`, `smoothness_se`) vary almost randomly across both groups.
+Ordered this way, the size and concave-point features on the left are blue for benign biopsies and red for malignant ones. The standard-error features on the right, such as `texture_se`, look like noise in both groups.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: vectorization-sweep-and-feature-standardization-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The heatmap shows the standardized values of 30 features for 30 benign and 30 malignant biopsies. The size and concave-point features on the left are low in benign biopsies and high in malignant ones, led by `concave_pts_worst`.
+
+###
+
+A heatmap shows a whole matrix at once, so patterns across many rows and columns become visible. It works best after standardizing, because otherwise the large area features would swamp the color scale.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1034,7 +1109,7 @@ Standardize brca matrix features with vectorization and sweep
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: vectorization-sweep-and-feature-standardization-12
+#| label: vectorization-sweep-and-feature-standardization-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Standardize brca matrix features with vectorization and sweep In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1053,13 +1128,13 @@ c94b71e (HEAD -> main, origin/main) Standardize brca matrix features with vector
 
 ###
 
-Mastering column-major recycling, `sweep`, logical matrix indexing, and `matrixStats` summaries equips you for the matrix multiplication, distance computation, and principal component analysis methods in the chapters ahead.
+Standardizing puts features measured in different units on one scale. Each value then says how many standard deviations a biopsy sits above or below the average for that feature.
 
 ## Summary
 
-This tutorial covered [Chapter 21: Working with Matrices in R](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/matrices-in-R.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to construct, index, transpose, and summarize matrices across rows and columns, filter out low-variability predictors, clean and binarize entries by conditional indexing, and standardize high-dimensional features with vectorized operations and `sweep`.
+This tutorial covered [Chapter 21: Working with Matrices in R](https://rafalab.dfci.harvard.edu/dsbook-part-2/highdim/matrices-in-R.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You learned to build, index, and summarize matrices, and to filter and standardize their columns.
 
-For fast C-level matrix summaries beyond `rowSds` and `colSds`, browse Henrik Bengtsson's **[matrixStats](https://cran.r-project.org/package=matrixStats)** reference manual, and for the base R rules governing arrays, recycling, and `sweep`, consult the official [R Manual *An Introduction to R*: Arrays and Matrices](https://cran.r-project.org/doc/manuals/r-release/R-intro.html#Arrays-and-matrices).
+For more row and column summaries, see the **[matrixStats](https://cran.r-project.org/package=matrixStats)** reference manual. For R's rules on arrays and recycling, see [*An Introduction to R*: Arrays and Matrices](https://cran.r-project.org/doc/manuals/r-release/R-intro.html#Arrays-and-matrices).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1085,7 +1160,7 @@ Your answer should look like `https://github.com/your-github-username/matrices-i
 
 ###
 
-Your completed repository documents variance-based filtering of `500` gene-expression features in `tissue_gene_expression` and `sweep`-based standardization across `30` breast biopsy features in `brca`.
+Gene-expression data usually have far more features than observations, here 500 genes for 189 samples. Filtering out low-variance genes shrinks such a matrix before any modeling.
 
 ### Exercise 2
 
@@ -1113,7 +1188,7 @@ Your answer should look like `https://your-github-username.github.io/matrices-in
 
 ###
 
-With matrix subsetting, `rowMeans`/`colSds`, logical masking, and `sweep` in hand, you are ready to translate linear algebra equations directly into fast R code in Chapter 22.
+Matrix arithmetic in R is vectorized, so one expression such as `x - rowMeans(x)` works on every entry at once. Such code is shorter and much faster than a loop.
 
 ## Your Answers
 

@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 5: Discrete Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/discrete-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to approximate discrete probability distributions with Monte Carlo simulation, count permutations and combinations, apply conditional probability and the law of total probability, and judge when a simulation has converged.
+This tutorial covers [Chapter 5: Discrete Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/discrete-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn to estimate probabilities by simulation, to count permutations and combinations, to use conditional probability, and to judge when a simulation has run long enough. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-For categorical outcomes, the probability of an event equals its *relative frequency* in the population—such as `2/5 = 0.40` for picking a red bead from an urn holding `2` red beads and `3` blue beads—or equivalently the long-run proportion of times that event occurs across independent, identical trials.
+The probability of an event is the proportion of times it happens when an experiment is repeated over and over. For an urn with 2 red beads and 3 blue beads, the probability of drawing red is 0.40.
 
 ### Exercise 2
 
@@ -97,15 +97,15 @@ library(scales)
 
 ###
 
-**gtools** enumerates ordered permutations and unordered combinations for exact discrete counting, while **tidyverse** and **scales** handle simulation tables and percentage-formatted charts.
+**gtools** lists every permutation and combination of a set, which lets us count outcomes exactly. Simulation then checks those exact answers.
 
 ## Monte Carlo simulation and combinatorics
 
-A *Monte Carlo* simulation repeats a random experiment a large, finite number of times to approximate probabilities that would otherwise require repeating the experiment indefinitely or deriving an exact combinatoric formula. This section compares Monte Carlo estimates against exact probabilities for urns, card hands, conditional card draws, and multi-game playoff series.
+A *Monte Carlo* simulation repeats a random experiment many times to estimate a probability. This section compares such estimates with exact answers for urns, cards, and playoff series.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` with random seed `1986` that simulates `10,000` single draws with replacement from the chapter's 5-bead urn (`2` `"red"` and `3` `"blue"`) and `10,000` single draws with replacement from the chapter's 15-ball box (`3` `"cyan"`, `5` `"magenta"`, and `7` `"yellow"`). Return a four-row summary table comparing `exact_prob`, `mc_prob`, and `abs_error` for `"red"`, `"blue"`, `"cyan"`, and `"not cyan"`. Render.
+Add a chunk that, with seed 1986, makes 10,000 draws with replacement from an urn of 2 red and 3 blue beads, and 10,000 from a box of 3 cyan, 5 magenta, and 7 yellow balls. Compare simulated and exact probabilities of red, blue, cyan, and not cyan. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -113,7 +113,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: monte-carlo-simulation-and-combinatorics-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd with random seed 1986 that simulates 10,000 single draws with replacement from the chapter's 5-bead urn (2 \"red\" and 3 \"blue\") and 10,000 single draws with replacement from the chapter's 15-ball box (3 \"cyan\", 5 \"magenta\", and 7 \"yellow\"). Return a four-row summary table comparing exact_prob, mc_prob, and abs_error for \"red\", \"blue\", \"cyan\", and \"not cyan\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that, with seed 1986, makes 10,000 draws with replacement from an urn of 2 red and 3 blue beads, and 10,000 from a box of 3 cyan, 5 magenta, and 7 yellow balls. Compare simulated and exact probabilities of red, blue, cyan, and not cyan. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -146,11 +146,11 @@ tibble(
 
 ###
 
-Across `10,000` independent draws with random seed `1986`—which Irizarry chose from December 20, 2018 via `2018 - 12 - 20 = 1986`—the simulated proportions land within `0.0014` of `0.400` and `0.600` for the urn and within `0.0008` of `0.200` and `0.800` for the 15-ball box.
+Irizarry picked the seed 1986 from a date, December 20, 2018, by computing 2018 - 12 - 20. With 10,000 draws, every simulated proportion is within 0.0014 of the exact probability.
 
 ### Exercise 2
 
-Compare sampling *without replacement* against sampling *with replacement* in the 15-ball box (`3` `"cyan"`, `5` `"magenta"`, `7` `"yellow"`). Replace the code in that chunk with random seed `1986` so that it simulates `10,000` two-ball draws without replacement and `10,000` two-ball draws with replacement for getting `"cyan"` first and `"not cyan"` second, plus a third row checking the probability that the sixth draw with replacement is `"yellow"` even after five `"yellow"` draws in a row. Report `scheme`, `exact_prob`, `mc_prob`, and `abs_error`. Render.
+Replace the code in that chunk so that, with seed 1986, it estimates the chance of cyan first and not cyan second in 10,000 pairs of draws from the box, both without and with replacement. Add the chance that a draw with replacement is yellow. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -158,7 +158,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: monte-carlo-simulation-and-combinatorics-2
 #| echo: false
 learnr2::question(
-  "Compare sampling without replacement against sampling with replacement in the 15-ball box (3 \"cyan\", 5 \"magenta\", 7 \"yellow\"). Replace the code in that chunk with random seed 1986 so that it simulates 10,000 two-ball draws without replacement and 10,000 two-ball draws with replacement for getting \"cyan\" first and \"not cyan\" second, plus a third row checking the probability that the sixth draw with replacement is \"yellow\" even after five \"yellow\" draws in a row. Report scheme, exact_prob, mc_prob, and abs_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, with seed 1986, it estimates the chance of cyan first and not cyan second in 10,000 pairs of draws from the box, both without and with replacement. Add the chance that a draw with replacement is yellow. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -198,11 +198,11 @@ tibble(
 
 ###
 
-Removing the first `"cyan"` ball leaves `12` non-cyan balls out of `14` remaining (`3/15 * 12/14 = 0.171`), whereas returning the ball resets the box (`3/15 * 12/15 = 0.160`) and guarantees that any single draw with replacement stays `7/15 = 0.467` yellow regardless of prior streaks.
+Without replacement, the first draw changes the box, so the chance is 0.171, against 0.160 with replacement. With replacement, draws are independent, so a sixth yellow in a row is as likely as the first.
 
 ### Exercise 3
 
-Build the standard 52-card `deck` from the thirteen card `numbers` (`"Ace"`, `"Deuce"`, `"Three"`, `"Four"`, `"Five"`, `"Six"`, `"Seven"`, `"Eight"`, `"Nine"`, `"Ten"`, `"Jack"`, `"Queen"`, `"King"`) and four `suits` (`"Diamonds"`, `"Clubs"`, `"Hearts"`, `"Spades"`). Replace the code in that chunk so that it returns a two-row table comparing the count of ordered 2-item *permutations* and unordered 2-item *combinations* for a 3-item set versus the full 52-card `deck`, along with the exact single-card probability of drawing a `"King"`. Render.
+Replace the code in that chunk so that it builds a 52-card `deck` from the chapter's 13 card `numbers` and 4 `suits`. Count the ordered *permutations* and unordered *combinations* of 2 items from 3 items and from the deck, and give the probability of drawing a King. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -210,7 +210,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: monte-carlo-simulation-and-combinatorics-3
 #| echo: false
 learnr2::question(
-  "Build the standard 52-card deck from the thirteen card numbers (\"Ace\", \"Deuce\", \"Three\", \"Four\", \"Five\", \"Six\", \"Seven\", \"Eight\", \"Nine\", \"Ten\", \"Jack\", \"Queen\", \"King\") and four suits (\"Diamonds\", \"Clubs\", \"Hearts\", \"Spades\"). Replace the code in that chunk so that it returns a two-row table comparing the count of ordered 2-item permutations and unordered 2-item combinations for a 3-item set versus the full 52-card deck, along with the exact single-card probability of drawing a \"King\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it builds a 52-card deck from the chapter's 13 card numbers and 4 suits. Count the ordered permutations and unordered combinations of 2 items from 3 items and from the deck, and give the probability of drawing a King. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -243,19 +243,44 @@ tibble(
 
 ###
 
-Every unordered pair can be dealt in `2! = 2` orders, so **gtools** counts half as many combinations as permutations (`3` vs `6` for three items, and `1,326` unordered two-card hands vs `2,652` ordered deals for a 52-card deck, where `4/52 = 0.0769` of cards are Kings).
+Each unordered pair can be dealt in 2 orders, so there are half as many combinations as permutations. A 52-card deck gives 1,326 two-card hands and 2,652 ordered deals.
 
 ### Exercise 4
 
-In Blackjack, a *Natural 21* occurs when a player's two-card hand pairs an `"Ace"` (`4` cards) with a ten-point card (`"Ten"`, `"Jack"`, `"Queen"`, or `"King"` across four suits, `16` cards). Replace the code in that chunk so that it enumerates all `1,326` unordered two-card hands from `deck` to find `total_hands`, `natural_21_hands`, and `exact_prob`, and compares them against a `10,000`-hand Monte Carlo estimate (`mc_prob` and `abs_error`) using random seed `1986`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what is the difference between a permutation and a combination?
 
 ```{r}
 #| label: monte-carlo-simulation-and-combinatorics-4
 #| echo: false
 learnr2::question(
-  "In Blackjack, a Natural 21 occurs when a player's two-card hand pairs an \"Ace\" (4 cards) with a ten-point card (\"Ten\", \"Jack\", \"Queen\", or \"King\" across four suits, 16 cards). Replace the code in that chunk so that it enumerates all 1,326 unordered two-card hands from deck to find total_hands, natural_21_hands, and exact_prob, and compares them against a 10,000-hand Monte Carlo estimate (mc_prob and abs_error) using random seed 1986. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what is the difference between a permutation and a combination?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A permutation is an ordered selection, so the same two cards in a different order count twice. A combination ignores order, so there are half as many: 1,326 two-card hands against 2,652 ordered deals.
+
+###
+
+Use combinations when only which items are chosen matters, as in a hand of cards. Use permutations when order matters, as in first and second place in a race.
+
+### Exercise 5
+
+In Blackjack, a *Natural 21* is an Ace with a ten-point card: a Ten, Jack, Queen, or King. Replace the code in that chunk with the exact probability of a Natural 21, from all two-card hands, and an estimate from 10,000 hands with seed 1986. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: monte-carlo-simulation-and-combinatorics-5
+#| echo: false
+learnr2::question(
+  "In Blackjack, a Natural 21 is an Ace with a ten-point card: a Ten, Jack, Queen, or King. Replace the code in that chunk with the exact probability of a Natural 21, from all two-card hands, and an estimate from 10,000 hands with seed 1986. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -264,7 +289,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-4-answer
+#| label: monte-carlo-simulation-and-combinatorics-5-answer
 #| echo: true
 set.seed(1986)
 numbers <- c("Ace", "Deuce", "Three", "Four", "Five", "Six", "Seven",
@@ -296,19 +321,19 @@ tibble(
 
 ###
 
-Pairing any of the `4` Aces with any of the `16` ten-point cards yields `4 * 16 = 64` unordered Natural 21 hands out of `1,326` (`0.0483`, or roughly `1` in `20.7` hands), and `10,000` simulated deals approximate that value at `0.0449` (`abs_error = 0.00337`).
+Pairing any Ace with any ten-point card gives 64 Natural 21 hands out of 1,326, a probability of 0.0483. The simulation, at 0.0449, is close but not exact.
 
-### Exercise 5
+### Exercise 6
 
-Verify *conditional probability*, $\Pr(A \mid B) = \Pr(A \cap B) / \Pr(B)$, and the *law of total probability* across all `2,652` ordered two-card deals from `deck`. Replace the code in that chunk so that it computes a five-row table reporting `Pr(First Ace)`, `Pr(Second Ace | First Ace)`, `Pr(Second 10-value | First Ace)`, `Pr(Second Ace | First 10-value)`, and the combined `Total Pr(Natural 21)` formed by weighting those two mutually exclusive conditional pathways. Render.
+Replace the code in that chunk with probabilities from all 2,652 ordered deals: a first Ace, a second Ace or ten-point card given a first Ace, a second Ace given a first ten-point card, and a Natural 21 built from these. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-5
+#| label: monte-carlo-simulation-and-combinatorics-6
 #| echo: false
 learnr2::question(
-  "Verify conditional probability, Pr(A | B) = Pr(A and B) / Pr(B), and the law of total probability across all 2,652 ordered two-card deals from deck. Replace the code in that chunk so that it computes a five-row table reporting Pr(First Ace), Pr(Second Ace | First Ace), Pr(Second 10-value | First Ace), Pr(Second Ace | First 10-value), and the combined Total Pr(Natural 21) formed by weighting those two mutually exclusive conditional pathways. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with probabilities from all 2,652 ordered deals: a first Ace, a second Ace or ten-point card given a first Ace, a second Ace given a first ten-point card, and a Natural 21 built from these. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -317,7 +342,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-5-answer
+#| label: monte-carlo-simulation-and-combinatorics-6-answer
 #| echo: true
 numbers <- c("Ace", "Deuce", "Three", "Four", "Five", "Six", "Seven",
              "Eight", "Nine", "Ten", "Jack", "Queen", "King")
@@ -355,19 +380,19 @@ tibble(
 
 ###
 
-Seeing a first Ace drops the second-card Ace probability from `4/52 = 0.0769` to `3/51 = 0.0588` while raising the ten-point card probability to `16/51 = 0.314`, and adding the Ace-first (`4/52 * 16/51`) and ten-point-first (`16/52 * 4/51`) pathways recovers the exact `0.0483` Natural 21 rate.
+Once the first card is an Ace, the chance that the second is an Ace falls from 4/52 to 3/51. The *law of total probability* adds the two ways to get a Natural 21, Ace first or ten-point card first, to recover 0.0483.
 
-### Exercise 6
+### Exercise 7
 
-Evaluate the chapter's Celtics-versus-Cavaliers seven-game series (Exercises 7 and 8), where the favored Cavaliers win each game independently with probability `0.60` and the underdog Celtics win with probability `0.40`. Replace the code in that chunk with random seed `1986` across `10,000` simulated series to compare `exact_prob`, `mc_prob`, and `abs_error` for two events: the Celtics winning at least `1` of the first `4` games (preventing a four-game sweep), and the Celtics winning the best-of-7 series (`4` or more wins). Render.
+In the chapter's Celtics-Cavaliers series, the Celtics win each game with probability 0.4. Replace the code in that chunk so that, with seed 1986 and 10,000 simulations, it gives the exact and simulated chances that the Celtics win at least one of four games, and win a best-of-seven series. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-6
+#| label: monte-carlo-simulation-and-combinatorics-7
 #| echo: false
 learnr2::question(
-  "Evaluate the chapter's Celtics-versus-Cavaliers seven-game series (Exercises 7 and 8), where the favored Cavaliers win each game independently with probability 0.60 and the underdog Celtics win with probability 0.40. Replace the code in that chunk with random seed 1986 across 10,000 simulated series to compare exact_prob, mc_prob, and abs_error for two events: the Celtics winning at least 1 of the first 4 games (preventing a four-game sweep), and the Celtics winning the best-of-7 series (4 or more wins). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In the chapter's Celtics-Cavaliers series, the Celtics win each game with probability 0.4. Replace the code in that chunk so that, with seed 1986 and 10,000 simulations, it gives the exact and simulated chances that the Celtics win at least one of four games, and win a best-of-seven series. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -376,7 +401,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-6-answer
+#| label: monte-carlo-simulation-and-combinatorics-7-answer
 #| echo: true
 set.seed(1986)
 mc_first4 <- mean(replicate(10000, {
@@ -401,19 +426,19 @@ tibble(
 
 ###
 
-Subtracting the Cavaliers' four-game sweep probability (`0.60^4 = 0.1296`) from `1` gives the Celtics an `87.0%` (`0.870`) chance of winning at least one game (`0.876` in simulation), yet their chance of capturing `4` of `7` games drops from their `40.0%` single-game rate down to `29.0%` (`0.290`).
+The Celtics win at least one of four games with probability 1 - 0.6^4 = 0.870. Yet their chance of taking 4 of 7 games, 0.290, is lower than their 0.40 chance of winning a single game.
 
-### Exercise 7
+### Exercise 8
 
-Now consider the evenly matched Cavaliers-versus-Warriors seven-game series (`0.50` win chance per game) after the Cavaliers lose Game 1 (Exercises 9 and 10). Replace the code in that chunk with random seed `1986` across `10,000` simulated 6-game remainders so that it compares `exact_prob`, `mc_prob`, and `abs_error` for the Cavaliers winning `4`, `5`, or `6` of the remaining `6` games and for winning the series overall (`4` or more of `6`). Render.
+Now each team wins a game with probability 0.5, and the Cavaliers lose Game 1 to the Warriors. Replace the code in that chunk so that, with seed 1986 and 10,000 simulations, it gives the exact and simulated chances that the Cavaliers win 4, 5, or all 6 remaining games, and the series. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-7
+#| label: monte-carlo-simulation-and-combinatorics-8
 #| echo: false
 learnr2::question(
-  "Now consider the evenly matched Cavaliers-versus-Warriors seven-game series (0.50 win chance per game) after the Cavaliers lose Game 1 (Exercises 9 and 10). Replace the code in that chunk with random seed 1986 across 10,000 simulated 6-game remainders so that it compares exact_prob, mc_prob, and abs_error for the Cavaliers winning 4, 5, or 6 of the remaining 6 games and for winning the series overall (4 or more of 6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Now each team wins a game with probability 0.5, and the Cavaliers lose Game 1 to the Warriors. Replace the code in that chunk so that, with seed 1986 and 10,000 simulations, it gives the exact and simulated chances that the Cavaliers win 4, 5, or all 6 remaining games, and the series. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -422,7 +447,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-7-answer
+#| label: monte-carlo-simulation-and-combinatorics-8-answer
 #| echo: true
 set.seed(1986)
 rem_wins <- replicate(
@@ -450,19 +475,19 @@ tibble(
 
 ###
 
-Conditioning on a Game 1 loss leaves `2^6 = 64` equally likely outcomes across the remaining six games, of which `15 + 6 + 1 = 22` give the Cavaliers at least four wins—an exact comeback probability of `22/64 = 0.344` (`0.343` by simulation).
+After a Game 1 loss, the last six games have 64 equally likely outcomes, and 22 of them give the Cavaliers at least four wins. Their chance of a comeback is 22/64 = 0.344.
 
-### Exercise 8
+### Exercise 9
 
-Examine how strongly a best-of-7 format amplifies a favorite's single-game edge `fav_p` from `0.50` to `0.95` in steps of `0.05` (Exercise 11). Replace the code in that chunk with random seed `1986` so that for each `fav_p` it computes the underdog's `exact_win` probability (`4` or more wins in `7` games at single-game rate `1 - fav_p`), a `4,000`-series Monte Carlo estimate `mc_win`, and `abs_error`. Render.
+With seed 1986, replace the code in that chunk with the underdog's exact and simulated chances of winning a best-of-seven series, using 4,000 series, as the favorite's chance per game goes from 0.50 to 0.95 in steps of 0.05. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-8
+#| label: monte-carlo-simulation-and-combinatorics-9
 #| echo: false
 learnr2::question(
-  "Examine how strongly a best-of-7 format amplifies a favorite's single-game edge fav_p from 0.50 to 0.95 in steps of 0.05 (Exercise 11). Replace the code in that chunk with random seed 1986 so that for each fav_p it computes the underdog's exact_win probability (4 or more wins in 7 games at single-game rate 1 - fav_p), a 4,000-series Monte Carlo estimate mc_win, and abs_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "With seed 1986, replace the code in that chunk with the underdog's exact and simulated chances of winning a best-of-seven series, using 4,000 series, as the favorite's chance per game goes from 0.50 to 0.95 in steps of 0.05. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -471,7 +496,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-8-answer
+#| label: monte-carlo-simulation-and-combinatorics-9-answer
 #| echo: true
 set.seed(1986)
 tibble(fav_p = seq(0.50, 0.95, by = 0.05)) |>
@@ -493,19 +518,19 @@ tibble(fav_p = seq(0.50, 0.95, by = 0.05)) |>
 
 ###
 
-An underdog with a `25%` single-game chance (`fav_p = 0.75`) wins only `7.06%` of best-of-7 series (`0.0690` in simulation), and a `15%` underdog (`fav_p = 0.85`) wins just `1.21%` of series—explaining why heavy favorites rarely lose seven-game NBA or NHL rounds.
+An underdog with a 25% chance of winning each game wins only 7.06% of best-of-seven series. A 15% underdog wins just 1.21%.
 
-### Exercise 9
+### Exercise 10
 
-Fix the favorite's single-game win probability at `0.75` (so the underdog wins each game with probability `0.25`) and vary the odd `series_length` from `1` to `25` by `2` (Exercise 12). Replace the code in that chunk with random seed `1986` so that it computes `wins_needed = (series_length + 1) / 2`, `exact_win`, a `4,000`-series `mc_win` estimate, and `abs_error`, printing all `13` rows. Render.
+Fix the underdog's chance of winning each game at 0.25. Replace the code in that chunk so that, with seed 1986, it gives the exact and simulated chances that the underdog wins series of every odd length from 1 to 25 games, using 4,000 series each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-9
+#| label: monte-carlo-simulation-and-combinatorics-10
 #| echo: false
 learnr2::question(
-  "Fix the favorite's single-game win probability at 0.75 (so the underdog wins each game with probability 0.25) and vary the odd series_length from 1 to 25 by 2 (Exercise 12). Replace the code in that chunk with random seed 1986 so that it computes wins_needed = (series_length + 1) / 2, exact_win, a 4,000-series mc_win estimate, and abs_error, printing all 13 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Fix the underdog's chance of winning each game at 0.25. Replace the code in that chunk so that, with seed 1986, it gives the exact and simulated chances that the underdog wins series of every odd length from 1 to 25 games, using 4,000 series each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -514,7 +539,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-9-answer
+#| label: monte-carlo-simulation-and-combinatorics-10-answer
 #| echo: true
 set.seed(1986)
 tibble(series_length = seq(1, 25, by = 2)) |>
@@ -538,19 +563,19 @@ tibble(series_length = seq(1, 25, by = 2)) |>
 
 ###
 
-Extending a playoff from single elimination (`series_length = 1`, `25.0%` upset rate, like the NFL playoffs or NCAA basketball tournament) to best-of-5 (`10.4%`), best-of-7 (`7.06%`), and best-of-25 (`0.337%`) steadily averages away single-game luck.
+The underdog wins a single game 25.0% of the time, a best-of-seven series 7.06% of the time, and a best-of-25 series only 0.337% of the time. Longer series average away the luck of single games.
 
-### Exercise 10
+### Exercise 11
 
-Replace the code in that chunk so that it plots the underdog's series-win probability (`0.25` single-game win rate) across odd series lengths `1` through `25`, displaying the exact probability as a connected line and the `4,000`-series Monte Carlo estimates (random seed `1986`) as points. Render.
+Replace the code in that chunk with a plot of the underdog's chance of winning against series length, showing the exact probability as a line and the simulated estimates as points. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-10
+#| label: monte-carlo-simulation-and-combinatorics-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots the underdog's series-win probability (0.25 single-game win rate) across odd series lengths 1 through 25, displaying the exact probability as a connected line and the 4,000-series Monte Carlo estimates (random seed 1986) as points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a plot of the underdog's chance of winning against series length, showing the exact probability as a line and the simulated estimates as points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -561,7 +586,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-10-answer
+#| label: monte-carlo-simulation-and-combinatorics-11-answer
 #| echo: true
 #| fig-alt: "Line and point plot of an underdog's playoff series win probability across odd series lengths from 1 to 25 when the underdog has a 0.25 single-game win chance. Both the exact curve and Monte Carlo points fall steeply from 0.25 at 1 game to 0.071 at 7 games and 0.003 at 25 games."
 set.seed(1986)
@@ -587,19 +612,19 @@ tibble(series_length = seq(1, 25, by = 2)) |>
 
 ###
 
-Most of the upset reduction occurs between `1` and `9` games, where the curve plunges from `0.250` to `0.0489`, before flattening asymptotically toward zero at longer series lengths.
+Most of the drop happens between 1 and 9 games, where the curve falls from 0.250 to 0.0489. After that it flattens toward zero.
 
-### Exercise 11
+### Exercise 12
 
-Improve the playoff series plot so it is publication-ready. Format the y-axis as percentages, label every odd series length from `1` to `25` on the x-axis, add a dashed horizontal reference line at `25%` (the single-game upset rate), map `"Exact Binomial"` and `"Monte Carlo (4,000 series)"` into a clean legend, use a minimal theme, and add a title, a subtitle stating the drop from `25.0%` in 1 game to `7.1%` in 7 games and `0.3%` in 25 games, and a source caption. Render.
+Improve the plot. Show the y-axis as percentages, label every odd series length, add a dashed line at the 25% single-game rate, and give the line and points a legend. Add a title, a subtitle with the main finding, axis labels, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-11
+#| label: monte-carlo-simulation-and-combinatorics-12
 #| echo: false
 learnr2::question(
-  "Improve the playoff series plot so it is publication-ready. Format the y-axis as percentages, label every odd series length from 1 to 25 on the x-axis, add a dashed horizontal reference line at 25% (the single-game upset rate), map \"Exact Binomial\" and \"Monte Carlo (4,000 series)\" into a clean legend, use a minimal theme, and add a title, a subtitle stating the drop from 25.0% in 1 game to 7.1% in 7 games and 0.3% in 25 games, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Show the y-axis as percentages, label every odd series length, add a dashed line at the 25% single-game rate, and give the line and points a legend. Add a title, a subtitle with the main finding, axis labels, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -610,7 +635,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-11-answer
+#| label: monte-carlo-simulation-and-combinatorics-12-answer
 #| echo: true
 #| fig-alt: "Polished line and point chart comparing Exact Binomial and 4,000-series Monte Carlo upset probabilities across odd playoff series lengths from 1 to 25 for a 25% single-game underdog. A dashed horizontal line marks the 25.0% single-game upset rate, while series upset chances drop to 7.1% at 7 games and 0.3% at 25 games."
 set.seed(1986)
@@ -651,9 +676,34 @@ tibble(series_length = seq(1, 25, by = 2)) |>
 
 ###
 
-Overlaying the `4,000`-series Monte Carlo points directly onto the exact binomial curve visually confirms that simulation tracks the mathematical distribution within half a percentage point at every odd series length.
+The simulated points fall within half a percentage point of the exact curve at every series length. When both are available, their agreement is a good check on each.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: monte-carlo-simulation-and-combinatorics-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows the chance that a team with a 25% chance of winning each game wins a series of 1 to 25 games. That chance falls to 7.1% for a best-of-seven series and 0.3% for best-of-25, and the simulated points match the exact curve.
+
+###
+
+A single-elimination format, like the NFL playoffs or the NCAA basketball tournament, gives the underdog its full single-game chance of an upset.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below and push to GitHub:
 
@@ -664,7 +714,7 @@ Add Monte Carlo and combinatorics playoff analysis
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: monte-carlo-simulation-and-combinatorics-12
+#| label: monte-carlo-simulation-and-combinatorics-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message \"Add Monte Carlo and combinatorics playoff analysis\" and push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -682,15 +732,15 @@ a4c91e2 Add Monte Carlo and combinatorics playoff analysis
 
 ###
 
-Playoff upsets shrink with series length for the same reason Monte Carlo estimates sharpen with more replicates: averaging more independent binary trials pulls the observed win proportion closer to its true probability `p`.
+Upsets shrink with series length for the same reason Monte Carlo estimates sharpen with more simulations. Averaging more independent trials pulls the observed proportion closer to its true probability.
 
 ## Conditional puzzles and convergence
 
-Human intuition often misjudges conditional updates and shared-match probabilities, treating unequal possibilities as `50-50` in the Monty Hall game or underestimating how quickly duplicate birthdays arise in medium-sized rooms. This section analyzes the Monty Hall problem, six-sided die streaks, the birthday problem, and how many Monte Carlo replicates are needed before an estimate stabilizes in practice.
+Intuition often fails with conditional probability, as in the Monty Hall problem, and with shared birthdays. This section works through both, and then asks how many simulations are enough.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` with random seed `1986` that simulates `10,000` plays of the three-door Monty Hall game under the `"stick"` strategy and `10,000` plays under the `"switch"` strategy (after the host opens an unchosen goat door). Return a two-row summary table reporting `strategy`, `exact_prob`, `mc_prob`, and `abs_error`. Render.
+In the Monty Hall game, the host opens a door with a goat after the contestant picks one of three doors. Start a new chunk that, with seed 1986, simulates 10,000 games for sticking and 10,000 for switching, and compares the win rates with the exact ones. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -698,7 +748,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd with random seed 1986 that simulates 10,000 plays of the three-door Monty Hall game under the \"stick\" strategy and 10,000 plays under the \"switch\" strategy (after the host opens an unchosen goat door). Return a two-row summary table reporting strategy, exact_prob, mc_prob, and abs_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In the Monty Hall game, the host opens a door with a goat after the contestant picks one of three doors. Start a new chunk that, with seed 1986, simulates 10,000 games for sticking and 10,000 for switching, and compares the win rates with the exact ones. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -733,11 +783,11 @@ tibble(
 
 ###
 
-Sticking wins `0.337` of simulated games (`1/3 = 0.333` exact) because the host's reveal never alters whether the initial pick held the prize, whereas switching wins `0.674` (`2/3 = 0.667` exact) by capturing every game in which the contestant initially picked a goat.
+Sticking wins 0.337 of the simulated games, close to the exact 1/3, because the host's choice cannot change whether the first pick was right. Switching wins whenever the first pick was a goat, which happens 2/3 of the time.
 
 ### Exercise 2
 
-Verify that `2/3` result without randomness by enumerating all `9` equally likely pairs of `prize` door (`"1"`, `"2"`, `"3"`) and contestant `pick` (`"1"`, `"2"`, `"3"`). Replace the code in that chunk so that it displays a nine-row table with `prize`, `pick`, valid `host_shows` door options, the resulting `switch_to` door (when the host opens the first available goat door), `stick_wins`, and `switch_wins`. Render.
+Replace the code in that chunk with a table of all 9 equally likely pairs of prize door and contestant pick. Show the door the host opens, the door a switch goes to, and whether sticking or switching wins. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -745,7 +795,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-2
 #| echo: false
 learnr2::question(
-  "Verify that 2/3 result without randomness by enumerating all 9 equally likely pairs of prize door (\"1\", \"2\", \"3\") and contestant pick (\"1\", \"2\", \"3\"). Replace the code in that chunk so that it displays a nine-row table with prize, pick, valid host_shows door options, the resulting switch_to door (when the host opens the first available goat door), stick_wins, and switch_wins. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a table of all 9 equally likely pairs of prize door and contestant pick. Show the door the host opens, the door a switch goes to, and whether sticking or switching wins. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -770,11 +820,11 @@ expand_grid(prize = doors, pick = doors) |>
 
 ###
 
-In the `6` rows where `pick != prize`, the host is forced onto the lone remaining goat door (`host_shows` has only a single choice), forcing `switch_to` onto `prize` in all `6` of `9` cases (`6/9 = 2/3`).
+In the 6 rows where the pick is wrong, the host has only one goat door to open, so switching always lands on the prize. Switching wins in 6 of the 9 cases, or 2/3.
 
 ### Exercise 3
 
-Test the multiplication rule for independent complements on a fair six-sided die (Chapter Exercise 6). Replace the code in that chunk with random seed `1986` so that across `rolls` of `1`, `4`, `6`, and `12` throws it compares the exact probability `(5/6)^rolls` of seeing zero sixes (`exact_no_six`) and its `10,000`-trial Monte Carlo counterpart (`mc_no_six`), along with the complementary probabilities of seeing at least one six (`exact_at_least_one_six` and `mc_at_least_one_six`). Render.
+Replace the code in that chunk so that, with seed 1986, it compares exact and simulated chances of no sixes, and of at least one six, in 1, 4, 6, and 12 rolls of a die, using 10,000 trials each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -782,7 +832,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-3
 #| echo: false
 learnr2::question(
-  "Test the multiplication rule for independent complements on a fair six-sided die (Chapter Exercise 6). Replace the code in that chunk with random seed 1986 so that across rolls of 1, 4, 6, and 12 throws it compares the exact probability (5/6)^rolls of seeing zero sixes (exact_no_six) and its 10,000-trial Monte Carlo counterpart (mc_no_six), along with the complementary probabilities of seeing at least one six (exact_at_least_one_six and mc_at_least_one_six). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, with seed 1986, it compares exact and simulated chances of no sixes, and of at least one six, in 1, 4, 6, and 12 rolls of a die, using 10,000 trials each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -811,11 +861,11 @@ tibble(rolls = c(1L, 4L, 6L, 12L)) |>
 
 ###
 
-Rolling a six-sided die six times still misses a `6` on `(5/6)^6 = 0.335` of trials (`0.337` in simulation), whereas `4` rolls already push the chance of at least one `6` past `50%` (`0.518` exact, the famous 17th-century Chevalier de Méré wager).
+Rolls are independent, so the chance of no six is 5/6 multiplied once for each roll. In 4 rolls, the chance of at least one six is already 0.518, the basis of the Chevalier de Méré's famous 17th-century wager.
 
 ### Exercise 4
 
-Turn to the chapter's birthday problem for a `50`-person classroom, representing non-leap birthdays as integers `1` through `365` sampled with replacement. Replace the code in that chunk with random seed `1` so that it draws one classroom of `50` birthdays to report `n`, `unique_days`, and `duplicates`, followed by `mc_prob` across `5,000` simulated 50-person classrooms and `exact_prob` computed via the complement multiplication rule $1 - \prod_{k=0}^{49} (365 - k) / 365$. Render.
+Replace the code in that chunk so that, with seed 1, it draws 50 birthdays from days 1 to 365 and counts the unique days and duplicates. Add the chance of a shared birthday, both exact and from 5,000 simulated classes of 50. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -823,7 +873,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-4
 #| echo: false
 learnr2::question(
-  "Turn to the chapter's birthday problem for a 50-person classroom, representing non-leap birthdays as integers 1 through 365 sampled with replacement. Replace the code in that chunk with random seed 1 so that it draws one classroom of 50 birthdays to report n, unique_days, and duplicates, followed by mc_prob across 5,000 simulated 50-person classrooms and exact_prob computed via the complement multiplication rule. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, with seed 1, it draws 50 birthdays from days 1 to 365 and counts the unique days and duplicates. Add the chance of a shared birthday, both exact and from 5,000 simulated classes of 50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -850,11 +900,11 @@ tibble(
 
 ###
 
-Even though `50` students cover less than one-seventh of the `365`-day calendar, our first simulated room contains `48` unique birthdays and `2` duplicates, matching the `97.0%` (`0.970`) exact probability that at least two students share a birthday.
+Our simulated class of 50 has 2 duplicated birthdays. The exact chance that at least two of 50 people share a birthday is 0.970.
 
 ### Exercise 5
 
-Build the chapter's birthday lookup table across group sizes `n` from `1` to `60`. Replace the code in that chunk with random seed `1986` so that for every `n` in `1:60` it computes `exact_prob`, a `2,000`-classroom `mc_prob` estimate, and `abs_error`, then filters to display milestone group sizes `10`, `20`, `23`, `30`, `32`, `40`, `50`, and `60`. Render.
+Replace the code in that chunk so that, with seed 1986, it gives the exact and simulated chances of a shared birthday for every group size from 1 to 60, using 2,000 classes each. Show only sizes 10, 20, 23, 30, 32, 40, 50, and 60. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -862,7 +912,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-5
 #| echo: false
 learnr2::question(
-  "Build the chapter's birthday lookup table across group sizes n from 1 to 60. Replace the code in that chunk with random seed 1986 so that for every n in 1:60 it computes exact_prob, a 2,000-classroom mc_prob estimate, and abs_error, then filters to display milestone group sizes 10, 20, 23, 30, 32, 40, 50, and 60. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, with seed 1986, it gives the exact and simulated chances of a shared birthday for every group size from 1 to 60, using 2,000 classes each. Show only sizes 10, 20, 23, 30, 32, 40, 50, and 60. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -891,11 +941,11 @@ tibble(n = 1:60) |>
 
 ###
 
-Shared-birthday probabilities accelerate because the number of person-to-person pairs `n(n - 1) / 2` grows quadratically: `23` people form `253` pairs (`0.507` exact), `32` people form `496` pairs (`0.753` exact), and `60` people form `1,770` pairs (`0.994` exact).
+The chance grows fast because the number of pairs of people grows with the square of the group size. A group of 23 people forms 253 pairs, and its chance of a shared birthday is already 0.507.
 
 ### Exercise 6
 
-Extract the exact group-size cutoffs for betting thresholds `0.25`, `0.50`, `0.75`, `0.90`, and `0.99`. Replace the code in that chunk with random seed `1986` so that from the `1` to `60` birthday table (`2,000` simulated rooms per `n`) it finds for each `target` the smallest group size `min_n` where `exact_prob >= target`, alongside `exact_prob` and `mc_prob` at `min_n`. Render.
+Using the same table, replace the code in that chunk so that it finds the smallest group whose exact chance of a shared birthday is at least 0.25, 0.50, 0.75, 0.90, and 0.99. Keep seed 1986. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -903,7 +953,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-6
 #| echo: false
 learnr2::question(
-  "Extract the exact group-size cutoffs for betting thresholds 0.25, 0.50, 0.75, 0.90, and 0.99. Replace the code in that chunk with random seed 1986 so that from the 1 to 60 birthday table (2,000 simulated rooms per n) it finds for each target the smallest group size min_n where exact_prob >= target, alongside exact_prob and mc_prob at min_n. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Using the same table, replace the code in that chunk so that it finds the smallest group whose exact chance of a shared birthday is at least 0.25, 0.50, 0.75, 0.90, and 0.99. Keep seed 1986. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -938,11 +988,11 @@ tibble(target = c(0.25, 0.50, 0.75, 0.90, 0.99)) |>
 
 ###
 
-Answer the chapter's two betting questions directly: a shared birthday first becomes more likely than not at `min_n = 23` (`50.7%`), crosses three-quarters odds at `min_n = 32` (`75.3%`), and exceeds `99%` by `min_n = 57` (`99.0%`).
+A shared birthday becomes more likely than not with 23 people, three-quarters likely with 32, and over 99% likely with 57.
 
 ### Exercise 7
 
-Now explore the chapter's "Infinity in practice" question—how large the Monte Carlo replicate count `B` must be—using the `n = 25` birthday problem (`exact_prob = 0.569`). Replace the code in that chunk with random seed `1986` so that across `B` in `10`, `30`, `100`, `300`, `1,000`, `3,000`, and `10,000` it computes `mc_prob`, `exact_prob`, `abs_error`, and `theoretical_se` ($\sqrt{p(1 - p) / B}$). Render.
+For a group of 25, replace the code in that chunk so that, with seed 1986, it compares the simulated chance of a shared birthday with the exact 0.569 for B of 10, 30, 100, 300, 1,000, 3,000, and 10,000 simulations. Include the theoretical standard error. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -950,7 +1000,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-7
 #| echo: false
 learnr2::question(
-  "Now explore the chapter's \"Infinity in practice\" question—how large the Monte Carlo replicate count B must be—using the n = 25 birthday problem (exact_prob = 0.569). Replace the code in that chunk with random seed 1986 so that across B in 10, 30, 100, 300, 1,000, 3,000, and 10,000 it computes mc_prob, exact_prob, abs_error, and theoretical_se. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "For a group of 25, replace the code in that chunk so that, with seed 1986, it compares the simulated chance of a shared birthday with the exact 0.569 for B of 10, 30, 100, 300, 1,000, 3,000, and 10,000 simulations. Include the theoretical standard error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -979,11 +1029,11 @@ tibble(B = c(10L, 30L, 100L, 300L, 1000L, 3000L, 10000L)) |>
 
 ###
 
-Because `theoretical_se` shrinks at the $\sqrt{B}$ rate—requiring `100` times more replicates to cut standard error tenfold, from `0.0495` at `B = 100` to `0.00495` at `B = 10,000`—estimates bounce by nearly seven percentage points at `B = 100` (`0.500` vs `0.569`) before tightening to `0.001` error by `B = 3,000`.
+The standard error shrinks with the square root of B, so cutting it tenfold takes 100 times as many simulations. It falls from 0.0495 at B = 100 to 0.00495 at B = 10,000.
 
 ### Exercise 8
 
-Confirm that $\sqrt{p(1 - p) / B}$ scaling empirically by running `50` independent Monte Carlo estimates at each replicate size `B` in `10`, `100`, `1,000`, and `3,000` for the `n = 25` birthday problem. Replace the code in that chunk with random seed `1986` to report `B`, `mean_est`, `empirical_sd`, `theoretical_se`, and `max_abs_error` across those `50` repeated runs. Render.
+Replace the code in that chunk so that, with seed 1986, it runs 50 separate simulations at each B of 10, 100, 1,000, and 3,000. Compare the spread of the 50 estimates with the theoretical standard error, and show the largest error. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -991,7 +1041,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-8
 #| echo: false
 learnr2::question(
-  "Confirm that square-root-of-B scaling empirically by running 50 independent Monte Carlo estimates at each replicate size B in 10, 100, 1,000, and 3,000 for the n = 25 birthday problem. Replace the code in that chunk with random seed 1986 to report B, mean_est, empirical_sd, theoretical_se, and max_abs_error across those 50 repeated runs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, with seed 1986, it runs 50 separate simulations at each B of 10, 100, 1,000, and 3,000. Compare the spread of the 50 estimates with the theoretical standard error, and show the largest error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1025,11 +1075,11 @@ tibble(B = c(10L, 100L, 1000L, 3000L)) |>
 
 ###
 
-At `B = 10`, a single simulation can miss `0.569` by `0.431` (`empirical_sd = 0.139`), whereas at `B = 3,000` the empirical spread across `50` runs drops to `0.0101` (`theoretical_se = 0.00904`) and the worst miss out of `50` runs is under `3` percentage points (`0.0284`).
+At B = 10, one simulation missed 0.569 by 0.431. At B = 3,000, the 50 estimates have a spread of 0.0101, close to the theoretical 0.00904.
 
 ### Exercise 9
 
-Construct a 40-point log-spaced grid of unique replicate counts `B` from `10` to `10,000` (`10^1` to `10^4`) for the `n = 25` birthday problem with random seed `1986`. Replace the code in that chunk so that it groups those grid points into three regimes—`"Small (B < 100)"`, `"Moderate (100 <= B < 3,000)"`, and `"Stabilized (B >= 3,000)"`—and summarizes `grid_points`, `mean_abs_error`, and `max_abs_error`. Render.
+Replace the code in that chunk so that, with seed 1986, it simulates 40 values of B spaced evenly on a log scale from 10 to 10,000. Group them into B below 100, 100 to 3,000, and 3,000 or more, and show the mean and largest error in each group. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -1037,7 +1087,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conditional-puzzles-and-convergence-9
 #| echo: false
 learnr2::question(
-  "Construct a 40-point log-spaced grid of unique replicate counts B from 10 to 10,000 (10^1 to 10^4) for the n = 25 birthday problem with random seed 1986. Replace the code in that chunk so that it groups those grid points into three regimes—\"Small (B < 100)\", \"Moderate (100 <= B < 3,000)\", and \"Stabilized (B >= 3,000)\"—and summarizes grid_points, mean_abs_error, and max_abs_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, with seed 1986, it simulates 40 values of B spaced evenly on a log scale from 10 to 10,000. Group them into B below 100, 100 to 3,000, and 3,000 or more, and show the mean and largest error in each group. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1077,11 +1127,11 @@ tibble(B = unique(round(10^seq(1, 4, length.out = 40)))) |>
 
 ###
 
-Mean absolute error drops tenfold from `0.0551` below `B = 100` (`max_abs_error = 0.169`) to `0.00522` once `B >= 3,000` (`max_abs_error = 0.0107`), backing up the chapter's visual rule of thumb that `n = 25` birthday estimates stabilize near $10^{3.5} \approx 3,000$ replicates.
+The mean error falls tenfold, from 0.0551 below B = 100 to 0.00522 at 3,000 or more. This backs the chapter's rule of thumb that estimates for 25 people settle near 3,000 simulations.
 
 ### Exercise 10
 
-Replace the code in that chunk so that it plots the 40-point Monte Carlo convergence trace for the `n = 25` birthday problem (random seed `1986`) with base-10 logarithm of `B` on the x-axis, simulated `mc_prob` on the y-axis, and a dashed horizontal line at the exact probability `0.569`, matching the chapter's "Infinity in practice" figure. Render.
+Replace the code in that chunk with a plot of the 40 estimates against B on a log scale, with a dashed line at the exact chance of 0.569. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1089,7 +1139,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: conditional-puzzles-and-convergence-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots the 40-point Monte Carlo convergence trace for the n = 25 birthday problem (random seed 1986) with base-10 logarithm of B on the x-axis, simulated mc_prob on the y-axis, and a dashed horizontal line at the exact probability 0.569, matching the chapter's \"Infinity in practice\" figure. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a plot of the 40 estimates against B on a log scale, with a dashed line at the exact chance of 0.569. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1122,11 +1172,11 @@ tibble(B = unique(round(10^seq(1, 4, length.out = 40)))) |>
 
 ###
 
-Even when a closed-form answer is unknown in real research, plotting the estimate across orders of magnitude of `B` reveals whether fluctuations have narrowed enough for the target precision or whether `B` is still in the noisy left-hand funnel.
+In real research the exact answer is usually unknown. Plotting the estimate across orders of magnitude of B shows whether it has settled down enough.
 
 ### Exercise 11
 
-Polish the `n = 25` Monte Carlo convergence plot for publication. Display `B` directly on a base-10 logarithmic x-axis with comma-formatted breaks (`10`, `100`, `1,000`, `3,000`, `10,000`), format the y-axis as percentages, add a shaded 95% theoretical Monte Carlo error band ($p \pm 1.96 \sqrt{p(1 - p) / B}$) around the dashed exact line (`56.9%`), add a vertical dotted marker at `B = 3,000`, use a minimal theme, and include a clear title, a subtitle stating the `56.9%` exact probability and sub-1.1-percentage-point error beyond `3,000` replicates, and a source caption. Render.
+Improve the plot. Label B on its log scale, and show the y-axis as percentages. Shade the 95% theoretical error band around the exact line, and mark B = 3,000 with a dotted line. Add a title, a subtitle with the main finding, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1134,7 +1184,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: conditional-puzzles-and-convergence-11
 #| echo: false
 learnr2::question(
-  "Polish the n = 25 Monte Carlo convergence plot for publication. Display B directly on a base-10 logarithmic x-axis with comma-formatted breaks (10, 100, 1,000, 3,000, 10,000), format the y-axis as percentages, add a shaded 95% theoretical Monte Carlo error band around the dashed exact line (56.9%), add a vertical dotted marker at B = 3,000, use a minimal theme, and include a clear title, a subtitle stating the 56.9% exact probability and sub-1.1-percentage-point error beyond 3,000 replicates, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Label B on its log scale, and show the y-axis as percentages. Shade the 95% theoretical error band around the exact line, and mark B = 3,000 with a dotted line. Add a title, a subtitle with the main finding, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1185,13 +1235,38 @@ tibble(B = unique(round(10^seq(1, 4, length.out = 40)))) |>
 
 ###
 
-Almost every simulated dot falls inside the blue $\pm 1.96 \sqrt{p(1-p)/B}$ funnel—visualizing both why small simulations are noisy and why checking stability across a log-spaced grid tells an analyst when `B` is large enough.
+Almost every dot falls inside the band, which narrows as B grows. Small simulations are noisy, and checking stability across many values of B shows when B is large enough.
+
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: conditional-puzzles-and-convergence-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows simulated estimates of the chance that two of 25 people share a birthday, for B from 10 to 10,000 simulations. The estimates swing widely for small B and settle near the exact 56.9% once B reaches about 3,000.
+
+###
+
+The band is 1.96 standard errors wide on each side, and the standard error shrinks with the square root of B. That is why the band narrows slowly as B grows.
 
 ## Summary
 
-This tutorial covered [Chapter 5: Discrete Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/discrete-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to approximate discrete probability distributions with Monte Carlo simulation, count permutations and combinations, apply conditional probability and the law of total probability, and judge when a simulation has converged.
+This tutorial covered [Chapter 5: Discrete Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/discrete-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You learned to estimate probabilities by simulation, to count permutations and combinations, to use conditional probability, and to check that a simulation has run long enough.
 
-For a deeper mathematical treatment of combinatorics, conditional probability, and the birthday and Monty Hall problems, read Joseph K. Blitzstein and Jessica Hwang's [*Introduction to Probability*](https://projects.iq.harvard.edu/stat110/home) (2nd edition) or Charles M. Grinstead and J. Laurie Snell's open-access [*Introduction to Probability*](https://math.dartmouth.edu/~prob/prob/prob.pdf).
+For more on combinatorics and conditional probability, read Joseph K. Blitzstein and Jessica Hwang's [*Introduction to Probability*](https://projects.iq.harvard.edu/stat110/home) (2nd edition) or Charles M. Grinstead and J. Laurie Snell's open-access [*Introduction to Probability*](https://math.dartmouth.edu/~prob/prob/prob.pdf).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1217,7 +1292,7 @@ Your answer should look like `https://github.com/your-github-username/discrete-p
 
 ###
 
-Your committed report pairs an exact-versus-Monte-Carlo playoff series curve with a convergence diagnostic funnel for the birthday problem.
+Each simulated number in your report depends on its seed. Recording the seed in the QMD lets anyone reproduce your numbers exactly.
 
 ### Exercise 2
 
@@ -1245,7 +1320,7 @@ Your answer should look like `https://your-github-username.github.io/discrete-pr
 
 ###
 
-Exact combinatorics and Monte Carlo simulation complement each other across data science: math supplies instant, noise-free answers when outcomes are tractable to count, and simulation handles arbitrary conditional rules whenever you verify that `B` has stabilized.
+Exact counting gives instant, noise-free answers when outcomes are easy to count. Simulation handles harder rules, as long as you check that B is large enough.
 
 ## Your Answers
 

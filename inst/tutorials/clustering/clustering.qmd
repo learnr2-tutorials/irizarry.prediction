@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 32: Unsupervised Learning: Clustering](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/clustering.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to group unlabeled observations with hierarchical clustering and dendrograms, reveal two-way sample and feature structure with filtered heatmaps, partition high-dimensional matrices with multi-start k-means, and evaluate clusters against reference labels using purity and chance-corrected agreement metrics.
+This tutorial covers [Chapter 32: Unsupervised Learning: Clustering](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/clustering.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn to group unlabeled observations with hierarchical clustering, heatmaps, and k-means, and to judge clusters against known labels. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -101,15 +101,15 @@ library(tidyverse)
 
 ###
 
-Loading **tidyverse** after **matrixStats** keeps **dplyr**'s `count()` active in your session while still providing fast matrix standard-deviation helpers from **matrixStats** and datasets such as `movielens`, `tissue_gene_expression`, and `mnist_27` from **dslabs**.
+Loading **tidyverse** last keeps **dplyr**'s `count()` from being masked. **matrixStats** adds fast matrix standard deviations, and **dslabs** supplies `movielens`, `tissue_gene_expression`, `mnist_27`, and `olive`.
 
 ## Hierarchical clustering and heatmaps
 
-Hierarchical clustering starts with each observation in its own group and recursively merges the two closest groups until all observations belong to a single tree, called a *dendrogram*. This section centers `movielens` ratings and `tissue_gene_expression` profiles, clusters both observations and features, and filters high-variance genes for two-way heatmaps.
+Hierarchical clustering starts with each observation in its own group and keeps merging the two closest groups until one tree, a *dendrogram*, remains. This section clusters movie ratings and gene-expression profiles.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that filters `movielens` to users with at least `100` ratings, keeps the `50` movies with the most ratings among those active users, reshapes the ratings into a movie-by-user matrix (sorted by `title` and `userId`, with `": Episode"` removed from row names and titles truncated to `20` characters), subtracts each movie's mean rating across available users, and summarizes `n_movies`, `n_users`, `missing_prop`, `min_raw_mean`, `max_raw_mean`, and `max_abs_centered`. Render.
+Add a chunk that builds `movies` from `movielens`: one row per movie for the 50 most-rated movies among users with at least 100 ratings, with titles shortened to 20 characters and each movie's ratings centered on its mean. Summarize the matrix. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that filters movielens to users with at least 100 ratings, keeps the 50 movies with the most ratings among those active users, reshapes the ratings into a movie-by-user matrix (sorted by title and userId, with \": Episode\" removed from row names and titles truncated to 20 characters), subtracts each movie's mean rating across available users, and summarizes n_movies, n_users, missing_prop, min_raw_mean, max_raw_mean, and max_abs_centered. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that builds movies from movielens: one row per movie for the 50 most-rated movies among users with at least 100 ratings, with titles shortened to 20 characters and each movie's ratings centered on its mean. Summarize the matrix. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -157,13 +157,15 @@ tibble(
 )
 ```
 
+The rest of this section uses this object. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Across the `50` popular movies and `263` active users, `47.2%` of user-movie cells are missing and uncentered movie averages span `3.21` to `4.44` stars. Subtracting each movie's row mean drives every row average to numerical zero (`3.78e-16` at most) so distances reflect shared taste patterns across users rather than overall popularity.
+Across 50 movies and 263 users, 47.2% of the cells are missing. Centering each movie on its mean makes distances reflect shared taste rather than overall popularity.
 
 ### Exercise 2
 
-Replace the code in that chunk so that it computes pairwise Euclidean distances across all `50` centered movies in `movies` and returns a table showing the five closest movie pairs, the pair `"Raiders of the Lo..."` and `"Silence of the La..."`, and the two farthest pairs overall. Render.
+Replace the summary with the distances between every pair of movies in `movies`. Show the five closest pairs, the pair *Raiders of the Lost Ark* and *The Silence of the Lambs*, and the two farthest pairs. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -171,7 +173,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it computes pairwise Euclidean distances across all 50 centered movies in movies and returns a table showing the five closest movie pairs, the pair \"Raiders of the Lo...\" and \"Silence of the La...\", and the two farthest pairs overall. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the summary with the distances between every pair of movies in movies. Show the five closest pairs, the pair Raiders of the Lost Ark and The Silence of the Lambs, and the two farthest pairs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -204,11 +206,11 @@ bind_rows(
 
 ###
 
-`dist()` scales pairwise distances for missing entries so movies are not penalized for having more common raters. Sequels sit closest together—*Lord of the Rings* pairs at `7.93` and `8.27` and *Star Wars* episodes at `8.98` and `10.1`—whereas *Raiders of the Lost Ark* and *The Silence of the Lambs* sit `15.1` apart and *Titanic* sits `26.7` away from *Fargo*.
+Sequels sit closest together, with the *Lord of the Rings* films at distances of 7.93 and 8.27. *Titanic* sits 26.7 away from *Fargo*.
 
 ### Exercise 3
 
-Replace the code in that chunk so that it runs hierarchical clustering on the centered movie distances, cuts the dendrogram into `10` clusters, and summarizes each cluster's movie count and comma-separated list of titles. Render.
+Replace that with a hierarchical clustering of the movies, cut into 10 clusters. Show each cluster's number of movies and their titles. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -216,7 +218,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-3
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it runs hierarchical clustering on the centered movie distances, cuts the dendrogram into 10 clusters, and summarizes each cluster's movie count and comma-separated list of titles. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace that with a hierarchical clustering of the movies, cut into 10 clusters. Show each cluster's number of movies and their titles. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -243,11 +245,11 @@ tibble(
 
 ###
 
-Without genre labels, `hclust()` and `cutree()` uncover recognizable audience niches: Cluster `2` groups `6` critically acclaimed crime dramas (*American Beauty*, *Fargo*, *The Godfather*, *Pulp Fiction*, *The Silence of the Lambs*, *The Usual Suspects*), Cluster `9` groups all `6` *Lord of the Rings* and *Star Wars* films, and *Titanic* forms a singleton cluster (`10`).
+Without genre labels, the clusters find real niches: one holds six acclaimed crime dramas, such as *Fargo* and *Pulp Fiction*, and another all six *Lord of the Rings* and *Star Wars* films. *Titanic* sits alone.
 
 ### Exercise 4
 
-Clustering the `263` users directly fails when two users rated zero of the `50` movies in common. Replace the code in that chunk so that it counts the number of commonly rated movies for every pair of users, reports total user pairs and zero-overlap pairs, filters to users who rated at least `22` of the `50` movies (guaranteeing nonzero pairwise overlap), centers each retained user's ratings, runs hierarchical clustering, and counts users across `7` clusters. Render.
+Now cluster the users. Count the pairs of users who rated no movies in common, keep the users who rated at least 22 of the 50 movies, center each user's ratings, and cut a hierarchical clustering into 7 clusters. Count the users in each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -255,7 +257,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-4
 #| echo: false
 learnr2::question(
-  "Clustering the 263 users directly fails when two users rated zero of the 50 movies in common. Replace the code in that chunk so that it counts the number of commonly rated movies for every pair of users, reports total user pairs and zero-overlap pairs, filters to users who rated at least 22 of the 50 movies (guaranteeing nonzero pairwise overlap), centers each retained user's ratings, runs hierarchical clustering, and counts users across 7 clusters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Now cluster the users. Count the pairs of users who rated no movies in common, keep the users who rated at least 22 of the 50 movies, center each user's ratings, and cut a hierarchical clustering into 7 clusters. Count the users in each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -283,11 +285,11 @@ tibble(
 
 ###
 
-Among all `34,453` user pairs, `202` share zero rated movies and produce missing Euclidean distances in `dist()`. Restricting to the `169` users with at least `22` ratings eliminates every zero-overlap pair and yields two broad viewer groups of `75` and `55` users alongside five smaller taste clusters.
+Of the 34,453 user pairs, 202 share no rated movies, so their distance cannot be computed. Keeping only users with at least 22 ratings removes every such pair.
 
 ### Exercise 5
 
-Turn to `tissue_gene_expression` from **dslabs**, which stores `500` gene-expression predictors (`x`) and `7` true tissue labels (`y`) across `189` biological samples. Replace the code in that chunk so that it centers each gene column by subtracting its column mean across samples to create `genex`, then summarizes the sample count and average absolute centered expression for each tissue type, sorted from largest to smallest sample count. Render.
+Turn to `tissue_gene_expression`: 500 genes measured in 189 samples from 7 tissues. Replace the code to create `genex`, the expression matrix with each gene centered on its mean. Show each tissue's number of samples and mean absolute centered expression. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -295,7 +297,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-5
 #| echo: false
 learnr2::question(
-  "Turn to tissue_gene_expression from dslabs, which stores 500 gene-expression predictors (x) and 7 true tissue labels (y) across 189 biological samples. Replace the code in that chunk so that it centers each gene column by subtracting its column mean across samples to create genex, then summarizes the sample count and average absolute centered expression for each tissue type, sorted from largest to smallest sample count. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Turn to tissue_gene_expression: 500 genes measured in 189 samples from 7 tissues. Replace the code to create genex, the expression matrix with each gene centered on its mean. Show each tissue's number of samples and mean absolute centered expression. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -324,13 +326,15 @@ tibble(
   arrange(desc(n_samples))
 ```
 
+The rest of this section uses this object. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Sample sizes vary sixfold across the `7` tissues—from `39` kidney and `38` cerebellum samples down to `15` endometrium and `6` placenta samples. Subtracting each gene's column mean focuses clustering on relative up- and down-regulation across tissues (`0.371` to `0.588` mean absolute deviation) rather than baseline transcript abundance.
+Sample sizes vary sixfold, from 39 kidney samples down to 6 placenta samples. Centering each gene focuses clustering on whether a gene is up or down in a tissue, not on its baseline level.
 
 ### Exercise 6
 
-Replace the code in that chunk so that it runs hierarchical clustering on the `189` rows of `genex`, cuts the tree into `7` clusters, prints the cluster-by-tissue contingency table, and lists the exact sample names belonging to Cluster `2`. Render.
+Replace the summary with a hierarchical clustering of the 189 samples in `genex`, cut into 7 clusters. Show a table of clusters against tissues, and list the samples in Cluster 2. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -338,7 +342,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-6
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it runs hierarchical clustering on the 189 rows of genex, cuts the tree into 7 clusters, prints the cluster-by-tissue contingency table, and lists the exact sample names belonging to Cluster 2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the summary with a hierarchical clustering of the 189 samples in genex, cut into 7 clusters. Show a table of clusters against tissues, and list the samples in Cluster 2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -356,11 +360,11 @@ rownames(genex)[hg7 == 2]
 
 ###
 
-Cutting `hclust()` at `k = 7` isolates `37` kidney (`Cluster 5`), `24` liver (`Cluster 6`), and `6` placenta (`Cluster 7`) samples cleanly, but merges `26` hippocampus samples with `36` cerebellum samples in `Cluster 1` and `15` endometrium samples with `34` colon samples in `Cluster 3`. `Cluster 2` strands six noisy samples together: `cerebellum_29`, `cerebellum_30`, `kidney_38`, `kidney_39`, `liver_13`, and `liver_14`.
+Kidney, liver, and placenta each get a clean cluster, but hippocampus merges with cerebellum, and endometrium with colon. Cluster 2 strands six noisy samples from three tissues.
 
 ### Exercise 7
 
-Replace the code in that chunk so that it summarizes each of the `7` hierarchical clusters in `genex` by its total sample count, dominant tissue label, dominant sample count, and cluster-level purity, along with overall purity across all `189` samples. Render.
+Change the code to summarize each of the 7 clusters by its size, its most common tissue, and its *purity*, the share of samples from that tissue. Add the overall purity. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -368,7 +372,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-7
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it summarizes each of the 7 hierarchical clusters in genex by its total sample count, dominant tissue label, dominant sample count, and cluster-level purity, along with overall purity across all 189 samples. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to summarize each of the 7 clusters by its size, its most common tissue, and its purity, the share of samples from that tissue. Add the overall purity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -394,11 +398,11 @@ as_tibble(table(cluster = hg7, tissue = tissue_gene_expression$y)) |>
 
 ###
 
-Clusters `4`, `5`, `6`, and `7` achieve `1.000` cluster purity, whereas `Cluster 1` (`0.581`), `Cluster 3` (`0.694`), and the six-sample outlier `Cluster 2` (`0.333`) pull overall 7-cluster hierarchical purity to `0.762` (`144` of `189` samples).
+Four clusters are perfectly pure, but the mixed ones pull overall purity down to 0.762. That is 144 of the 189 samples.
 
 ### Exercise 8
 
-Low-variability features add noise that obscures visual heatmaps. Replace the code in that chunk so that it computes the column standard deviation for every gene in `genex`, selects the `25` most variable genes, and returns the top `10` genes with their standard deviation, highest-expressing tissue type, and mean centered expression in that peak tissue. Render.
+Genes that barely vary add noise to a heatmap. Change the code to find the 25 genes in `genex` with the largest standard deviation, and show the top 10 with each one's highest-expressing tissue. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -406,7 +410,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-8
 #| echo: false
 learnr2::question(
-  "Low-variability features add noise that obscures visual heatmaps. Replace the code in that chunk so that it computes the column standard deviation for every gene in genex, selects the 25 most variable genes, and returns the top 10 genes with their standard deviation, highest-expressing tissue type, and mean centered expression in that peak tissue. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Genes that barely vary add noise to a heatmap. Change the code to find the 25 genes in genex with the largest standard deviation, and show the top 10 with each one's highest-expressing tissue. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -437,11 +441,11 @@ tibble(
 
 ###
 
-`GPM6B` leads all `500` genes with an across-sample standard deviation of `3.17` (`+4.32` mean centered expression in hippocampus), joined among the top `10` by fellow neuronal markers `DOCK4` (`1.94`, hippocampus) and `SV2B` (`1.84`, cerebellum), liver marker `HAMP` (`2.24`, `+5.15` in liver), and kidney marker `SPP1` (`2.54`).
+The neuronal marker `GPM6B` varies most, with a standard deviation of 3.17 and its peak in the hippocampus. `HAMP` peaks in the liver and `SPP1` in the kidney.
 
 ### Exercise 9
 
-Replace the code in that chunk so that it compares pairwise sample distances using all `500` genes in `genex` against the top `25` most variable genes, reporting mean within-tissue distance, mean between-tissue distance, the between-to-within distance ratio, and 7-cluster hierarchical purity for both feature sets. Render.
+Change the code to compare all 500 genes with the top 25. For each set, show the mean distance between samples of the same tissue and of different tissues, their ratio, and the purity of a 7-cluster hierarchical clustering. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -449,7 +453,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-clustering-and-heatmaps-9
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it compares pairwise sample distances using all 500 genes in genex against the top 25 most variable genes, reporting mean within-tissue distance, mean between-tissue distance, the between-to-within distance ratio, and 7-cluster hierarchical purity for both feature sets. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to compare all 500 genes with the top 25. For each set, show the mean distance between samples of the same tissue and of different tissues, their ratio, and the purity of a 7-cluster hierarchical clustering. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -482,11 +486,11 @@ tibble(
 
 ###
 
-Restricting from `500` to `25` high-variance genes sharpens the between-to-within tissue distance ratio from `1.81` (`22.7 / 12.5`) to `2.51` (`13.2 / 5.25`) while retaining `0.725` 7-cluster purity—confirming that 5% of the features carry most of the tissue-separating contrast needed for a readable heatmap.
+Keeping only the top 25 genes raises the ratio of between-tissue to within-tissue distance from 1.81 to 2.51. Five percent of the genes carry most of the contrast between tissues.
 
 ### Exercise 10
 
-Replace the code in that chunk with a two-way clustered tile heatmap of `genex` restricted to the `25` most variable genes, ordering both the `189` sample columns and the `25` gene rows according to hierarchical clustering. Render.
+Replace the code with a heatmap of `genex` for the top 25 genes, with both the 189 samples and the 25 genes ordered by hierarchical clustering. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -494,7 +498,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: hierarchical-clustering-and-heatmaps-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a two-way clustered tile heatmap of genex restricted to the 25 most variable genes, ordering both the 189 sample columns and the 25 gene rows according to hierarchical clustering. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a heatmap of genex for the top 25 genes, with both the 189 samples and the 25 genes ordered by hierarchical clustering. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -529,11 +533,11 @@ as_tibble(sub_gx, rownames = "sample") |>
 
 ###
 
-Reordering both rows and columns by `hclust()` brings co-expressed gene families and matching tissue profiles into contiguous blocks, though `189` overlapping sample labels clutter the horizontal axis and the default sequential blue scale obscures zero-centered up- versus down-regulation.
+Ordering both rows and columns by clustering brings co-expressed genes and similar samples into blocks. But 189 sample labels clutter the x-axis, and a one-color scale hides whether a gene is up or down.
 
 ### Exercise 11
 
-Improve the clustered gene-expression heatmap. Replace the crowded sample names with a clean numeric clustered sample index (`1` to `189`), apply the reversed `Spectral` divergent palette from **RColorBrewer** so negative values appear cool blue and positive values appear warm red, use a minimal theme, and add informative axis and legend labels, a title, a takeaway subtitle naming the neuronal and liver gene blocks, and a source caption. Render.
+Improve the heatmap. Number the samples by their clustered order instead of naming them, and use a diverging blue-to-red palette. Add a title, a subtitle that states the main finding, axis and legend labels, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -541,7 +545,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: hierarchical-clustering-and-heatmaps-11
 #| echo: false
 learnr2::question(
-  "Improve the clustered gene-expression heatmap. Replace the crowded sample names with a clean numeric clustered sample index (1 to 189), apply the reversed Spectral divergent palette from RColorBrewer so negative values appear cool blue and positive values appear warm red, use a minimal theme, and add informative axis and legend labels, a title, a takeaway subtitle naming the neuronal and liver gene blocks, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the heatmap. Number the samples by their clustered order instead of naming them, and use a diverging blue-to-red palette. Add a title, a subtitle that states the main finding, axis and legend labels, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -587,9 +591,34 @@ as_tibble(sub_gx, rownames = "sample") |>
 
 ###
 
-Simultaneous row and column clustering reveals both biological dimensions at once: tissue samples segregate horizontally into organ-specific blocks while co-regulated genes such as neuronal `GPM6B`, `DOCK4`, `SV2B`, and `LRP4` align vertically.
+Clustering both ways shows two structures at once. Samples fall into tissue blocks along the x-axis, while co-regulated neuronal genes such as `GPM6B` and `DOCK4` line up along the y-axis.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: hierarchical-clustering-and-heatmaps-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The heatmap shows the centered expression of the 25 most variable genes in 189 tissue samples, with both samples and genes ordered by clustering. Blocks of neuronal genes and of liver genes separate the tissues, without using the tissue labels.
+
+###
+
+Clustering orders the rows and columns but never sees the tissue labels. That the blocks match tissues is evidence of real structure in the data.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -600,7 +629,7 @@ Cluster movies and gene expression with hclust and heatmaps
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: hierarchical-clustering-and-heatmaps-12
+#| label: hierarchical-clustering-and-heatmaps-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Cluster movies and gene expression with hclust and heatmaps In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -622,11 +651,11 @@ Hierarchical clustering freezes every early merge permanently, whereas *k-means 
 
 ## Partitioning with k-means and cluster evaluation
 
-Once the target cluster count $k$ is chosen, k-means initializes $k$ centers at random, assigns each observation to its closest center, updates each center to the mean (*centroid*) of its assigned points, and repeats until convergence. This section stabilizes k-means with multiple random starts, diagnoses sample-to-centroid distances, and compares cluster purity against the chance-corrected Adjusted Rand Index (`ARI`) and Normalized Mutual Information (`NMI`).
+K-means starts with $k$ random centers, assigns each observation to its closest center, moves each center to the mean, or *centroid*, of its points, and repeats. This section stabilizes k-means with many random starts and judges clusters with purity and chance-corrected scores.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that centers `tissue_gene_expression$x` by column means into `genex` and runs single-start k-means (`7` centers, `1` random start) separately across random seeds `2001` through `2005`, summarizing each seed's total within-cluster sum of squares, largest cluster size, and overall cluster purity against `tissue_gene_expression$y`. Render.
+Start a new chunk that centers `tissue_gene_expression$x` into `genex` and runs k-means with 7 centers and a single random start, once for each seed from `2001` to `2005`. Show each run's within-cluster sum of squares, largest cluster, and purity. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -634,7 +663,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partitioning-with-k-means-and-cluster-evaluation-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that centers tissue_gene_expression$x by column means into genex and runs single-start k-means (7 centers, 1 random start) separately across random seeds 2001 through 2005, summarizing each seed's total within-cluster sum of squares, largest cluster size, and overall cluster purity against tissue_gene_expression$y. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that centers tissue_gene_expression$x into genex and runs k-means with 7 centers and a single random start, once for each seed from 2001 to 2005. Show each run's within-cluster sum of squares, largest cluster, and purity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -667,11 +696,11 @@ map(2001:2005, function(s) {
 
 ###
 
-Because random initial centers can trap k-means in poor local minima, single-start solutions swing from `15,898` within-cluster sum of squares and `0.942`–`0.963` purity (`2001`, `2002`, `2004`) to `17,810` within-cluster sum of squares and `0.772` purity (`2005`), where `61` samples collapse into one oversized cluster.
+Random starting centers can trap k-means in a poor solution. Seed 2005 gives a larger within-cluster sum of squares, 17,810, and a purity of only 0.772.
 
 ### Exercise 2
 
-Replace the code in that chunk so that, with random seed `2001`, it runs k-means on `genex` with `7` centers and `100` random starts, prints the cluster-by-tissue contingency table with tissue columns reordered to match each cluster's dominant class, and lists the few misassigned sample IDs alongside overall purity and the between-to-total sum-of-squares ratio. Render.
+Change the code to run k-means with 7 centers and 100 random starts, with seed `2001`. Show the table of clusters against tissues, the misassigned samples, the purity, and the share of variance between clusters. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -679,7 +708,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partitioning-with-k-means-and-cluster-evaluation-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that, with random seed 2001, it runs k-means on genex with 7 centers and 100 random starts, prints the cluster-by-tissue contingency table with tissue columns reordered to match each cluster's dominant class, and lists the few misassigned sample IDs alongside overall purity and the between-to-total sum-of-squares ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to run k-means with 7 centers and 100 random starts, with seed 2001. Show the table of clusters against tissues, the misassigned samples, the purity, and the share of variance between clusters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -716,11 +745,11 @@ tibble(
 
 ###
 
-Running `100` random starts lowers within-cluster sum of squares to `15,411` (`65.1%` of total variance explained between clusters) and raises purity to `0.968` (`183` of `189` samples). Only `6` samples cross tissue boundaries: five cerebellum samples (`cerebellum_31` to `cerebellum_35`) join hippocampus in `Cluster 6`, and `kidney_38` joins colon in `Cluster 2`.
+With 100 starts, purity rises to 0.968, or 183 of 189 samples. Only six samples cross tissue lines: five cerebellum samples among the hippocampus and one kidney sample among the colon.
 
 ### Exercise 3
 
-Recall from the previous section that hierarchical clustering stranded `cerebellum_29`, `cerebellum_30`, `kidney_38`, `kidney_39`, `liver_13`, and `liver_14` together in a mixed cluster. Replace the code in that chunk so that, using the `100`-start k-means fit (`2001` seed), it computes the Euclidean distance from each of those six samples to all `7` k-means centroids (named by their dominant tissue) and reports the closest and second-closest centroid and distance for each sample. Render.
+Hierarchical clustering stranded `cerebellum_29`, `cerebellum_30`, `kidney_38`, `kidney_39`, `liver_13`, and `liver_14` together. Using the 100-start fit, change the code to show each one's distance to its closest and second-closest centroid, naming each centroid by its main tissue. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -728,7 +757,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partitioning-with-k-means-and-cluster-evaluation-3
 #| echo: false
 learnr2::question(
-  "Recall from the previous section that hierarchical clustering stranded cerebellum_29, cerebellum_30, kidney_38, kidney_39, liver_13, and liver_14 together in a mixed cluster. Replace the code in that chunk so that, using the 100-start k-means fit (2001 seed), it computes the Euclidean distance from each of those six samples to all 7 k-means centroids (named by their dominant tissue) and reports the closest and second-closest centroid and distance for each sample. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Hierarchical clustering stranded cerebellum_29, cerebellum_30, kidney_38, kidney_39, liver_13, and liver_14 together. Using the 100-start fit, change the code to show each one's distance to its closest and second-closest centroid, naming each centroid by its main tissue. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -772,11 +801,11 @@ map(target_samples, function(smp) {
 
 ###
 
-Five of the six hierarchical outliers sit substantially closer to their own tissue centroid than to any rival—`cerebellum_29` (`17.0` vs `19.6`), `cerebellum_30` (`17.7` vs `20.0`), `kidney_39` (`17.1` vs `18.0`), and both `liver_13` and `liver_14` (`18.1` vs `23.2` and `23.9`). Only `kidney_38` sits slightly closer to the colon centroid (`19.2`) than the kidney centroid (`19.9`), explaining why k-means assigns five of the six accurately.
+Five of the six sit closer to their own tissue's centroid than to any other. Only `kidney_38` is slightly closer to the colon centroid, which is why k-means misplaces it.
 
 ### Exercise 4
 
-Overall purity $\frac{1}{N}\sum_{k=1}^K \max_j |C_k \cap L_j|$ never adjusts for chance agreement, unlike the Adjusted Rand Index (`ARI`) and Normalized Mutual Information (`NMI`). Replace the code in that chunk so that it computes purity, `ARI`, and `NMI` against `tissue_gene_expression$y` for four 7-group partitions of `genex`: a random 7-group assignment (`2001` seed), hierarchical clustering (`7` clusters), single-start k-means (`2005` seed), and 100-start k-means (`2001` seed). Render.
+Purity ignores chance agreement, unlike the Adjusted Rand Index (ARI) and Normalized Mutual Information (NMI). Change the code to compute all three for four 7-group partitions: random (seed `2001`), hierarchical, single-start k-means (seed `2005`), and 100-start k-means (seed `2001`). Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -784,7 +813,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partitioning-with-k-means-and-cluster-evaluation-4
 #| echo: false
 learnr2::question(
-  "Overall purity never adjusts for chance agreement, unlike the Adjusted Rand Index (ARI) and Normalized Mutual Information (NMI). Replace the code in that chunk so that it computes purity, ARI, and NMI against tissue_gene_expression$y for four 7-group partitions of genex: a random 7-group assignment (2001 seed), hierarchical clustering (7 clusters), single-start k-means (2005 seed), and 100-start k-means (2001 seed). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Purity ignores chance agreement, unlike the Adjusted Rand Index (ARI) and Normalized Mutual Information (NMI). Change the code to compute all three for four 7-group partitions: random (seed 2001), hierarchical, single-start k-means (seed 2005), and 100-start k-means (seed 2001). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -838,19 +867,44 @@ bind_rows(
 
 ###
 
-Purely random 7-group labels still score `0.228` on purity because the largest true tissues (`39` kidney, `38` cerebellum) dominate random buckets by chance, whereas `ARI` (`-0.018`) and `NMI` (`0.032`) sit near zero for random groups and climb to `0.919` (`ARI`) and `0.945` (`NMI`) for 100-start k-means.
+Random groups still score 0.228 on purity, because the largest tissues dominate them by chance. The chance-corrected ARI sits near zero for random groups and reaches 0.919 for the 100-start k-means.
 
 ### Exercise 5
 
-Turn to `mnist_27$train` (`800` handwritten `2` and `7` digits summarized by upper-left ink proportion `x_1` and lower-right ink proportion `x_2`), which the chapter highlights as a difficult clustering case where classes naturally overlap. Replace the code in that chunk so that, with random seed `1990`, it runs k-means with `2` centers and `100` random starts on `x_1` and `x_2`, prints the cluster-by-digit contingency table, and reports each cluster's centroid coordinates, dominant digit, and overall purity. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what does the Adjusted Rand Index add to purity?
 
 ```{r}
 #| label: partitioning-with-k-means-and-cluster-evaluation-5
 #| echo: false
 learnr2::question(
-  "Turn to mnist_27$train (800 handwritten 2 and 7 digits summarized by upper-left ink proportion x_1 and lower-right ink proportion x_2), which the chapter highlights as a difficult clustering case where classes naturally overlap. Replace the code in that chunk so that, with random seed 1990, it runs k-means with 2 centers and 100 random starts on x_1 and x_2, prints the cluster-by-digit contingency table, and reports each cluster's centroid coordinates, dominant digit, and overall purity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what does the Adjusted Rand Index add to purity?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Purity can be high by chance: random groups scored 0.228. The Adjusted Rand Index corrects for chance agreement, so random groups score near zero and the 100-start k-means scores 0.919.
+
+###
+
+Purity also never falls as k grows, since more clusters can only make each one purer. With one cluster per sample, purity is a perfect 1.
+
+### Exercise 6
+
+Turn to `mnist_27$train`, 800 handwritten 2s and 7s described by two ink proportions, `x_1` and `x_2`. Replace the code so that, with seed `1990`, it runs k-means with 2 centers and 100 starts. Show the clusters against digits, the centroids, and the purity. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: partitioning-with-k-means-and-cluster-evaluation-6
+#| echo: false
+learnr2::question(
+  "Turn to mnist_27$train, 800 handwritten 2s and 7s described by two ink proportions, x_1 and x_2. Replace the code so that, with seed 1990, it runs k-means with 2 centers and 100 starts. Show the clusters against digits, the centroids, and the purity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -859,7 +913,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-5-answer
+#| label: partitioning-with-k-means-and-cluster-evaluation-6-answer
 #| echo: true
 x_m27 <- as.matrix(mnist_27$train[, c("x_1", "x_2")])
 set.seed(1990)
@@ -880,19 +934,19 @@ as_tibble(km_m2$centers) |>
 
 ###
 
-With only two clusters, k-means splits `mnist_27$train` into `512` digits (`320` twos and `192` sevens) and `288` digits (`81` twos and `207` sevens), reaching just `0.659` overall purity because handwriting styles for `2` and `7` curve around each other nonlinearly in `(x_1, x_2)` space.
+Two clusters reach a purity of only 0.659. The chapter highlights this as a hard case, because 2s and 7s curve around each other in this space.
 
-### Exercise 6
+### Exercise 7
 
-Allowing more clusters than true classes lets k-means represent multiple handwriting styles per digit. Replace the code in that chunk so that, with random seed `1990` and `100` random starts, it runs k-means on `mnist_27$train` (`x_1` and `x_2`) with `10` centers and summarizes each subcluster's size, centroid coordinates (`x_1`, `x_2`), dominant digit, subcluster purity, and overall purity across all `800` digits. Render.
+Change the code to use 10 centers instead of 2, keeping seed `1990` and 100 starts. Show each subcluster's size, centroid, main digit, and purity, and the overall purity. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-6
+#| label: partitioning-with-k-means-and-cluster-evaluation-7
 #| echo: false
 learnr2::question(
-  "Allowing more clusters than true classes lets k-means represent multiple handwriting styles per digit. Replace the code in that chunk so that, with random seed 1990 and 100 random starts, it runs k-means on mnist_27$train (x_1 and x_2) with 10 centers and summarizes each subcluster's size, centroid coordinates (x_1, x_2), dominant digit, subcluster purity, and overall purity across all 800 digits. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to use 10 centers instead of 2, keeping seed 1990 and 100 starts. Show each subcluster's size, centroid, main digit, and purity, and the overall purity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -901,7 +955,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-6-answer
+#| label: partitioning-with-k-means-and-cluster-evaluation-7-answer
 #| echo: true
 x_m27 <- as.matrix(mnist_27$train[, c("x_1", "x_2")])
 set.seed(1990)
@@ -922,19 +976,19 @@ as_tibble(km_m10$centers) |>
 
 ###
 
-Allowing `10` subclusters captures distinct handwriting variants—such as looped versus straight twos and crossed versus uncrossed sevens—lifting overall purity on `mnist_27$train` from `0.659` at `k = 2` to `0.824` at `k = 10`.
+Ten subclusters can capture different handwriting styles of the same digit. Overall purity rises from 0.659 to 0.824.
 
-### Exercise 7
+### Exercise 8
 
-Test multi-level class structure in `olive` from **dslabs**, which records `8` fatty-acid percentages (columns `3` through `10`) for `572` Italian olive oils labeled by both `3` broad macro-regions (`region`) and `9` specific growing areas (`area`). Replace the code in that chunk so that it standardizes the `8` fatty-acid columns, runs k-means with `9` centers and `100` random starts (`2001` seed), and compares purity, `ARI`, and `NMI` against both `region` and `area`. Render.
+Replace the code to cluster `olive`, 572 Italian olive oils, by their 8 standardized fatty-acid percentages, using k-means with 9 centers, 100 starts, and seed `2001`. Compare purity, ARI, and NMI against both `region` and `area`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-7
+#| label: partitioning-with-k-means-and-cluster-evaluation-8
 #| echo: false
 learnr2::question(
-  "Test multi-level class structure in olive from dslabs, which records 8 fatty-acid percentages (columns 3 through 10) for 572 Italian olive oils labeled by both 3 broad macro-regions (region) and 9 specific growing areas (area). Replace the code in that chunk so that it standardizes the 8 fatty-acid columns, runs k-means with 9 centers and 100 random starts (2001 seed), and compares purity, ARI, and NMI against both region and area. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to cluster olive, 572 Italian olive oils, by their 8 standardized fatty-acid percentages, using k-means with 9 centers, 100 starts, and seed 2001. Compare purity, ARI, and NMI against both region and area. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -943,7 +997,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-7-answer
+#| label: partitioning-with-k-means-and-cluster-evaluation-8-answer
 #| echo: true
 olive_x <- scale(as.matrix(olive[, 3:10]))
 set.seed(2001)
@@ -976,19 +1030,19 @@ bind_rows(
 
 ###
 
-Evaluated against `3` broad macro-regions, `9` k-means clusters achieve near-perfect purity (`0.997`), yet `ARI` drops to `0.374` because `9` clusters subdivide `3` macro-regions into finer pieces. Evaluated against the `9` growing areas, purity reaches `0.818` while `ARI` jumps to `0.632` (`NMI = 0.761`), showing how `ARI` rewards matching the true granularity of classes.
+Against the three regions, purity is nearly perfect but ARI is only 0.374, because nine clusters split each region into pieces. Against the nine growing areas, ARI rises to 0.632.
 
-### Exercise 8
+### Exercise 9
 
-Purity climbs automatically as $k$ grows—reaching `1.000` trivially if every observation gets its own cluster—so we must separate genuine structure from over-partitioning. Replace the code in that chunk so that, across $k \in \{2, 5, 7, 10, 15, 20, 30, 40, 50\}$ on `genex` (`2001` seed, `25` random starts per $k$), it computes total within-cluster sum of squares, observed tissue purity, shuffled-label chance purity (`2001` seed), and `ARI`. Render.
+Change the code to run k-means on `genex` for k of 2, 5, 7, 10, 15, 20, 30, 40, and 50, with seed `2001` and 25 starts. Show the within-cluster sum of squares, the purity, the purity with shuffled labels, and the ARI. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-8
+#| label: partitioning-with-k-means-and-cluster-evaluation-9
 #| echo: false
 learnr2::question(
-  "Purity climbs automatically as k grows—reaching 1.000 trivially if every observation gets its own cluster—so we must separate genuine structure from over-partitioning. Replace the code in that chunk so that, across k in 2, 5, 7, 10, 15, 20, 30, 40, and 50 on genex (2001 seed, 25 random starts per k), it computes total within-cluster sum of squares, observed tissue purity, shuffled-label chance purity (2001 seed), and ARI. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to run k-means on genex for k of 2, 5, 7, 10, 15, 20, 30, 40, and 50, with seed 2001 and 25 starts. Show the within-cluster sum of squares, the purity, the purity with shuffled labels, and the ARI. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -997,7 +1051,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-8-answer
+#| label: partitioning-with-k-means-and-cluster-evaluation-9-answer
 #| echo: true
 genex <- sweep(
   tissue_gene_expression$x,
@@ -1035,19 +1089,19 @@ map(c(2, 5, 7, 10, 15, 20, 30, 40, 50), function(k) {
 
 ###
 
-Observed purity jumps sharply from `0.407` (`k = 2`) to `0.968` (`k = 7`), then creeps upward to `1.000` at `k = 40` and `k = 50` even as shuffled-label chance purity inflates from `0.243` to `0.450`. By contrast, `ARI` peaks cleanly at `0.919` right at `k = 7`—the true number of tissues—and falls to `0.220` by `k = 50`.
+Purity creeps up toward 1 as k grows, and so does purity with shuffled labels. ARI instead peaks at k = 7, the true number of tissues.
 
-### Exercise 9
+### Exercise 10
 
-Replace the code in that chunk so that it augments the $k$-sweep table on `genex` with `purity_gain` (step-to-step change in observed purity) and `excess_purity` (`purity - chance_purity`), sorted by `excess_purity` from highest to lowest. Render.
+Change the code to add each step's gain in purity and the excess of purity over chance purity, sorted by that excess. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-9
+#| label: partitioning-with-k-means-and-cluster-evaluation-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it augments the k-sweep table on genex with purity_gain (step-to-step change in observed purity) and excess_purity (purity - chance_purity), sorted by excess_purity from highest to lowest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to add each step's gain in purity and the excess of purity over chance purity, sorted by that excess. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1056,7 +1110,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-9-answer
+#| label: partitioning-with-k-means-and-cluster-evaluation-10-answer
 #| echo: true
 genex <- sweep(
   tissue_gene_expression$x,
@@ -1087,19 +1141,19 @@ map(c(2, 5, 7, 10, 15, 20, 30, 40, 50), function(k) {
 
 ###
 
-Nearly all meaningful purity gains occur up to `k = 7` (`+0.439` from `2` to `5` and `+0.122` from `5` to `7`), whereas moving from `k = 7` to `k = 10` adds just `+0.0106` (`2` samples) and excess purity over shuffled labels peaks at `0.672` (`k = 7` and `k = 10`) before eroding to `0.550` at `k = 50`.
+Nearly all the gain in purity comes by k = 7, and moving to 10 adds just two samples. The excess over chance peaks at 0.672 and then erodes.
 
-### Exercise 10
+### Exercise 11
 
-Replace the code in that chunk with a line-and-point plot of `purity`, `chance_purity`, and `ari` on the vertical axis against `k` (`2` through `50`) on the horizontal axis for the k-means sweep on `genex`. Render.
+Replace the table with a line-and-point plot of purity, chance purity, and ARI against k. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-10
+#| label: partitioning-with-k-means-and-cluster-evaluation-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a line-and-point plot of purity, chance_purity, and ari on the vertical axis against k (2 through 50) on the horizontal axis for the k-means sweep on genex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the table with a line-and-point plot of purity, chance purity, and ARI against k. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1110,7 +1164,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-10-answer
+#| label: partitioning-with-k-means-and-cluster-evaluation-11-answer
 #| echo: true
 #| fig-alt: "Line-and-point chart of observed purity, ARI, and chance purity across cluster counts k from 2 to 50 for k-means on tissue_gene_expression. Observed purity rises from 0.407 at k = 2 to 0.968 at k = 7 and 1.000 at k = 40–50, chance purity rises steadily from 0.243 to 0.450, and ARI peaks sharply at 0.919 at k = 7 before declining to 0.220 at k = 50."
 genex <- sweep(
@@ -1152,19 +1206,19 @@ map(c(2, 5, 7, 10, 15, 20, 30, 40, 50), function(k) {
 
 ###
 
-Plotting all three trajectories together exposes purity's blind spot: beyond `k = 7`, observed purity edges from `0.968` to `1.000` slower than shuffled-label purity climbs (`0.296` to `0.450`), while `ARI` turns downward immediately after `k = 7`.
+Beyond k = 7, chance purity climbs faster than observed purity, while ARI turns downward at once. Plotting the three together exposes purity's blind spot.
 
-### Exercise 11
+### Exercise 12
 
-Improve the cluster-evaluation curve plot. Add a vertical dashed reference line at the true tissue count (`k = 7`), rename the legend entries to `"Observed Purity"`, `"Adjusted Rand Index (ARI)"`, and `"Chance Purity (Shuffled Labels)"`, fix the vertical scale from `0` to `1`, use a minimal theme, and add clear axis and legend titles, a title, a takeaway subtitle citing exact values at `k = 7` and `k = 50`, and a source caption. Render.
+Improve the plot. Add a dashed line at k = 7, give the three measures clear legend names, and run the y-axis from 0 to 1. Add a title, a subtitle that states the main finding, axis and legend titles, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-11
+#| label: partitioning-with-k-means-and-cluster-evaluation-12
 #| echo: false
 learnr2::question(
-  "Improve the cluster-evaluation curve plot. Add a vertical dashed reference line at the true tissue count (k = 7), rename the legend entries to \"Observed Purity\", \"Adjusted Rand Index (ARI)\", and \"Chance Purity (Shuffled Labels)\", fix the vertical scale from 0 to 1, use a minimal theme, and add clear axis and legend titles, a title, a takeaway subtitle citing exact values at k = 7 and k = 50, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a dashed line at k = 7, give the three measures clear legend names, and run the y-axis from 0 to 1. Add a title, a subtitle that states the main finding, axis and legend titles, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1175,7 +1229,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-11-answer
+#| label: partitioning-with-k-means-and-cluster-evaluation-12-answer
 #| echo: true
 #| fig-alt: "Polished line-and-point chart comparing Observed Purity, Adjusted Rand Index (ARI), and Chance Purity (Shuffled Labels) across k from 2 to 50 on tissue_gene_expression, with a vertical dashed line at k = 7. At k = 7, ARI peaks at 0.919 and Observed Purity reaches 0.968, whereas by k = 50 Observed Purity reaches 1.000, Chance Purity inflates to 0.450, and ARI drops to 0.220."
 genex <- sweep(
@@ -1229,9 +1283,34 @@ map(c(2, 5, 7, 10, 15, 20, 30, 40, 50), function(k) {
 
 ###
 
-Pairing contingency-table purity with chance-corrected `ARI` prevents over-clustering: purity answers whether each cluster is internally homogeneous, while `ARI` penalizes splitting a single true tissue into dozens of redundant fragments.
+Purity asks whether each cluster is internally uniform. ARI also penalizes splitting one true tissue into many pieces, which guards against over-clustering.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: partitioning-with-k-means-and-cluster-evaluation-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows purity, chance purity, and ARI for k-means on the tissue data, as the number of clusters goes from 2 to 50. ARI peaks at k = 7, at 0.919, while purity keeps rising to 1.000 at k = 50 and ARI falls to 0.220.
+
+###
+
+True labels are rarely available in practice. Then k is often chosen by how much the within-cluster sum of squares drops as k grows.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1242,7 +1321,7 @@ Evaluate k-means clustering with purity and ARI
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-12
+#| label: partitioning-with-k-means-and-cluster-evaluation-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Evaluate k-means clustering with purity and ARI In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1261,11 +1340,11 @@ d4a91f3 (HEAD -> main, origin/main) Evaluate k-means clustering with purity and 
 
 ###
 
-Hierarchical clustering and multi-start k-means complement each other: dendrograms and two-way heatmaps visualize nested relationships across both samples and features without pre-specifying $k$, while k-means refines spherical partitions around centroids when $k$ is chosen carefully.
+Hierarchical clustering needs no k in advance and shows nested groups in a dendrogram. K-means needs k chosen first, but then refines groups around their centroids.
 
 ## Summary
 
-This tutorial covered [Chapter 32: Unsupervised Learning: Clustering](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/clustering.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to compute centered pairwise distances, build and cut hierarchical clustering dendrograms, construct high-variance gene-expression heatmaps, stabilize k-means with multiple random starts, and evaluate cluster recovery with purity, Normalized Mutual Information, and the chance-corrected Adjusted Rand Index.
+This tutorial covered [Chapter 32: Unsupervised Learning: Clustering](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/clustering.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned to cluster with dendrograms, heatmaps, and k-means, and to judge clusters with purity and chance-corrected scores.
 
 For deeper mathematical treatment of hierarchical linkage criteria, k-means convergence, and high-dimensional clustering pitfalls, read Chapter 12 of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani, and Lawrence Hubert and Phipps Arabie's foundational 1985 paper "[Comparing Partitions](https://doi.org/10.1007/BF01908075)" in the *Journal of Classification*.
 
@@ -1293,7 +1372,7 @@ Your answer should look like `https://github.com/your-github-username/clustering
 
 ###
 
-Your completed report spans MovieLens audience clustering, a two-way Spectral gene-expression heatmap across `189` human tissue samples, and a chance-corrected `ARI` benchmark across cluster counts from `2` to `50`.
+Clustering always returns groups, even from pure noise. That is why checking clusters against known labels, or against chance, matters.
 
 ### Exercise 2
 

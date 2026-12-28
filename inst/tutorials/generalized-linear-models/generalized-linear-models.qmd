@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 18: Generalized Linear Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/glm.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to evaluate associations in two-by-two contingency tables using Fisher's exact test, the chi-square test, and odds ratios, and how generalized linear models extend linear regression to binary and count outcomes through logistic and Poisson regression.
+This tutorial covers [Chapter 18: Generalized Linear Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/glm.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn to test the association between two yes-or-no variables with Fisher's exact test, the chi-square test, and odds ratios, and to model yes-or-no and count outcomes with logistic and Poisson regression. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -70,7 +70,7 @@ analysis_files
 
 ###
 
-Standard linear models assume a continuous outcome whose expected value can take any real number, whereas binary probabilities lie in $[0, 1]$ and expected counts must stay non-negative. Generalized linear models adapt the linear framework by applying a link function to the expected outcome so linear predictors remain valid across these settings.
+A linear model lets the expected outcome be any number, but a probability must lie between 0 and 1 and a count cannot be negative. A generalized linear model applies a *link function* to the expected outcome so that a linear predictor still works.
 
 ### Exercise 2
 
@@ -101,15 +101,15 @@ library(scales)
 
 ###
 
-**dslabs** provides `research_funding_rates` from the 2014 Netherlands grant study, **titanic** provides passenger survival records in `titanic_train`, **broom** converts fitted models into tidy tables, and base R supplies `InsectSprays` for count regression.
+**dslabs** provides `research_funding_rates`, from a 2014 study of grants in the Netherlands, and **titanic** provides passenger survival records in `titanic_train`. **broom** turns fitted models into tidy tables.
 
 ## Association tests and logistic regression
 
-Before fitting generalized linear models with multiple or continuous predictors, Chapter 18 examines association tests for two categorical variables—Fisher's exact test, the chi-square test, and odds ratios—and demonstrates that two-group logistic regression reproduces two-by-two odds ratio inference via maximum likelihood.
+This section tests whether two categorical variables are associated, using Fisher's exact test, the chi-square test, and odds ratios. Logistic regression with one two-group predictor gives the same answers.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that sums `awards_men`, `applications_men`, `awards_women`, and `applications_women` across all nine disciplines in `research_funding_rates` to compute funded counts (`yes_men` and `yes_women`), unfunded counts (`no_men` and `no_women`), gender-specific funding proportions (`rate_men` and `rate_women`), and the pooled `overall_rate`. Render.
+Add a chunk that adds up awards and applications for men and women across all nine disciplines in `research_funding_rates`. Show the funded and unfunded counts, the funding rate for each gender, and the overall rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: association-tests-and-logistic-regression-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that sums awards_men, applications_men, awards_women, and applications_women across all nine disciplines in research_funding_rates to compute funded counts (yes_men and yes_women), unfunded counts (no_men and no_women), gender-specific funding proportions (rate_men and rate_women), and the pooled overall_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that adds up awards and applications for men and women across all nine disciplines in research_funding_rates. Show the funded and unfunded counts, the funding rate for each gender, and the overall rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -142,11 +142,11 @@ research_funding_rates |>
 
 ###
 
-Across `2,823` total grant applications (`1,635` from men and `1,188` from women), `290` men (`17.7%`) received awards compared with `177` women (`14.9%`), around an overall funding rate of `16.5%`. Association tests evaluate whether a `2.8` percentage-point gap of this size could plausibly arise from random chance alone.
+Of 1,635 applications from men, 17.7% were funded, against 14.9% of 1,188 from women. Association tests ask whether a gap this size could arise by chance alone.
 
 ### Exercise 2
 
-Recall R. A. Fisher's *Lady Tasting Tea* experiment, where `4` cups are poured milk-first and `4` tea-first, so both row and column totals are fixed at `4` by experimental design. Replace the code in that chunk so that it creates the two-by-two contingency table for a taster who identifies `3` out of `4` milk-first cups and `3` out of `4` tea-first cups, then reports a one-row summary with the combinatoric hypergeometric probability of `3` matches, the probability of `4` matches, their sum `exact_sum`, and the one-sided greater p-value from Fisher's exact test. Render.
+In R. A. Fisher's *Lady Tasting Tea* experiment, 4 of 8 cups are poured milk first. Replace the code in that chunk with the table for a taster who gets 3 of each kind right, the chances of 3 and of 4 matches by guessing, and the one-sided Fisher's exact test p-value. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -154,7 +154,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: association-tests-and-logistic-regression-2
 #| echo: false
 learnr2::question(
-  "Recall R. A. Fisher's Lady Tasting Tea experiment, where 4 cups are poured milk-first and 4 tea-first, so both row and column totals are fixed at 4 by experimental design. Replace the code in that chunk so that it creates the two-by-two contingency table for a taster who identifies 3 out of 4 milk-first cups and 3 out of 4 tea-first cups, then reports a one-row summary with the combinatoric hypergeometric probability of 3 matches, the probability of 4 matches, their sum exact_sum, and the one-sided greater p-value from Fisher's exact test. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In R. A. Fisher's Lady Tasting Tea experiment, 4 of 8 cups are poured milk first. Replace the code in that chunk with the table for a taster who gets 3 of each kind right, the chances of 3 and of 4 matches by guessing, and the one-sided Fisher's exact test p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -180,11 +180,11 @@ tibble(
 
 ###
 
-Under random guessing with fixed margins of `4` and `4`, getting `3` right has probability `16/70` (`0.229`) and getting all `4` right has probability `1/70` (`0.0143`), so `exact_sum` and Fisher's exact test both equal `17/70 = 0.243`. Because observational studies like `research_funding_rates` do not fix row and column totals in advance, the chi-square test replaces the hypergeometric model in practice.
+With margins fixed at 4 and 4, guessing gets 3 right with probability 16/70 and all 4 with probability 1/70. Both their sum and Fisher's exact test give 17/70 = 0.243.
 
 ### Exercise 3
 
-Replace the code in that chunk so that it constructs the two-by-two matrix of `no` and `yes` funding counts for `men` and `women` from `research_funding_rates`, prints a four-row table comparing `observed` and `expected` cell counts under independence, and prints a two-row comparison of the uncorrected Pearson chi-square test and the continuity-corrected Yates chi-square test (`chisq_stat` and `p_value`). Render.
+Replace the code in that chunk with a two-by-two matrix of funded and unfunded counts for men and women, saved as `funding_mat`. Show the observed and expected counts under independence, and the chi-square test with and without the Yates correction. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -192,7 +192,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: association-tests-and-logistic-regression-3
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it constructs the two-by-two matrix of no and yes funding counts for men and women from research_funding_rates, prints a four-row table comparing observed and expected cell counts under independence, and prints a two-row comparison of the uncorrected Pearson chi-square test and the continuity-corrected Yates chi-square test (chisq_stat and p_value). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a two-by-two matrix of funded and unfunded counts for men and women, saved as funding_mat. Show the observed and expected counts under independence, and the chi-square test with and without the Yates correction. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -234,11 +234,11 @@ tibble(
 
 ###
 
-Under gender-independent funding at `16.54%`, we would expect `270.5` funded men and `196.5` funded women rather than the observed `290` and `177`, a discrepancy of `19.5` awards in each column. Summing squared relative deviations yields an uncorrected chi-square statistic of `4.01` (`p = 0.0451`), while Yates's subtraction of `0.5` from each absolute deviation slightly lowers the statistic to `3.81` (`p = 0.0509`).
+If funding ignored gender, we would expect 270.5 funded men instead of the observed 290. The chi-square statistic is 4.01, with a p-value of 0.0451, or 0.0509 with the Yates correction.
 
 ### Exercise 4
 
-Section 18.4 warns that p-values depend heavily on sample size even when the underlying effect size is fixed. Replace the code in that chunk so that it compares the original `funding_mat` (`scale = 1`) against a tenfold-larger table (`scale = 10` multiplying every cell by `10`), reporting total sample size `n`, the funding `odds_ratio` comparing women to men, the uncorrected `chisq_stat`, and `p_value`. Render.
+Replace the code in that chunk so that it compares `funding_mat` with a table ten times as large. Show each table's sample size, odds ratio of women to men, chi-square statistic, and p-value. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -246,7 +246,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: association-tests-and-logistic-regression-4
 #| echo: false
 learnr2::question(
-  "Section 18.4 warns that p-values depend heavily on sample size even when the underlying effect size is fixed. Replace the code in that chunk so that it compares the original funding_mat (scale = 1) against a tenfold-larger table (scale = 10 multiplying every cell by 10), reporting total sample size n, the funding odds_ratio comparing women to men, the uncorrected chisq_stat, and p_value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it compares funding_mat with a table ten times as large. Show each table's sample size, odds ratio of women to men, chi-square statistic, and p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -284,19 +284,44 @@ tibble(scale = c(1, 10)) |>
 
 ###
 
-Multiplying every cell count by `10` leaves `odds_ratio` completely unchanged at `0.812`, yet scales `chisq_stat` tenfold from `4.01` to `40.1` and collapses `p_value` from `0.0451` (`n = 2,823`) to `2.36e-10` (`n = 28,230`). Because a tiny p-value in a large sample can accompany a modest effect, confidence intervals for the odds ratio communicate scientific magnitude far more clearly than p-values alone.
+Multiplying every count by 10 leaves the odds ratio at 0.812 but drops the p-value from 0.0451 to 2.36e-10. A tiny p-value in a large sample can go with a modest effect, so report a confidence interval for the effect too.
 
 ### Exercise 5
 
-Replace the code in that chunk so that from the pooled `research_funding_rates` counts it computes funding odds for women (`odds_women`), funding odds for men (`odds_men`), the odds ratio `or`, the log odds ratio `log_or`, the asymptotic standard error `se_log_or` given by $\sqrt{1/a + 1/b + 1/c + 1/d}$, and the exponentiated 95% normal confidence interval (`conf_low` and `conf_high`). Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, why can a large sample give a tiny p-value even when the effect is small?
 
 ```{r}
 #| label: association-tests-and-logistic-regression-5
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that from the pooled research_funding_rates counts it computes funding odds for women (odds_women), funding odds for men (odds_men), the odds ratio or, the log odds ratio log_or, the asymptotic standard error se_log_or, and the exponentiated 95% normal confidence interval (conf_low and conf_high). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, why can a large sample give a tiny p-value even when the effect is small?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A p-value depends on the sample size as well as the size of the effect. Making the funding table ten times larger kept the odds ratio at 0.812 but shrank the p-value from 0.0451 to 2.36e-10.
+
+###
+
+An odds ratio of 1 means no association. The further it is from 1, in either direction, the stronger the association.
+
+### Exercise 6
+
+Replace the code in that chunk with the funding odds for women and for men, the odds ratio, its log and standard error, and a 95% confidence interval for the odds ratio. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: association-tests-and-logistic-regression-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with the funding odds for women and for men, the odds ratio, its log and standard error, and a 95% confidence interval for the odds ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -305,7 +330,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: association-tests-and-logistic-regression-5-answer
+#| label: association-tests-and-logistic-regression-6-answer
 #| echo: true
 research_funding_rates |>
   summarize(
@@ -328,19 +353,19 @@ research_funding_rates |>
 
 ###
 
-Women's funding odds of `0.175` (`177 / 1,011`) divided by men's funding odds of `0.216` (`290 / 1,345`) give `or = 0.812`, or `log_or = -0.208` with `se_log_or = 0.104`. Exponentiating the symmetric normal interval on the log-odds scale yields `(0.662, 0.996)`, whose upper bound sits just below the parity value of `1`.
+Women's funding odds of 0.175 divided by men's of 0.216 give an odds ratio of 0.812. Its 95% interval, from 0.662 to 0.996, sits just below 1.
 
-### Exercise 6
+### Exercise 7
 
-Now connect this two-by-two table to logistic regression: $\log\{p_i / (1 - p_i)\} = \beta_0 + \beta_1 x_i$. Replace the code in that chunk so that it builds a two-row table with `gender` (`"men"` as reference level, then `"women"`), funded count `yes`, and unfunded count `no`, fits a binomial generalized linear model of grouped successes and failures on `gender`, and prints tidy tables on both the raw log-odds scale and the exponentiated odds-ratio scale with 95% confidence intervals. Render.
+Replace the code in that chunk with a logistic regression of funded and unfunded counts on gender, with men as the reference level. Show its coefficients on the log-odds scale and as odds ratios, with 95% confidence intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: association-tests-and-logistic-regression-6
+#| label: association-tests-and-logistic-regression-7
 #| echo: false
 learnr2::question(
-  "Now connect this two-by-two table to logistic regression. Replace the code in that chunk so that it builds a two-row table with gender (\"men\" as reference level, then \"women\"), funded count yes, and unfunded count no, fits a binomial generalized linear model of grouped successes and failures on gender, and prints tidy tables on both the raw log-odds scale and the exponentiated odds-ratio scale with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a logistic regression of funded and unfunded counts on gender, with men as the reference level. Show its coefficients on the log-odds scale and as odds ratios, with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -349,7 +374,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: association-tests-and-logistic-regression-6-answer
+#| label: association-tests-and-logistic-regression-7-answer
 #| echo: true
 #| message: false
 funding_grouped <- research_funding_rates |>
@@ -372,19 +397,19 @@ tidy(fit_funding, exponentiate = TRUE, conf.int = TRUE)
 
 ###
 
-Maximum likelihood estimation reproduces the exact two-by-two results: `genderwomen` has log-odds slope `-0.208` with `std.error = 0.104` (`p = 0.0454`), and exponentiating yields baseline men's odds `0.216` (`(Intercept)`) and women-to-men odds ratio `0.812` with 95% profile likelihood interval `(0.661, 0.995)`. Notice the tiny difference between the Wald p-value (`0.0454`) and the Pearson chi-square p-value (`0.0451`), which comes from two asymptotically equivalent normal approximations.
+Logistic regression reproduces the table's results, an odds ratio of 0.812 with a 95% interval from 0.661 to 0.995. Its p-value, 0.0454, nearly matches the chi-square test's 0.0451.
 
-### Exercise 7
+### Exercise 8
 
-Next, check whether the pooled funding gap holds uniformly across fields or varies by discipline (Chapter 18 Exercises 5 and 6). Replace the code in that chunk so that for each `discipline` in `research_funding_rates` it computes `or` (comparing women to men), `log_or`, asymptotic standard error `se`, 95% log-odds confidence limits (`conf_low` and `conf_high`), and standardized z-score `z = log_or / se`, arranged from lowest to highest `log_or`. Render.
+Replace the code in that chunk so that, for each `discipline`, it gives the odds ratio of women to men, its log, standard error, 95% confidence limits on the log scale, and z-score, sorted by the log odds ratio. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: association-tests-and-logistic-regression-7
+#| label: association-tests-and-logistic-regression-8
 #| echo: false
 learnr2::question(
-  "Next, check whether the pooled funding gap holds uniformly across fields or varies by discipline (Chapter 18 Exercises 5 and 6). Replace the code in that chunk so that for each discipline in research_funding_rates it computes or (comparing women to men), log_or, asymptotic standard error se, 95% log-odds confidence limits (conf_low and conf_high), and standardized z-score z = log_or / se, arranged from lowest to highest log_or. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, for each discipline, it gives the odds ratio of women to men, its log, standard error, 95% confidence limits on the log scale, and z-score, sorted by the log odds ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -393,7 +418,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: association-tests-and-logistic-regression-7-answer
+#| label: association-tests-and-logistic-regression-8-answer
 #| echo: true
 research_funding_rates |>
   mutate(
@@ -414,19 +439,19 @@ research_funding_rates |>
 
 ###
 
-Only two of the nine disciplines have 95% log-odds intervals that exclude `0`: `Earth/life sciences` (`log_or = -0.659`, `or = 0.518`, `z = -2.09`) and `Medical sciences` (`log_or = -0.610`, `or = 0.543`, `z = -2.38`), both favoring male applicants. Four disciplines—`Physical sciences`, `Technical sciences`, `Humanities`, and `Interdisciplinary` (`or = 2.16`, `z = 1.87`)—actually have point estimates above `0` (`or > 1`), though all four confidence intervals cross `0`.
+Only two of the nine disciplines, earth/life sciences and medical sciences, have intervals that exclude 0, and both favor men. Four disciplines have estimates that favor women, but all their intervals cross 0.
 
-### Exercise 8
+### Exercise 9
 
-Chapter 18 Exercise 7 asks whether the nine discipline-level z-scores (`log_or / se`) deviate noticeably from a standard normal distribution. Replace the code in that chunk so that it computes `z = log_or / se` for each discipline in `research_funding_rates` and creates a normal quantile-quantile plot of `z` against standard normal theoretical quantiles with a dashed 45-degree identity line (`intercept = 0`, `slope = 1`). Render.
+Replace the code in that chunk with a normal quantile-quantile plot of the nine discipline z-scores, with a dashed identity line. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: association-tests-and-logistic-regression-8
+#| label: association-tests-and-logistic-regression-9
 #| echo: false
 learnr2::question(
-  "Chapter 18 Exercise 7 asks whether the nine discipline-level z-scores (log_or / se) deviate noticeably from a standard normal distribution. Replace the code in that chunk so that it computes z = log_or / se for each discipline in research_funding_rates and creates a normal quantile-quantile plot of z against standard normal theoretical quantiles with a dashed 45-degree identity line (intercept = 0, slope = 1). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a normal quantile-quantile plot of the nine discipline z-scores, with a dashed identity line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -437,7 +462,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: association-tests-and-logistic-regression-8-answer
+#| label: association-tests-and-logistic-regression-9-answer
 #| echo: true
 #| fig-alt: "Normal quantile-quantile plot of standardized log odds ratios across the nine Netherlands research funding disciplines compared against the 45-degree identity line. The nine points span from -2.38 and -2.09 in the lower left tail to +1.87 in the upper right tail, falling slightly steeper than the unit-slope normal reference line at the lower extreme."
 research_funding_rates |>
@@ -461,19 +486,19 @@ research_funding_rates |>
 
 ###
 
-Across nine disciplines, the largest expected normal order statistics sit near $\pm 1.5$, whereas `Medical sciences` (`z = -2.38`) and `Earth/life sciences` (`z = -2.09`) dip moderately below the 45-degree identity line while `Interdisciplinary` (`z = +1.87`) rises slightly above it. Widening dispersion relative to the unit-slope line suggests mild between-discipline heterogeneity rather than a single uniform bias across every field.
+With nine points, the largest expected normal quantiles are near plus or minus 1.5, but medical sciences reaches -2.38. The extra spread hints that the gap varies between disciplines rather than being one uniform bias.
 
-### Exercise 9
+### Exercise 10
 
-Chapter 18 Exercises 1 to 4 examine an athlete who won `70%` of her `500` career matches (`350` wins and `150` losses overall) but went `8` wins and `9` losses in `17` Olympic matches (leaving `342` wins and `141` losses in `483` other matches). Replace the code in that chunk so that it creates a two-row table for `"other"` (reference) and `"olympics"`, fits a grouped binomial generalized linear model of wins and losses on event type, and displays the exponentiated odds ratio, 95% confidence interval, and Wald p-value alongside the Yates continuity-corrected chi-square p-value. Render.
+An athlete won 350 of 500 career matches but went 8 and 9 in 17 Olympic matches. Replace the code in that chunk with a logistic regression of wins and losses on event type, with other matches as the reference. Show the odds ratio, its 95% interval and p-value, and the Yates chi-square p-value. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: association-tests-and-logistic-regression-9
+#| label: association-tests-and-logistic-regression-10
 #| echo: false
 learnr2::question(
-  "Chapter 18 Exercises 1 to 4 examine an athlete who won 70% of her 500 career matches (350 wins and 150 losses overall) but went 8 wins and 9 losses in 17 Olympic matches (leaving 342 wins and 141 losses in 483 other matches). Replace the code in that chunk so that it creates a two-row table for \"other\" (reference) and \"olympics\", fits a grouped binomial generalized linear model of wins and losses on event type, and displays the exponentiated odds ratio, 95% confidence interval, and Wald p-value alongside the Yates continuity-corrected chi-square p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "An athlete won 350 of 500 career matches but went 8 and 9 in 17 Olympic matches. Replace the code in that chunk with a logistic regression of wins and losses on event type, with other matches as the reference. Show the odds ratio, its 95% interval and p-value, and the Yates chi-square p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -482,7 +507,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: association-tests-and-logistic-regression-9-answer
+#| label: association-tests-and-logistic-regression-10-answer
 #| echo: true
 #| message: false
 athlete_tbl <- tibble(
@@ -501,19 +526,19 @@ tidy(fit_athlete, exponentiate = TRUE, conf.int = TRUE) |>
 
 ###
 
-The athlete's Olympic win odds are `0.366` times her non-Olympic win odds, yet with only `17` Olympic matches the 95% confidence interval spans almost an order of magnitude—from roughly `0.13` up to `0.98`—and the small-sample Yates continuity-corrected p-value is `0.0671`. Reporting that wide interval shows critics that `8` wins and `9` losses in `17` high-stakes matches provides weak, noisy evidence against her `70%` baseline.
+Her Olympic odds of winning are 0.366 times her odds in other matches, but with only 17 Olympic matches the interval runs from about 0.13 to 0.98. So wide an interval is weak evidence of a real Olympic slump.
 
-### Exercise 10
+### Exercise 11
 
-Replace the code in that chunk so that it creates an exploratory horizontal interval plot of the nine discipline-level funding odds ratios (`or`, women vs men) from `research_funding_rates`, ordering `discipline` by `or`, plotting horizontal 95% confidence intervals and point estimates against a dashed vertical reference line at `1`, and using a logarithmic x-axis. Render.
+Replace the code in that chunk with a plot of the nine discipline odds ratios and their 95% intervals, ordered by odds ratio, on a log x-axis with a dashed line at 1. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: association-tests-and-logistic-regression-10
+#| label: association-tests-and-logistic-regression-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it creates an exploratory horizontal interval plot of the nine discipline-level funding odds ratios (or, women vs men) from research_funding_rates, ordering discipline by or, plotting horizontal 95% confidence intervals and point estimates against a dashed vertical reference line at 1, and using a logarithmic x-axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a plot of the nine discipline odds ratios and their 95% intervals, ordered by odds ratio, on a log x-axis with a dashed line at 1. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -524,7 +549,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: association-tests-and-logistic-regression-10-answer
+#| label: association-tests-and-logistic-regression-11-answer
 #| echo: true
 #| fig-alt: "Horizontal confidence interval plot of women-to-men funding odds ratios across nine academic disciplines on a logarithmic horizontal scale with a dashed parity line at 1. Earth/life sciences (0.52) and Medical sciences (0.54) sit wholly to the left of 1, while Physics displays the widest interval (0.15 to 4.10) and Interdisciplinary sits highest at 2.16."
 research_funding_rates |>
@@ -552,19 +577,19 @@ research_funding_rates |>
 
 ###
 
-Plotting odds ratios on a logarithmic axis makes multiplicative ratios symmetric around `1`, so `0.5` and `2.0` sit equal distances from parity. `Physics` displays by far the widest 95% interval (`0.148` to `4.10`) because only `9` women applied (`2` funded), whereas `Social sciences` (`834` applications) and `Medical sciences` (`505` applications) produce much tighter intervals.
+A log axis makes ratios symmetric around 1, so 0.5 and 2 sit the same distance from it. Physics has the widest interval, from 0.148 to 4.10, because only 9 women applied.
 
-### Exercise 11
+### Exercise 12
 
-Replace the code in that chunk with a polished publication-quality forest plot that combines the nine individual disciplines from `research_funding_rates` with a pooled `"All disciplines (pooled)"` summary row, orders rows by odds ratio, colors intervals according to whether the 95% confidence interval excludes `1.0`, marks equal odds with a dashed vertical reference line at `1.0` on a log-scaled x-axis with clean tick marks (`0.25`, `0.5`, `1`, `2`, `4`), and includes an informative title, subtitle, axis labels, legend, and source caption. Render.
+Replace that plot with a forest plot of the nine disciplines plus a pooled row, ordered by odds ratio, coloring the intervals that exclude 1. Use a log x-axis with a dashed line at 1. Add a title, a subtitle, axis and legend labels, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: association-tests-and-logistic-regression-11
+#| label: association-tests-and-logistic-regression-12
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a polished publication-quality forest plot that combines the nine individual disciplines from research_funding_rates with a pooled \"All disciplines (pooled)\" summary row, orders rows by odds ratio, colors intervals according to whether the 95% confidence interval excludes 1.0, marks equal odds with a dashed vertical reference line at 1.0 on a log-scaled x-axis with clean tick marks (0.25, 0.5, 1, 2, 4), and includes an informative title, subtitle, axis labels, legend, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace that plot with a forest plot of the nine disciplines plus a pooled row, ordered by odds ratio, coloring the intervals that exclude 1. Use a log x-axis with a dashed line at 1. Add a title, a subtitle, axis and legend labels, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -575,7 +600,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: association-tests-and-logistic-regression-11-answer
+#| label: association-tests-and-logistic-regression-12-answer
 #| echo: true
 #| fig-alt: "Publication-quality forest plot comparing women-to-men grant funding odds ratios and 95% confidence intervals across nine Netherlands research disciplines plus the pooled total on a logarithmic x-axis. Earth/life sciences (0.52), Medical sciences (0.54), and the pooled total (0.81) are highlighted in dark orange because their 95% intervals exclude 1.0, whereas the other seven disciplines have slate-blue intervals crossing parity."
 bind_rows(
@@ -624,11 +649,36 @@ bind_rows(
 
 ###
 
-Placing the nine disciplines alongside the pooled `0.812` estimate reveals that the aggregate gap is driven primarily by high-volume fields with lower female funding odds—especially `Medical sciences` (`or = 0.543`) and `Earth/life sciences` (`or = 0.518`)—and by applicant sorting across disciplines with different baseline award rates, a classic setup for multivariable adjustment in Chapter 19.
+The pooled odds ratio of 0.812 is driven mainly by large fields with lower odds for women, such as medical sciences at 0.543. Applicants also sort into disciplines with different award rates, which calls for adjusting for discipline.
 
-### Exercise 12
+### Exercise 13
 
-Render `analysis.qmd` and confirm in your Live Server tab that the forest plot looks right. Commit all changes with a clear message and push to GitHub:
+Describe what this graphic shows.
+
+```{r}
+#| label: association-tests-and-logistic-regression-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows the odds ratios of funding for women against men, with 95% intervals, for nine disciplines and the pooled total. Earth/life sciences, medical sciences, and the pooled total of 0.81 have intervals entirely below 1, while the other seven intervals cross 1.
+
+###
+
+Each interval's width reflects how many people applied in that discipline. Small fields, such as physics, give wide intervals that say little either way.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Add association tests, odds ratios, and funding forest plot
@@ -637,10 +687,10 @@ Add association tests, odds ratios, and funding forest plot
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: association-tests-and-logistic-regression-12
+#| label: association-tests-and-logistic-regression-14
 #| echo: false
 learnr2::question(
-  "Render analysis.qmd and confirm in your Live Server tab that the forest plot looks right. Commit all changes with a clear message and push to GitHub: Add association tests, odds ratios, and funding forest plot In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Add association tests, odds ratios, and funding forest plot In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -655,15 +705,15 @@ a4c91e2 Add association tests, odds ratios, and funding forest plot
 
 ###
 
-Two-by-two tables work when there is a single binary exposure, whereas generalized linear models extend the exact same log-odds machinery to continuous covariates, multiple predictors, interactions, and count distributions.
+Two-by-two tables handle one binary exposure. Generalized linear models use the same log-odds machinery for continuous predictors, several predictors, and counts.
 
 ## Generalized linear models for binary and count outcomes
 
-A generalized linear model specifies an outcome distribution and a link function $g(\mathrm{E}[Y_i]) = \beta_0 + \sum_{j=1}^J \beta_j x_{ij}$, using the logit link $g(p) = \log\{p/(1-p)\}$ for binary outcomes and the log link $g(\lambda) = \log(\lambda)$ for Poisson count outcomes. We now apply multivariable logistic regression to `titanic_train` and Poisson regression with Pearson residual diagnostics to `InsectSprays`.
+A generalized linear model pairs an outcome distribution with a link function: the logit for yes-or-no outcomes and the log for counts. This section fits logistic regressions to `titanic_train` and a Poisson regression to `InsectSprays`.
 
 ### Exercise 1
 
-Add a new chunk to `analysis.qmd` that summarizes `titanic_train` by `Sex` and passenger class `Pclass`, computing passenger count `n`, survivor count `survivors`, survival proportion `prop_survived`, and empirical `log_odds` $\log\{\hat{p}/(1 - \hat{p})\}$, arranged by `Sex` and `Pclass`. Render.
+Start a new chunk that summarizes `titanic_train` by `Sex` and `Pclass`: the number of passengers, the survivors, the share who survived, and the log-odds of survival. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -671,7 +721,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-1
 #| echo: false
 learnr2::question(
-  "Add a new chunk to analysis.qmd that summarizes titanic_train by Sex and passenger class Pclass, computing passenger count n, survivor count survivors, survival proportion prop_survived, and empirical log_odds, arranged by Sex and Pclass. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that summarizes titanic_train by Sex and Pclass: the number of passengers, the survivors, the share who survived, and the log-odds of survival. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -695,11 +745,11 @@ titanic_train |>
 
 ###
 
-Among women, survival drops from `96.8%` (`91 / 94`, `log_odds = 3.41`) in Class 1 and `92.1%` (`70 / 76`, `log_odds = 2.46`) in Class 2 down to `50.0%` (`72 / 144`, `log_odds = 0.00`) in Class 3. Among men, survival falls from `36.9%` (`45 / 122`, `log_odds = -0.537`) in Class 1 to `15.7%` (`log_odds = -1.68`) in Class 2 and `13.5%` (`47 / 347`, `log_odds = -1.85`) in Class 3.
+Among women, survival falls from 96.8% in first class to 50.0% in third. Among men, it falls from 36.9% to 13.5%.
 
 ### Exercise 2
 
-Just as Section 18.3.1 inspects empirical log-odds across continuous `age` before fitting logistic regression, let us check how empirical survival log-odds vary with passenger `Age` on the Titanic. Replace the code in that chunk so that it filters `titanic_train` to rows with non-missing `Age`, groups passengers into 5-year age bins (nearest multiple of `5`) by `Sex`, computes Haldane-adjusted empirical log-odds $\log\{(\text{survivors} + 0.5) / (\text{deaths} + 0.5)\}$ for bins with at least `5` passengers, and plots empirical log-odds against binned `Age` colored by `Sex` with point size mapped to bin count `n`. Render.
+Replace the code in that chunk with a plot of the empirical log-odds of survival against `Age`, in 5-year bins with at least 5 passengers, colored by `Sex`. Add 0.5 to the survivors and the deaths before taking the log. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -707,7 +757,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-2
 #| echo: false
 learnr2::question(
-  "Just as Section 18.3.1 inspects empirical log-odds across continuous age before fitting logistic regression, let us check how empirical survival log-odds vary with passenger Age on the Titanic. Replace the code in that chunk so that it filters titanic_train to rows with non-missing Age, groups passengers into 5-year age bins by Sex, computes Haldane-adjusted empirical log-odds for bins with at least 5 passengers, and plots empirical log-odds against binned Age colored by Sex with point size mapped to bin count n. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a plot of the empirical log-odds of survival against Age, in 5-year bins with at least 5 passengers, colored by Sex. Add 0.5 to the survivors and the deaths before taking the log. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -745,11 +795,11 @@ titanic_train |>
 
 ###
 
-Adding `0.5` to numerator and denominator (the Haldane-Anscombe correction from Section 18.1.4) prevents $-\infty$ or $+\infty$ log-odds in small bins where everyone died or survived. Female bins stay strongly positive across adulthood while male bins drop sharply from positive log-odds among young children (`age_bin <= 5`) to negative log-odds (`-1` to `-2.3`) among adult men.
+Adding 0.5 to each count, the Haldane-Anscombe correction, avoids infinite log-odds in bins where everyone died or everyone survived. Female bins stay positive at all ages, while male bins turn negative after early childhood.
 
 ### Exercise 3
 
-Start with the single-predictor Titanic logistic regression from Chapter 18 Exercise 13 (`Survived` on `Sex`). Replace the code in that chunk so that it fits a binomial generalized linear model of `Survived` on `Sex` using all `891` passengers in `titanic_train` and prints tidy summaries on both the raw log-odds scale and the exponentiated odds-ratio scale with 95% confidence intervals. Render.
+Replace the code in that chunk with a logistic regression of `Survived` on `Sex` for all 891 passengers. Show the coefficients on the log-odds scale and as odds ratios, with 95% confidence intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -757,7 +807,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-3
 #| echo: false
 learnr2::question(
-  "Start with the single-predictor Titanic logistic regression from Chapter 18 Exercise 13 (Survived on Sex). Replace the code in that chunk so that it fits a binomial generalized linear model of Survived on Sex using all 891 passengers in titanic_train and prints tidy summaries on both the raw log-odds scale and the exponentiated odds-ratio scale with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a logistic regression of Survived on Sex for all 891 passengers. Show the coefficients on the log-odds scale and as odds ratios, with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -776,11 +826,11 @@ tidy(fit_sex, exponentiate = TRUE, conf.int = TRUE)
 
 ###
 
-The negative `Sexmale` log-odds coefficient of `-2.51` (`std.error = 0.167`, `p = 4.26e-51`) translates to an odds ratio of `0.0810` with 95% confidence interval `(0.0580, 0.112)`: male passengers had roughly one-twelfth the survival odds of female passengers (`2.88` baseline odds, or `74.2%` female survival vs `18.9%` male survival).
+The odds ratio for men is 0.0810, so men had roughly one-twelfth the survival odds of women. That matches survival rates of 74.2% for women and 18.9% for men.
 
 ### Exercise 4
 
-Now adjust for passenger class alongside gender (Chapter 18 Exercise 14). Replace the code in that chunk so that it converts `Pclass` into a categorical factor in `titanic_train`, fits an additive binomial generalized linear model of `Survived` on `Sex` and `Pclass`, and displays both the raw log-odds estimates and the exponentiated odds ratios with 95% confidence intervals. Render.
+Replace the code in that chunk with a logistic regression of `Survived` on `Sex` and `Pclass`, treating `Pclass` as a category. Show the log-odds and the odds ratios, with 95% intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -788,7 +838,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-4
 #| echo: false
 learnr2::question(
-  "Now adjust for passenger class alongside gender (Chapter 18 Exercise 14). Replace the code in that chunk so that it converts Pclass into a categorical factor in titanic_train, fits an additive binomial generalized linear model of Survived on Sex and Pclass, and displays both the raw log-odds estimates and the exponentiated odds ratios with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a logistic regression of Survived on Sex and Pclass, treating Pclass as a category. Show the log-odds and the odds ratios, with 95% intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -810,11 +860,11 @@ tidy(fit_sex_class, exponentiate = TRUE, conf.int = TRUE)
 
 ###
 
-First-class passengers (`Pclass1` reference) have the highest survival odds: holding gender fixed, Class 2 reduces survival odds to `0.433` times Class 1 (`log_or = -0.838`) and Class 3 reduces survival odds to `0.149` times Class 1 (`log_or = -1.91`). Adjusting for class also makes the `Sexmale` coefficient slightly more negative (`-2.64`, `or = 0.0712`, vs `-2.51` unadjusted) because non-collapsibility of the logit link sharpens conditional log-odds effects once strong predictors like `Pclass` are controlled.
+Holding sex fixed, second class has 0.433 times the survival odds of first class, and third class 0.149 times. The coefficient for men also grows more negative, from -2.51 to -2.64, once class is in the model.
 
 ### Exercise 5
 
-Chapter 18 Exercise 15 asks whether the gender survival gap was uniform across classes or varied by cabin class. Replace the code in that chunk so that with `Pclass` as a factor, it fits an interactive binomial generalized linear model of `Survived` on `Sex`, `Pclass`, and their interaction, displaying both the log-odds coefficients and the exponentiated ratios. Render.
+Replace the code in that chunk with a logistic regression of `Survived` on `Sex`, `Pclass`, and their interaction. Show the log-odds and the exponentiated coefficients. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -822,7 +872,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-5
 #| echo: false
 learnr2::question(
-  "Chapter 18 Exercise 15 asks whether the gender survival gap was uniform across classes or varied by cabin class. Replace the code in that chunk so that with Pclass as a factor, it fits an interactive binomial generalized linear model of Survived on Sex, Pclass, and their interaction, displaying both the log-odds coefficients and the exponentiated ratios. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a logistic regression of Survived on Sex, Pclass, and their interaction. Show the log-odds and the exponentiated coefficients. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -843,11 +893,11 @@ tidy(fit_interaction) |>
 
 ###
 
-In First Class, men's survival odds were `exp(-3.95) = 0.0193` times women's (`p = 1.45e-10`), and Second Class shows virtually the same severe male disadvantage (`Sexmale:Pclass2 = -0.185`, `p = 0.816`). By contrast, `Sexmale:Pclass3 = +2.10` (`p = 0.00143`, `exp_estimate = 8.13`) shows that the male-to-female odds ratio was `8.13` times less extreme in Third Class (`0.157` vs `0.0193`), because third-class women suffered `50.0%` mortality compared with just `3.2%` among first-class women.
+In first class, men's survival odds were 0.0193 times women's, and second class was about the same. In third class the gap was 8.13 times less extreme, because half of third-class women died.
 
 ### Exercise 6
 
-Just as Section 18.3.1 applies the inverse logistic transformation $g^{-1}(\eta) = 1 / (1 + e^{-\eta})$ to obtain predicted probabilities across ages, let us include continuous `Age` in our Titanic model. Replace the code in that chunk so that it fits an additive binomial generalized linear model of `Survived` on `Sex`, factor `Pclass`, and continuous `Age`, prints the exponentiated model summary, and evaluates predicted survival probabilities (`pred_prob`) on the response scale across all combinations of `Sex` (`"female"`, `"male"`), `Pclass` (`1`, `2`, `3`), and `Age` (`10`, `30`, `60`). Render.
+Replace the code in that chunk with a logistic regression of `Survived` on `Sex`, `Pclass`, and `Age`. Show its odds ratios, and the predicted survival probability for each sex and class at ages 10, 30, and 60. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -855,7 +905,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-6
 #| echo: false
 learnr2::question(
-  "Just as Section 18.3.1 applies the inverse logistic transformation to obtain predicted probabilities across ages, let us include continuous Age in our Titanic model. Replace the code in that chunk so that it fits an additive binomial generalized linear model of Survived on Sex, factor Pclass, and continuous Age, prints the exponentiated model summary, and evaluates predicted survival probabilities (pred_prob) on the response scale across all combinations of Sex (\"female\", \"male\"), Pclass (1, 2, 3), and Age (10, 30, 60). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a logistic regression of Survived on Sex, Pclass, and Age. Show its odds ratios, and the predicted survival probability for each sex and class at ages 10, 30, and 60. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -883,11 +933,11 @@ expand_grid(
 
 ###
 
-Each additional year of `Age` multiplies survival odds by `0.964` (95% CI `0.949` to `0.978`, `p = 1.36e-6`), a `3.6%` decline in odds per year. Because the inverse-logit curve is nonlinear, a 50-year age span from `10` to `60` lowers predicted survival by `14.2` percentage points for a first-class female (`96.8%` to `82.6%`) versus `43.2` percentage points for a first-class male (`70.8%` to `27.6%`) and drops a 60-year-old third-class man to just `2.8%`.
+Each extra year of age multiplies the survival odds by 0.964. Because the logistic curve bends, going from 10 to 60 cuts survival by 14.2 points for a first-class woman but by 43.2 points for a first-class man.
 
 ### Exercise 7
 
-Now turn to count outcomes in `InsectSprays` (Section 18.3.2), which records insect counts across agricultural field plots treated with six sprays (`A` through `F`). Replace the code in that chunk so that it summarizes `InsectSprays` by `spray`, computing plot count `n`, `mean_count`, sample variance `var_count`, `min_count`, and the number of zero-count plots `n_zeros`, arranged from lowest to highest `mean_count`. Render.
+Turn to `InsectSprays`, which counts insects on field plots treated with six sprays. Replace the code in that chunk with, for each `spray`, the number of plots, the mean, variance, and minimum count, and the number of zero counts, sorted by mean. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -895,7 +945,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-7
 #| echo: false
 learnr2::question(
-  "Now turn to count outcomes in InsectSprays (Section 18.3.2), which records insect counts across agricultural field plots treated with six sprays (A through F). Replace the code in that chunk so that it summarizes InsectSprays by spray, computing plot count n, mean_count, sample variance var_count, min_count, and the number of zero-count plots n_zeros, arranged from lowest to highest mean_count. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Turn to InsectSprays, which counts insects on field plots treated with six sprays. Replace the code in that chunk with, for each spray, the number of plots, the mean, variance, and minimum count, and the number of zero counts, sorted by mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -920,11 +970,11 @@ InsectSprays |>
 
 ###
 
-With only `12` plots per spray, `Spray C` leaves the fewest insects (`mean_count = 2.08`, including `2` zero-count plots), followed by `Spray E` (`3.50`) and `Spray D` (`4.92`), whereas `Sprays A`, `B`, and `F` leave `14.5` to `16.7` insects on average. Sample variance climbs sharply alongside the mean—from `3.00` (`E`) and `3.90` (`C`) up to `38.6` (`F`)—violating constant-variance linear regression assumptions and motivating Poisson regression.
+Spray C leaves the fewest insects, 2.08 per plot on average. The variance grows with the mean, up to 38.6 for spray F, which breaks the constant-variance assumption of linear regression and suits Poisson regression.
 
 ### Exercise 8
 
-Fit the Poisson generalized linear model $\log(\mathrm{E}[Y_i]) = \beta_0 + \sum_j \beta_j x_{ij}$ from Section 18.3.2 using `"C"` as the reference spray. Replace the code in that chunk so that it sets `"C"` as the reference level of `spray` in `InsectSprays`, fits a Poisson generalized linear model of `count` on `spray`, and prints tidy tables on both the log-rate scale and the exponentiated rate-ratio scale with 95% confidence intervals. Render.
+Replace the code in that chunk with a Poisson regression of `count` on `spray`, with spray C as the reference level. Show the coefficients on the log scale and as rate ratios, with 95% intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -932,7 +982,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-8
 #| echo: false
 learnr2::question(
-  "Fit the Poisson generalized linear model from Section 18.3.2 using \"C\" as the reference spray. Replace the code in that chunk so that it sets \"C\" as the reference level of spray in InsectSprays, fits a Poisson generalized linear model of count on spray, and prints tidy tables on both the log-rate scale and the exponentiated rate-ratio scale with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a Poisson regression of count on spray, with spray C as the reference level. Show the coefficients on the log scale and as rate ratios, with 95% intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -954,11 +1004,11 @@ tidy(fit_pois, exponentiate = TRUE, conf.int = TRUE)
 
 ###
 
-Relative to `Spray C` (`exp(0.734) = 2.08` insects per plot), every other spray leaves significantly more surviving insects: `Spray E` multiplies expected counts by `1.68` (95% CI `1.03` to `2.79`, `p = 0.0400`), `Spray D` by `2.36` (`p = 0.000320`), and `Sprays A`, `B`, and `F` by `6.96`, `7.36`, and `8.00` (`p < 1e-18`).
+Every other spray leaves more insects than spray C. Spray E multiplies the expected count by 1.68, and sprays A, B, and F by 6.96 to 8.00.
 
 ### Exercise 9
 
-Chapter 18 Exercise 16 compares Poisson regression directly against fitting an ordinary linear model to log-transformed counts $\log(\text{count} + 0.5)$, where `0.5` is added because `Spray C` has zero counts. Replace the code in that chunk so that with `"C"` as the reference level of `spray`, it fits both the Poisson generalized linear model of `count` on `spray` and a linear model of `log(count + 0.5)` on `spray`, joining their parameter estimates (`pois_est` vs `lm_est`) and standard errors (`pois_se` vs `lm_se`) by `term`. Render.
+Replace the code in that chunk so that it fits both the Poisson model and a linear model of log(count + 0.5) on `spray`, with C as the reference. Show their estimates and standard errors side by side. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -966,7 +1016,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-9
 #| echo: false
 learnr2::question(
-  "Chapter 18 Exercise 16 compares Poisson regression directly against fitting an ordinary linear model to log-transformed counts log(count + 0.5), where 0.5 is added because Spray C has zero counts. Replace the code in that chunk so that with \"C\" as the reference level of spray, it fits both the Poisson generalized linear model of count on spray and a linear model of log(count + 0.5) on spray, joining their parameter estimates (pois_est vs lm_est) and standard errors (pois_se vs lm_se) by term. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it fits both the Poisson model and a linear model of log(count + 0.5) on spray, with C as the reference. Show their estimates and standard errors side by side. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -992,11 +1042,11 @@ left_join(
 
 ###
 
-While point estimates are similar (`sprayA` is `1.94` in Poisson vs `1.99` in log-linear), ordinary least squares estimates $\mathrm{E}[\log(Y + 0.5)]$ rather than $\log(\mathrm{E}[Y])$, depends on the arbitrary `0.5` offset when zeros are abundant, and assigns an identical standard error of `0.197` to every contrast. Poisson regression directly models $\log(\mathrm{E}[Y])$ without ad hoc offsets and naturally widens `pois_se` for sparser counts (`0.253` for `sprayE` vs `0.212` for `sprayF`).
+The estimates are similar, 1.94 against 1.99 for spray A. But the linear model gives every contrast the same standard error, 0.197, while the Poisson model gives sparser counts wider ones.
 
 ### Exercise 10
 
-Chapter 18 Exercise 17 introduces *Pearson residuals* $r_i = (y_i - \hat{\mu}_i) / \sqrt{\hat{\mu}_i}$, which divide raw residuals by the estimated Poisson standard deviation $\sqrt{\hat{\mu}_i}$ so residuals have comparable spread across low- and high-count groups. Replace the code in that chunk so that from the Poisson model on `InsectSprays` (reference `"C"`), it computes fitted means, raw residuals, and Pearson residuals, then summarizes by `spray` the `fitted_mean`, standard deviation of raw residuals `sd_raw`, and standard deviation of Pearson residuals `sd_pearson`. Render.
+Replace the code in that chunk with the fitted means, raw residuals, and *Pearson residuals* of the Poisson model. For each `spray`, show the fitted mean and the standard deviations of both kinds of residuals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -1004,7 +1054,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-10
 #| echo: false
 learnr2::question(
-  "Chapter 18 Exercise 17 introduces Pearson residuals, which divide raw residuals by the estimated Poisson standard deviation so residuals have comparable spread across low- and high-count groups. Replace the code in that chunk so that from the Poisson model on InsectSprays (reference \"C\"), it computes fitted means, raw residuals, and Pearson residuals, then summarizes by spray the fitted_mean, standard deviation of raw residuals sd_raw, and standard deviation of Pearson residuals sd_pearson. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with the fitted means, raw residuals, and Pearson residuals of the Poisson model. For each spray, show the fitted mean and the standard deviations of both kinds of residuals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1037,11 +1087,11 @@ sprays_c |>
 
 ###
 
-Raw residual spread more than triples from `sd_raw = 1.73` (`Spray E`) and `1.98` (`Spray C`) up to `6.21` (`Spray F`), making unscaled residual plots fan out dramatically with the fitted mean. Dividing by $\sqrt{\hat{\mu}_i}$ stabilizes `sd_pearson` near `1` across all six sprays (`0.926` to `1.52`), with values slightly above `1` in `Spray F` (`1.52`) hinting at mild overdispersion where negative binomial regression could be considered.
+A Pearson residual divides the raw residual by the square root of the fitted mean, the Poisson standard deviation. Their spread stays near 1 for every spray, reaching 1.52 for spray F, a hint of mild overdispersion.
 
 ### Exercise 11
 
-Replace the code in that chunk with a polished publication-quality plot of Titanic survival probabilities from the interactive logistic regression model (`Survived` modeled by `Sex`, factor `Pclass` interacted with `Sex`, and continuous `Age`) across `Age` from `1` to `75`, faceted into `"First Class"`, `"Second Class"`, and `"Third Class"` panels, showing smooth predicted probability curves with 95% confidence ribbons colored by `Sex`, overlaid with binned empirical survival proportions (20-year age brackets), percentage y-axis labels, and a clear title, subtitle, axis labels, and source caption. Render.
+Replace the code in that chunk with curves of predicted survival against age, from 1 to 75, from a model with `Sex` interacting with `Pclass`, plus `Age`. Add 95% ribbons, one panel per class, colors by `Sex`, and observed rates in 20-year brackets. Add a title, subtitle, axis labels, and caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1049,7 +1099,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: generalized-linear-models-for-binary-and-count-outcomes-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a polished publication-quality plot of Titanic survival probabilities from the interactive logistic regression model (Survived modeled by Sex, factor Pclass interacted with Sex, and continuous Age) across Age from 1 to 75, faceted into \"First Class\", \"Second Class\", and \"Third Class\" panels, showing smooth predicted probability curves with 95% confidence ribbons colored by Sex, overlaid with binned empirical survival proportions (20-year age brackets), percentage y-axis labels, and a clear title, subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with curves of predicted survival against age, from 1 to 75, from a model with Sex interacting with Pclass, plus Age. Add 95% ribbons, one panel per class, colors by Sex, and observed rates in 20-year brackets. Add a title, subtitle, axis labels, and caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1118,11 +1168,36 @@ ggplot(pred_curves, aes(x = Age, y = prob, color = Sex, fill = Sex)) +
 
 ###
 
-Computing confidence bounds on the linear logit scale and transforming endpoints via the inverse-logit function guarantees that every confidence ribbon remains strictly inside `[0%, 100%]`. Visualizing the `Sex * Pclass` interaction alongside `Age` makes two patterns unmistakable: first- and second-class women enjoyed `85%` to `98%` survival across almost every age, whereas third-class women dropped near `50%`—shrinking the gender gap in steerage even as survival declined steadily with age across all groups.
+The ribbons are computed on the log-odds scale and then transformed, so they stay between 0% and 100%. First- and second-class women survived at 85% to 98% at almost every age, while third-class women were near 50%.
 
 ### Exercise 12
 
-Render `analysis.qmd` and confirm in your Live Server tab that the faceted Titanic survival plot renders cleanly. Commit all changes with a clear message and push to GitHub:
+Describe what this graphic shows.
+
+```{r}
+#| label: generalized-linear-models-for-binary-and-count-outcomes-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows predicted Titanic survival by age in three panels, one per class, with women and men in different colors. Women in first and second class survived at about 90% or more at most ages, while men survived far less often, and less so with age.
+
+###
+
+Each curve bends on the probability scale because it is a straight line on the log-odds scale.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Add Titanic logistic regression and InsectSprays Poisson GLM analyses
@@ -1131,10 +1206,10 @@ Add Titanic logistic regression and InsectSprays Poisson GLM analyses
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: generalized-linear-models-for-binary-and-count-outcomes-12
+#| label: generalized-linear-models-for-binary-and-count-outcomes-13
 #| echo: false
 learnr2::question(
-  "Render analysis.qmd and confirm in your Live Server tab that the faceted Titanic survival plot renders cleanly. Commit all changes with a clear message and push to GitHub: Add Titanic logistic regression and InsectSprays Poisson GLM analyses In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Add Titanic logistic regression and InsectSprays Poisson GLM analyses In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1150,13 +1225,13 @@ a4c91e2 Add association tests, odds ratios, and funding forest plot
 
 ###
 
-Whether modeling binary survival with a logit link or field counts with a log link, checking empirical trends and Pearson residuals ensures that generalized linear model assumptions match the data-generating process.
+Whether the link is the logit or the log, check the empirical trends and the residuals. They show whether the model's assumptions match the data.
 
 ## Summary
 
-This tutorial covered [Chapter 18: Generalized Linear Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/glm.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to evaluate two-by-two contingency tables with Fisher's exact test, Pearson and Yates chi-square tests, and asymptotic confidence intervals for odds ratios, why p-values shrink with sample size at a fixed effect size, and how generalized linear models unify binary and count regression through logit and log link functions, maximum likelihood estimation, and Pearson residual diagnostics.
+This tutorial covered [Chapter 18: Generalized Linear Models](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/glm.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You learned to test association in two-by-two tables, saw why p-values shrink with sample size at a fixed effect, and fit logistic and Poisson regressions.
 
-For a comprehensive mathematical and applied treatment of likelihood inference, link functions, overdispersion, and diagnostics in generalized linear models, see Alan Agresti's [*Foundations of Linear and Generalized Linear Models*](https://www.wiley.com/en-us/Foundations+of+Linear+and+Generalized+Linear+Models-p-9781118730034) and Paul Roback and Julie Legler's open-access textbook [*Beyond Multiple Linear Regression*](https://bookdown.org/roback/bookdown-BeyondMLR/).
+For more on generalized linear models, see Alan Agresti's [*Foundations of Linear and Generalized Linear Models*](https://www.wiley.com/en-us/Foundations+of+Linear+and+Generalized+Linear+Models-p-9781118730034) and Paul Roback and Julie Legler's open-access textbook [*Beyond Multiple Linear Regression*](https://bookdown.org/roback/bookdown-BeyondMLR/).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1182,7 +1257,7 @@ Your answer should look like `https://github.com/your-github-username/generalize
 
 ###
 
-Keeping the full modeling script under version control ensures anyone reviewing your odds ratios or rate ratios can inspect the exact reference levels, link functions, and subsetting choices behind every estimate.
+The QMD records every reference level, link function, and subset behind each estimate. Changing a reference level changes the coefficients, so readers need to see it.
 
 ### Exercise 2
 
@@ -1210,7 +1285,7 @@ Your answer should look like `https://your-github-username.github.io/generalized
 
 ###
 
-Presenting confidence intervals on interpretable odds-ratio, rate-ratio, and predicted-probability scales turns abstract generalized linear model coefficients into transparent evidence for scientific readers.
+Readers grasp odds ratios, rate ratios, and predicted probabilities more easily than raw coefficients. Report results on those scales, with confidence intervals.
 
 ## Your Answers
 

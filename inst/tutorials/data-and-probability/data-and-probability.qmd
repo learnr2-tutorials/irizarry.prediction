@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 4: Connecting Data and Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/connecting-data-and-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how random sampling, convenience samples, random assignment, measurement error, natural variation, and study design connect real-world observations to probability models.
+This tutorial covers [Chapter 4: Connecting Data and Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/connecting-data-and-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how random sampling, random assignment, measurement error, and natural variation connect real data to probability models. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -70,7 +70,7 @@ analysis_files
 
 ###
 
-Games of chance like tossing coins or drawing beads have perfectly known mechanisms, whereas real-world systems use probability models as practical approximations to describe unexplained variability and uncertainty.
+Games of chance have mechanisms we know exactly. For real-world data, a probability model is an approximation that describes variation we cannot otherwise explain.
 
 ### Exercise 2
 
@@ -101,15 +101,15 @@ library(scales)
 
 ###
 
-Together these packages let us contrast ideal random-sampling models with real election polls (`polls_us_election_2016`), student convenience samples (`heights`), nationally representative health examinations (`NHANES`), and family height records (`GaltonFamilies`).
+These packages supply 2016 election polls, student heights, a national health survey in `NHANES`, and Galton's family heights in `GaltonFamilies`.
 
 ## Random Sampling, Convenience Samples, and Polling
 
-Assuming observations come from a *random sample* is the most common way data analysts connect data to probability, yet real polls suffer from nonresponse and house effects, and many everyday datasets are *convenience samples* collected from whoever was easiest to reach. When our probability model does not match how data were actually gathered, naive confidence intervals and predictions can be tightly precise yet systematically wrong.
+The most common way to connect data to probability is to assume the data are a *random sample*. Real polls and *convenience samples*, collected from whoever was easy to reach, break that assumption, and intervals built on it can be precise but wrong.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that simulates `2,000` ideal simple random samples of `1,000` voters each (with random seed `1`) from a population where `52%` support a candidate, matching Exercise 1 of the chapter. Summarize the average sample proportion `mean_phat`, empirical standard deviation `empirical_sd`, theoretical standard error $\sqrt{0.52 \times 0.48 / 1000}$, and share of polls `within_3pp` landing within 3 percentage points of `0.52`. Render.
+Add a chunk that, with seed 1, simulates 2,000 random polls of 1,000 voters when 52% support a candidate. Show the average and standard deviation of the poll results, the theoretical standard error, and the share within 3 percentage points of 0.52. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that simulates 2,000 ideal simple random samples of 1,000 voters each (with random seed 1) from a population where 52% support a candidate, matching Exercise 1 of the chapter. Summarize the average sample proportion mean_phat, empirical standard deviation empirical_sd, theoretical standard error, and share of polls within_3pp landing within 3 percentage points of 0.52. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that, with seed 1, simulates 2,000 random polls of 1,000 voters when 52% support a candidate. Show the average and standard deviation of the poll results, the theoretical standard error, and the share within 3 percentage points of 0.52. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -143,11 +143,11 @@ tibble(
 
 ###
 
-When every eligible voter truly has an equal chance of selection, `1,000` draws center right on `0.520` with an empirical SD of `0.0163` matching the theoretical standard error `0.0158`, and `92.8%` of polls fall within 3 percentage points of the truth.
+When every voter has the same chance of selection, the polls center on the truth with a standard deviation of 0.0163, close to the theoretical 0.0158. Most of them, 92.8%, land within 3 points of the truth.
 
 ### Exercise 2
 
-Test whether real national election polls behave like ideal urn draws. Replace the code in that chunk so that it filters `polls_us_election_2016` to national polls (`state == "U.S."`) ending on or after `"2016-10-15"` with non-missing `samplesize`, converts `rawpoll_clinton` to a proportion `p_hat`, computes each poll's simple-random-sample standard error $\sqrt{\hat{p}(1 - \hat{p}) / n}$, and summarizes `n_polls`, `median_n`, `mean_phat`, empirical `observed_sd` across polls, `mean_srs_se`, and their ratio `sd_ratio`. Render.
+Replace the code so that it keeps the national polls in `polls_us_election_2016` that ended on or after October 15, 2016, and compares the spread of Clinton's support across polls with the standard error that random sampling predicts. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -155,7 +155,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-2
 #| echo: false
 learnr2::question(
-  "Test whether real national election polls behave like ideal urn draws. Replace the code in that chunk so that it filters polls_us_election_2016 to national polls (state == \"U.S.\") ending on or after \"2016-10-15\" with non-missing samplesize, converts rawpoll_clinton to a proportion p_hat, computes each poll's simple-random-sample standard error, and summarizes n_polls, median_n, mean_phat, empirical observed_sd across polls, mean_srs_se, and their ratio sd_ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it keeps the national polls in polls_us_election_2016 that ended on or after October 15, 2016, and compares the spread of Clinton's support across polls with the standard error that random sampling predicts. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -184,11 +184,11 @@ polls_us_election_2016 |>
 
 ###
 
-Across `200` late national polls with a median sample size of `1,404.5`, the empirical standard deviation across polls (`0.0298`) is `2.36` times larger than the `0.0126` standard error predicted by pure random sampling. Differential nonresponse, likely-voter screens, and undecided-voter handling introduce extra variability that simple urn formulas miss.
+Across these 200 polls, Clinton's support varies 2.36 times as much as random sampling predicts. Nonresponse, likely-voter screens, and the handling of undecided voters add variation that the urn model misses.
 
 ### Exercise 3
 
-Group those `200` late national 2016 polls by `pollster`, keep pollsters with at least `5` polls, and compute `n_polls`, `median_n`, `mean_phat`, and `sd_phat`, sorted from highest to lowest `mean_phat`. Render.
+Replace the code so that it summarizes those polls by `pollster`, keeping pollsters with at least 5 polls, and shows each one's number of polls, median sample size, and mean and standard deviation of Clinton's support, from highest to lowest mean. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -196,7 +196,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-3
 #| echo: false
 learnr2::question(
-  "Group those 200 late national 2016 polls by pollster, keep pollsters with at least 5 polls, and compute n_polls, median_n, mean_phat, and sd_phat, sorted from highest to lowest mean_phat. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it summarizes those polls by pollster, keeping pollsters with at least 5 polls, and shows each one's number of polls, median sample size, and mean and standard deviation of Clinton's support, from highest to lowest mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -223,11 +223,11 @@ polls_us_election_2016 |>
 
 ###
 
-Pollster *house effects* span more than `11` percentage points even in the final weeks of the race, from `0.494` (`CVOTER International`, `sd = 0.0073`) and `0.472` (`ABC News/Washington Post`) down to `0.380` (`Google Consumer Surveys`), where a median sample size of `22,826` shrinks within-pollster noise (`sd = 0.0065`) without removing sampling bias.
+These *house effects* span more than 11 percentage points, from 0.494 for CVOTER International to 0.380 for Google Consumer Surveys. Google's huge samples make its polls consistent with each other, but not unbiased.
 
 ### Exercise 4
 
-Turn from election polls to convenience samples, such as surveying students in a single university course (Chapter 4 Exercise 4). Replace the code in that chunk so that it compares the student convenience sample `heights` from **dslabs** against unique US adults (`Age >= 18`, distinct `ID`, non-missing `Height` converted from centimeters to inches via `Height / 2.54`) in `NHANES`, summarizing `n`, `prop_male`, `mean_height`, and `sd_height` for each `source`. Render.
+A convenience sample, such as the students in one course, may not represent the population. Replace the code so that it compares the student heights in `heights` with adults in `NHANES`, in inches, on sample size, proportion male, and mean and standard deviation of height. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -235,7 +235,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-4
 #| echo: false
 learnr2::question(
-  "Turn from election polls to convenience samples, such as surveying students in a single university course (Chapter 4 Exercise 4). Replace the code in that chunk so that it compares the student convenience sample heights from dslabs against unique US adults (Age >= 18, distinct ID, non-missing Height converted from centimeters to inches via Height / 2.54) in NHANES, summarizing n, prop_male, mean_height, and sd_height for each source. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "A convenience sample, such as the students in one course, may not represent the population. Replace the code so that it compares the student heights in heights with adults in NHANES, in inches, on sample size, proportion male, and mean and standard deviation of height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -266,11 +266,11 @@ bind_rows(
 
 ###
 
-The class convenience dataset (`n = 1,050`) is `77.3%` male and averages `68.3` inches, whereas the nationally representative `NHANES` adult sample (`n = 4,790`) is `48.7%` male and averages `66.3` inches—over two inches shorter overall.
+The student sample is 77.3% male, against 48.7% for `NHANES` adults. Its average height is about two inches taller.
 
 ### Exercise 5
 
-Check whether that `2.04`-inch gap comes purely from gender imbalance or also from differences within each sex. Replace the code in that chunk so that it summarizes `n`, `mean_height`, and `sd_height` grouped by both `source` and `sex`, ordered by `sex` and `source`. Render.
+Replace the code so that it shows the same height summaries for each combination of source and `sex`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -278,7 +278,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-5
 #| echo: false
 learnr2::question(
-  "Check whether that 2.04-inch gap comes purely from gender imbalance or also from differences within each sex. Replace the code in that chunk so that it summarizes n, mean_height, and sd_height grouped by both source and sex, ordered by sex and source. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it shows the same height summaries for each combination of source and sex. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -309,11 +309,11 @@ bind_rows(
 
 ###
 
-Within women, student self-reports average `64.9` inches (`n = 238`) versus `63.6` inches measured in `NHANES` (`n = 2,455`), and within men they average `69.3` versus `69.1` inches, reflecting both younger university demographics and upward rounding in self-reported heights.
+Within each sex, the students are also taller: women average 64.9 inches, against 63.6 in `NHANES`. Younger students and upward rounding in self-reported heights both contribute.
 
 ### Exercise 6
 
-See what happens when an analyst uncritically applies a random-sampling confidence interval to a convenience sample. Replace the code in that chunk so that for each `source` it computes `n`, `mean_height`, standard error $s / \sqrt{n}$, normal 95% bounds `ci_low` and `ci_high`, and `captures_nhanes_mean` testing whether the interval contains the `NHANES` overall adult mean. Render.
+Replace the code so that it computes a 95% confidence interval for mean height from each source, as if each were a random sample, and checks whether it contains the `NHANES` mean. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -321,7 +321,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-6
 #| echo: false
 learnr2::question(
-  "See what happens when an analyst uncritically applies a random-sampling confidence interval to a convenience sample. Replace the code in that chunk so that for each source it computes n, mean_height, standard error, normal 95% bounds ci_low and ci_high, and captures_nhanes_mean testing whether the interval contains the NHANES overall adult mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it computes a 95% confidence interval for mean height from each source, as if each were a random sample, and checks whether it contains the NHANES mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -356,11 +356,11 @@ bind_rows(
 
 ###
 
-With `1,050` observations, the convenience sample yields a narrow standard error (`0.126` inches) and a 95% confidence interval of `(68.1, 68.6)` inches that misses the `66.3`-inch US adult benchmark by nearly two full inches (`captures_nhanes_mean = FALSE`). Larger sample sizes shrink random sampling variance without reducing non-sampling bias.
+The student interval, 68.1 to 68.6 inches, is narrow and misses the US adult mean of 66.3 by nearly two inches. A larger sample shrinks random error but does nothing to bias.
 
 ### Exercise 7
 
-As Chapter 4 notes, convenience-sample bias can sometimes be partially corrected by reweighting, provided additional assumptions hold. Replace the code in that chunk so that it joins the `heights` sex-specific means and sample shares (`class_mean`, `prop_class`) with the `NHANES` adult sex counts and weights (`n_nhanes`, `weight_nhanes`). Render.
+Convenience-sample bias can sometimes be partly corrected by reweighting. Replace the code so that it builds a table with each sex's mean height and share in `heights`, next to its share among `NHANES` adults. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -368,7 +368,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-7
 #| echo: false
 learnr2::question(
-  "As Chapter 4 notes, convenience-sample bias can sometimes be partially corrected by reweighting, provided additional assumptions hold. Replace the code in that chunk so that it joins the heights sex-specific means and sample shares (class_mean, prop_class) with the NHANES adult sex counts and weights (n_nhanes, weight_nhanes). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Convenience-sample bias can sometimes be partly corrected by reweighting. Replace the code so that it builds a table with each sex's mean height and share in heights, next to its share among NHANES adults. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -395,11 +395,11 @@ heights |>
 
 ###
 
-Men make up `77.3%` of the classroom dataset versus `48.7%` of `NHANES` adults, while women make up only `22.7%` of the class versus `51.3%` of `NHANES` adults.
+Men make up 77.3% of the students but only 48.7% of US adults. Reweighting gives each group its population share instead of its sample share.
 
 ### Exercise 8
 
-Use that joined table to compare the `unweighted_class` mean, the `sex_reweighted_class` mean weighted by `weight_nhanes`, and the `nhanes_benchmark` mean. Render.
+Replace the code so that it compares three estimates of mean height: the students' unweighted mean, the students' mean reweighted to the `NHANES` sex shares, and the `NHANES` mean. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -407,7 +407,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-8
 #| echo: false
 learnr2::question(
-  "Use that joined table to compare the unweighted_class mean, the sex_reweighted_class mean weighted by weight_nhanes, and the nhanes_benchmark mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it compares three estimates of mean height: the students' unweighted mean, the students' mean reweighted to the NHANES sex shares, and the NHANES mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -439,11 +439,11 @@ heights |>
 
 ###
 
-Post-stratifying by sex moves the estimate from `68.32` down to `67.07` inches, eliminating `61%` of the error relative to `66.28` inches, while the remaining `0.79`-inch bias shows why reweighting on `sex` still assumes students are representative of all adults within each sex.
+Reweighting by sex moves the estimate from 68.32 to 67.07 inches, removing 61% of the error. The rest remains because, within each sex, students are still not typical adults.
 
 ### Exercise 9
 
-Chapter 4 highlights that machine learning models also assume training sets behave like random draws from the target population. Replace the code in that chunk so that on distinct `NHANES` adults (`Age >= 18` with non-missing `Height` and `Weight`, converted to `height_in = Height / 2.54` and `weight_lb = Weight * 2.20462`), you fit two linear regressions of `height_in` on `weight_lb`: one trained on the convenience subset of young men (`Age < 25` and `Gender == "male"`) and one trained on a random sample of the exact same size (with random seed `1`), evaluating `n_train`, `n_eval`, `mean_bias` (predicted minus actual), and `rmse` on all remaining adults. Render.
+Replace the code so that, with seed 1, it predicts adults' height from weight in `NHANES` using two training sets of the same size, men under 25 and a random sample, and compares the two models' errors on everyone else. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -451,7 +451,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-sampling-convenience-samples-and-polling-9
 #| echo: false
 learnr2::question(
-  "Chapter 4 highlights that machine learning models also assume training sets behave like random draws from the target population. Replace the code in that chunk so that on distinct NHANES adults (Age >= 18 with non-missing Height and Weight, converted to height_in = Height / 2.54 and weight_lb = Weight * 2.20462), you fit two linear regressions of height_in on weight_lb: one trained on the convenience subset of young men (Age < 25 and Gender == \"male\") and one trained on a random sample of the exact same size (with random seed 1), evaluating n_train, n_eval, mean_bias (predicted minus actual), and rmse on all remaining adults. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it predicts adults' height from weight in NHANES using two training sets of the same size, men under 25 and a random sample, and compares the two models' errors on everyone else. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -493,11 +493,11 @@ tibble(
 
 ###
 
-With the exact same training sample size (`n_train = 313`) tested on `4,179` unseen adults, the convenience-trained model overpredicts adult height by `+3.17` inches (`rmse = 4.82` inches), whereas the random-sample model is nearly unbiased (`mean_bias = 0.085` inches, `rmse = 3.55` inches).
+Machine learning assumes the training data look like the population. The model trained on young men overpredicts height by 3.17 inches, while the random-sample model is nearly unbiased.
 
 ### Exercise 10
 
-Replace the code in that chunk with an overlaid density plot comparing adult heights in inches between the `heights` class convenience sample and `NHANES` adults, adding dashed vertical lines at each sample's overall mean. Render.
+Replace the code with overlaid density plots of height for the `heights` students and the `NHANES` adults, with a dashed line at each mean. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -505,7 +505,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: random-sampling-convenience-samples-and-polling-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with an overlaid density plot comparing adult heights in inches between the heights class convenience sample and NHANES adults, adding dashed vertical lines at each sample's overall mean. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with overlaid density plots of height for the heights students and the NHANES adults, with a dashed line at each mean. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -540,11 +540,11 @@ comp_heights |>
 
 ###
 
-The density curves make the composition bias immediately visible: heavy male enrollment pulls the `heights` density peak right to nearly `70` inches, leaving far less mass below `65` inches than in the general US adult population.
+The many men in the class push the student density's peak to nearly 70 inches. The student curve has far less mass below 65 inches than the adult population.
 
 ### Exercise 11
 
-Now build a polished publication-quality plot of pollster house effects in `polls_us_election_2016`. For the `11` pollsters with at least `5` national polls ending on or after `"2016-10-15"`, plot each pollster's mean Clinton support on the x-axis and pollster name ordered by mean support on the y-axis, with horizontal error bars showing naive pooled simple-random-sample 95% intervals ($\bar{p} \pm 1.96\sqrt{\bar{p}(1-\bar{p}) / \sum n_i}$) and a dashed vertical reference line at Clinton's `48.2%` national popular vote share. Format the x-axis as percentages, use a minimal theme, and include a clear title, subtitle, axis labels, and source caption. Render.
+Replace the code with a plot of mean Clinton support for each of the 11 pollsters, with naive 95% intervals from pooling each pollster's interviews, and a dashed line at her 48.2% share of the vote. Add a title, subtitle, and caption, and use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -552,7 +552,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: random-sampling-convenience-samples-and-polling-11
 #| echo: false
 learnr2::question(
-  "Now build a polished publication-quality plot of pollster house effects in polls_us_election_2016. For the 11 pollsters with at least 5 national polls ending on or after \"2016-10-15\", plot each pollster's mean Clinton support on the x-axis and pollster name ordered by mean support on the y-axis, with horizontal error bars showing naive pooled simple-random-sample 95% intervals and a dashed vertical reference line at Clinton's 48.2% national popular vote share. Format the x-axis as percentages, use a minimal theme, and include a clear title, subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of mean Clinton support for each of the 11 pollsters, with naive 95% intervals from pooling each pollster's interviews, and a dashed line at her 48.2% share of the vote. Add a title, subtitle, and caption, and use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -599,9 +599,34 @@ polls_us_election_2016 |>
 
 ###
 
-Nearly every pollster's naive pooled random-sampling interval fails to cross `48.2%` because pooling thousands of interviews drives sampling variance near zero while leaving pollster methodology and undecided-voter bias untouched.
+Nearly every pollster's interval misses 48.2%. Pooling thousands of interviews makes sampling error tiny, but it leaves each pollster's bias and the undecided voters untouched.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: random-sampling-convenience-samples-and-polling-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It shows the mean Clinton support for 11 pollsters in late 2016, each with a narrow 95% interval, against a dashed line at her 48.2% share of the vote. The pollsters spread out far more than their intervals allow, and nearly all of them miss the line.
+
+###
+
+When intervals from different pollsters do not overlap, random sampling cannot be the whole story. The differences between pollsters are themselves a source of variation.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -612,7 +637,7 @@ Compare random sampling models with polling and convenience samples
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: random-sampling-convenience-samples-and-polling-12
+#| label: random-sampling-convenience-samples-and-polling-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Compare random sampling models with polling and convenience samples In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -630,15 +655,15 @@ learnr2::question(
 
 ###
 
-Random sampling governs how well a study *generalizes* to a wider population, whereas our next probability mechanism—*random assignment*—governs whether differences between groups reflect true *cause and effect*.
+Random sampling decides whether a study's results *generalize* to a wider population. Random assignment decides whether a difference between groups reflects *cause and effect*.
 
 ## Random Assignment, Measurement Error, and Study Design
 
-Even when study participants are volunteers rather than a random sample of the public, *random assignment* creates treatment and control groups that balance baseline characteristics on average so probability can isolate causal effects. Probability models also quantify repeated *measurement error* on the same patient and *natural variation* across individuals who share identical measured backgrounds.
+Even when participants are volunteers, *random assignment* makes treatment and control groups alike on average, so probability can isolate a causal effect. Probability models also describe *measurement error*, in repeated readings on one person, and *natural variation* between people.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that takes the first `1,000` distinct US adults (`Age >= 18`, distinct `ID`) in `NHANES` with non-missing `BPSysAve`, `BMI`, and `PhysActive`, and randomly assigns `500` to `"Treatment"` and `500` to `"Control"` (with random seed `1`), matching Exercise 2 of the chapter. Summarize `n`, `mean_age`, `mean_bmi`, `prop_male`, and baseline systolic blood pressure `mean_bp` by `arm`. Render.
+Start a new chunk that takes the first 1,000 adults in `NHANES` with known `BPSysAve`, `BMI`, and `PhysActive`, and, with seed 1, randomly assigns 500 to treatment and 500 to control. Compare the two groups on age, BMI, proportion male, and blood pressure. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -646,7 +671,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-assignment-measurement-error-and-study-design-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that takes the first 1,000 distinct US adults (Age >= 18, distinct ID) in NHANES with non-missing BPSysAve, BMI, and PhysActive, and randomly assigns 500 to \"Treatment\" and 500 to \"Control\" (with random seed 1), matching Exercise 2 of the chapter. Summarize n, mean_age, mean_bmi, prop_male, and baseline systolic blood pressure mean_bp by arm. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that takes the first 1,000 adults in NHANES with known BPSysAve, BMI, and PhysActive, and, with seed 1, randomly assigns 500 to treatment and 500 to control. Compare the two groups on age, BMI, proportion male, and blood pressure. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -677,11 +702,11 @@ trial_pool |>
 
 ###
 
-Because a random mechanism determines treatment status, the `500` treatment and `500` control participants start out closely matched on age (`45.0` vs `47.2` years), BMI (`29.2` vs `29.4`), proportion male (`0.480` vs `0.484`), and baseline systolic blood pressure (`119.6` vs `121.2` mmHg).
+Because chance alone decides who is treated, the two groups start out closely matched, with mean blood pressures of 119.6 and 121.2. Random assignment balances, on average, even traits that no one measured.
 
 ### Exercise 2
 
-Contrast that randomized balance with an observational comparison in those exact same `1,000` `NHANES` adults grouped by self-reported physical activity (`PhysActive`). Replace the code in that chunk so that it summarizes `n`, `mean_age`, `mean_bmi`, `prop_male`, and `mean_bp` by `PhysActive`. Render.
+Replace the code so that it compares the same 1,000 adults grouped instead by whether they are physically active, `PhysActive`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -689,7 +714,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: random-assignment-measurement-error-and-study-design-2
 #| echo: false
 learnr2::question(
-  "Contrast that randomized balance with an observational comparison in those exact same 1,000 NHANES adults grouped by self-reported physical activity (PhysActive). Replace the code in that chunk so that it summarizes n, mean_age, mean_bmi, prop_male, and mean_bp by PhysActive. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it compares the same 1,000 adults grouped instead by whether they are physically active, PhysActive. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -716,19 +741,44 @@ NHANES |>
 
 ###
 
-Without random assignment, physically active adults (`n = 514`) are `7.75` years younger (`42.3` vs `50.1`), `2.29` BMI units leaner (`28.2` vs `30.5`), and `15.3` percentage points more male (`55.6%` vs `40.3%`) than inactive adults (`n = 486`), confounding the `2.94` mmHg blood-pressure difference (`119.0` vs `121.9` mmHg).
+Without random assignment, active adults are 7.75 years younger and leaner than inactive ones. Those differences are *confounded* with any difference in blood pressure between the groups.
 
 ### Exercise 3
 
-Verify Ronald Fisher's principle of experimental design across `2,000` simulated trials (with random seed `1`) on those `1,000` `NHANES` adults when a medication truly reduces systolic blood pressure by `-5` mmHg (`BPSysAve - 5` if treated). Replace the code in that chunk so that each replicate computes the difference in group means under two assignment mechanisms—`est_random` (`500` randomly assigned to treatment) and `est_confounded` (`500` sampled with unequal weights proportional to the logistic curve of `(Age` minus average `Age) / 12`)—and summarizes `mean_est`, `bias` relative to `-5`, `sd_est`, and `rmse` for each `design`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what does random assignment do to the treatment and control groups?
 
 ```{r}
 #| label: random-assignment-measurement-error-and-study-design-3
 #| echo: false
 learnr2::question(
-  "Verify Ronald Fisher's principle of experimental design across 2,000 simulated trials (with random seed 1) on those 1,000 NHANES adults when a medication truly reduces systolic blood pressure by -5 mmHg (BPSysAve - 5 if treated). Replace the code in that chunk so that each replicate computes the difference in group means under two assignment mechanisms—est_random (500 randomly assigned to treatment) and est_confounded (500 sampled with unequal weights proportional to the logistic curve of (Age minus average Age) / 12)—and summarizes mean_est, bias relative to -5, sd_est, and rmse for each design. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what does random assignment do to the treatment and control groups?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Random assignment makes the two groups alike, on average, in everything, such as age, BMI, and blood pressure. Without it, as with physical activity, the groups differ in ways that get mixed up with the effect we want to measure.
+
+###
+
+This is why randomized experiments can support causal claims and observational comparisons usually cannot. The design, not the analysis, removes the confounding.
+
+### Exercise 4
+
+Suppose a drug lowers blood pressure by 5 mmHg. Replace the code so that, with seed 1, it simulates 2,000 trials on those 1,000 adults, assigning treatment either at random or with older adults more likely to be treated, and compares how well each design estimates the effect. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: random-assignment-measurement-error-and-study-design-4
+#| echo: false
+learnr2::question(
+  "Suppose a drug lowers blood pressure by 5 mmHg. Replace the code so that, with seed 1, it simulates 2,000 trials on those 1,000 adults, assigning treatment either at random or with older adults more likely to be treated, and compares how well each design estimates the effect. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -737,7 +787,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-3-answer
+#| label: random-assignment-measurement-error-and-study-design-4-answer
 #| echo: true
 trial_pool <- NHANES |>
   filter(Age >= 18, !is.na(BPSysAve), !is.na(BMI), !is.na(PhysActive)) |>
@@ -774,19 +824,19 @@ tibble(rep = 1:2000) |>
 
 ###
 
-Random assignment centers squarely on the true `-5.0` mmHg effect (`mean_est = -5.01`, `bias = -0.009` mmHg, `rmse = 1.08`), whereas giving older patients higher treatment odds reverses the apparent sign to `+0.553` mmHg (`bias = +5.55` mmHg), making a beneficial drug look harmful.
+Random assignment centers on the true effect of -5 mmHg. Giving older patients higher odds of treatment flips the estimate to +0.553 mmHg, making a helpful drug look harmful.
 
-### Exercise 4
+### Exercise 5
 
-Examine Exercise 2c of the chapter: even a perfectly randomized trial may not generalize to the broader population when trial volunteers differ in treatment response. Across all distinct `NHANES` adults (`Age >= 18` with non-missing `BPSysAve`), suppose treatment lowers blood pressure by `-8` mmHg for adults under `40` and by `-2` mmHg for adults `40` and older. Replace the code in that chunk so that it randomly enrolls `500` adults restricted to `Age < 40` and randomizes `250` to `"Treatment"` and `250` to `"Control"` (with random seed `1`), reporting `pop_prop_under40`, `pop_true_ate`, `trial_true_ate`, and `trial_rct_estimate`. Render.
+Suppose the drug lowers blood pressure by 8 mmHg for adults under 40 and by 2 for those 40 and older. Replace the code so that, with seed 1, it runs a randomized trial of 500 adults under 40 and compares its estimate with the effect in the whole `NHANES` adult population. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-4
+#| label: random-assignment-measurement-error-and-study-design-5
 #| echo: false
 learnr2::question(
-  "Examine Exercise 2c of the chapter: even a perfectly randomized trial may not generalize to the broader population when trial volunteers differ in treatment response. Across all distinct NHANES adults (Age >= 18 with non-missing BPSysAve), suppose treatment lowers blood pressure by -8 mmHg for adults under 40 and by -2 mmHg for adults 40 and older. Replace the code in that chunk so that it randomly enrolls 500 adults restricted to Age < 40 and randomizes 250 to \"Treatment\" and 250 to \"Control\" (with random seed 1), reporting pop_prop_under40, pop_true_ate, trial_true_ate, and trial_rct_estimate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Suppose the drug lowers blood pressure by 8 mmHg for adults under 40 and by 2 for those 40 and older. Replace the code so that, with seed 1, it runs a randomized trial of 500 adults under 40 and compares its estimate with the effect in the whole NHANES adult population. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -795,7 +845,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-4-answer
+#| label: random-assignment-measurement-error-and-study-design-5-answer
 #| echo: true
 all_bp_adults <- NHANES |>
   filter(Age >= 18, !is.na(BPSysAve)) |>
@@ -822,19 +872,19 @@ tibble(
 
 ###
 
-Random assignment guarantees *internal validity* for the enrolled younger cohort (`trial_true_ate = -8` mmHg, estimated at `-6.68` mmHg), but because only `40.2%` of US adults are under `40`, the broader population average treatment effect is `-4.41` mmHg—nearly half as large.
+Random assignment gives the trial *internal validity* for the young adults in it. But the population's average effect is only -4.41 mmHg, because only 40.2% of adults are under 40.
 
-### Exercise 5
+### Exercise 6
 
-Test Exercise 3 of the chapter—repeated blood-pressure readings on the same patient—using real `NHANES` exam data. Replace the code in that chunk so that it filters `NHANES` to distinct adults (`Age >= 18`) with non-missing `BPSys1`, `BPSys2`, and `BPSys3`, computes `diff_21 = BPSys2 - BPSys1` and `abs_diff_21`, and summarizes `n`, `mean_bp1`, `mean_bp2`, `mean_diff`, `sd_diff`, `mean_abs_diff`, and `prop_differ` (the share of patients where `BPSys2` differs from `BPSys1`). Render.
+Replace the code so that, for `NHANES` adults with three systolic readings, it compares the first and second, `BPSys1` and `BPSys2`: their means, the mean and standard deviation of their difference, and the share of people whose readings differ. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-5
+#| label: random-assignment-measurement-error-and-study-design-6
 #| echo: false
 learnr2::question(
-  "Test Exercise 3 of the chapter—repeated blood-pressure readings on the same patient—using real NHANES exam data. Replace the code in that chunk so that it filters NHANES to distinct adults (Age >= 18) with non-missing BPSys1, BPSys2, and BPSys3, computes diff_21 = BPSys2 - BPSys1 and abs_diff_21, and summarizes n, mean_bp1, mean_bp2, mean_diff, sd_diff, mean_abs_diff, and prop_differ (the share of patients where BPSys2 differs from BPSys1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, for NHANES adults with three systolic readings, it compares the first and second, BPSys1 and BPSys2: their means, the mean and standard deviation of their difference, and the share of people whose readings differ. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -843,7 +893,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-5-answer
+#| label: random-assignment-measurement-error-and-study-design-6-answer
 #| echo: true
 NHANES |>
   filter(Age >= 18, !is.na(BPSys1), !is.na(BPSys2), !is.na(BPSys3)) |>
@@ -862,19 +912,19 @@ NHANES |>
 
 ###
 
-Across `4,302` adults measured minutes apart during the same clinic exam, `85.5%` record different first and second systolic readings, with a mean absolute difference of `4.37` mmHg (`sd_diff = 5.67` mmHg) and a `-0.93` mmHg drop as patients relax after the first cuff inflation.
+Among 4,302 adults measured minutes apart at the same exam, 85.5% have different first and second readings. The two differ by 4.37 mmHg on average, though the patient's health has not changed.
 
-### Exercise 6
+### Exercise 7
 
-See why standardized clinical protocols average multiple readings per visit. Replace the code in that chunk so that across those `4,302` `NHANES` adults with `BPSys1`, `BPSys2`, and `BPSys3`, you compute each person's three-reading average `mean_3` and within-person variance across the three readings, then summarize `n`, pooled `within_person_sd`, `expected_mean3_me_sd` (`within_person_sd` divided by $\sqrt{3}$), `between_sd_bp1`, and `between_sd_mean3`. Render.
+Replace the code so that it computes each person's average of the three readings and compares the measurement error of one reading with that of the average. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-6
+#| label: random-assignment-measurement-error-and-study-design-7
 #| echo: false
 learnr2::question(
-  "See why standardized clinical protocols average multiple readings per visit. Replace the code in that chunk so that across those 4,302 NHANES adults with BPSys1, BPSys2, and BPSys3, you compute each person's three-reading average mean_3 and within-person variance across the three readings, then summarize n, pooled within_person_sd, expected_mean3_me_sd, between_sd_bp1, and between_sd_mean3. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it computes each person's average of the three readings and compares the measurement error of one reading with that of the average. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -883,7 +933,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-6-answer
+#| label: random-assignment-measurement-error-and-study-design-7-answer
 #| echo: true
 NHANES |>
   filter(Age >= 18, !is.na(BPSys1), !is.na(BPSys2), !is.na(BPSys3)) |>
@@ -903,19 +953,19 @@ NHANES |>
 
 ###
 
-A single cuff reading carries `4.19` mmHg of within-visit measurement SD, and averaging three readings cuts that measurement noise down to `2.42` mmHg, tightening the observed cross-patient SD from `17.67` mmHg on `BPSys1` to `16.98` mmHg on `mean_3`.
+A single reading has a measurement standard deviation of 4.19 mmHg. Averaging three readings cuts it to 2.42, which is why clinical protocols take several readings per visit.
 
-### Exercise 7
+### Exercise 8
 
-Now explore *natural variation*—variability arising from intricate biological processes like genetic inheritance even without sampling or cuff noise. Replace the code in that chunk so that it groups `GaltonFamilies` by `gender` and `midparentHeight` rounded to the nearest inch (`mp_inch`), keeps strata with at least `40` adult children, and computes `n_children`, `mean_child`, `sd_child`, `iqr_child`, `min_child`, and `max_child`, ordered by `gender` and `mp_inch`. Render.
+*Natural variation* comes from biological processes, even without sampling or measurement error. Replace the code so that it groups `GaltonFamilies` by `gender` and midparent height rounded to the inch, keeps groups with at least 40 children, and summarizes the children's heights. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-7
+#| label: random-assignment-measurement-error-and-study-design-8
 #| echo: false
 learnr2::question(
-  "Now explore natural variation—variability arising from intricate biological processes like genetic inheritance even without sampling or cuff noise. Replace the code in that chunk so that it groups GaltonFamilies by gender and midparentHeight rounded to the nearest inch (mp_inch), keeps strata with at least 40 adult children, and computes n_children, mean_child, sd_child, iqr_child, min_child, and max_child, ordered by gender and mp_inch. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Natural variation comes from biological processes, even without sampling or measurement error. Replace the code so that it groups GaltonFamilies by gender and midparent height rounded to the inch, keeps groups with at least 40 children, and summarizes the children's heights. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -924,7 +974,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-7-answer
+#| label: random-assignment-measurement-error-and-study-design-8-answer
 #| echo: true
 GaltonFamilies |>
   mutate(mp_inch = round(midparentHeight)) |>
@@ -943,19 +993,19 @@ GaltonFamilies |>
 
 ###
 
-Even among `126` adult sons whose parents share the same `69`-inch midparent height, heights span `11` inches from `63.0` to `74.0` inches (`sd_child = 2.35`), illustrating why probability provides a concise model for biological variation whose exact molecular and environmental inputs cannot be predicted deterministically.
+The 126 sons with a midparent height of 69 inches still range over 11 inches, from 63.0 to 74.0. Probability gives a concise model for variation whose causes we cannot predict one by one.
 
-### Exercise 8
+### Exercise 9
 
-Decompose that natural height variation into differences *between* families versus differences *among full siblings within the exact same family*. Replace the code in that chunk so that it centers `childHeight` around each `gender` mean (`sex_adj_height`) in `GaltonFamilies`, computes each `family` mean (`family_mean`), and summarizes `n_children`, `n_families`, `total_sex_adj_sd`, `between_family_sd`, and `within_family_sd` (`sex_adj_height - family_mean`). Render.
+Replace the code so that it adjusts each child's height for `gender` and splits the variation into a part between families and a part among siblings within a family. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-8
+#| label: random-assignment-measurement-error-and-study-design-9
 #| echo: false
 learnr2::question(
-  "Decompose that natural height variation into differences between families versus differences among full siblings within the exact same family. Replace the code in that chunk so that it centers childHeight around each gender mean (sex_adj_height) in GaltonFamilies, computes each family mean (family_mean), and summarizes n_children, n_families, total_sex_adj_sd, between_family_sd, and within_family_sd (sex_adj_height - family_mean). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it adjusts each child's height for gender and splits the variation into a part between families and a part among siblings within a family. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -964,7 +1014,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-8-answer
+#| label: random-assignment-measurement-error-and-study-design-9-answer
 #| echo: true
 GaltonFamilies |>
   mutate(sex_adj_height = childHeight - mean(childHeight), .by = gender) |>
@@ -980,19 +1030,19 @@ GaltonFamilies |>
 
 ###
 
-Across `934` adult children in `205` families, within-family sibling variation (`within_family_sd = 1.72` inches) is nearly as large as between-family variation (`between_family_sd = 1.80` inches), reflecting random Mendelian segregation of parental alleles at conception.
+Variation among siblings, a standard deviation of 1.72 inches, is nearly as large as variation between families, 1.80. Siblings share parents but inherit different combinations of their genes.
 
-### Exercise 9
+### Exercise 10
 
-Replace the code in that chunk with a histogram of back-to-back blood-pressure differences (`BPSys2 - BPSys1`, restricted to differences between `-25` and `25` mmHg with binwidth `2`) across distinct `NHANES` adults, adding a solid vertical line at `0` and a dashed vertical line at the overall mean difference. Render.
+Replace the code with a histogram of the difference between the second and first systolic readings, between -25 and 25 mmHg, with a solid line at 0 and a dashed line at the mean difference. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-9
+#| label: random-assignment-measurement-error-and-study-design-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a histogram of back-to-back blood-pressure differences (BPSys2 - BPSys1, restricted to differences between -25 and 25 mmHg with binwidth 2) across distinct NHANES adults, adding a solid vertical line at 0 and a dashed vertical line at the overall mean difference. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a histogram of the difference between the second and first systolic readings, between -25 and 25 mmHg, with a solid line at 0 and a dashed line at the mean difference. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1003,7 +1053,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-9-answer
+#| label: random-assignment-measurement-error-and-study-design-10-answer
 #| echo: true
 #| fig-alt: "Histogram of within-visit systolic blood pressure differences (BPSys2 minus BPSys1) between -25 and 25 mmHg across 4,302 NHANES adults, with a solid vertical line at 0 and a dashed line near -0.93 mmHg. Differences form a roughly bell-shaped symmetric distribution centered just below zero, with most consecutive cuff readings differing by 2 to 10 mmHg."
 bp_diff_df <- NHANES |>
@@ -1023,19 +1073,19 @@ bp_diff_df |>
 
 ###
 
-Even on the exact same person during a single exam, `BPSys2 - BPSys1` forms an approximately normal bell curve centered near `-0.93` mmHg, visually justifying normal measurement-error models in clinical data analysis.
+The differences form a roughly normal bell curve centered near -0.93 mmHg. That shape supports the normal models commonly used for measurement error.
 
-### Exercise 10
+### Exercise 11
 
-Create a polished publication-quality density plot comparing the `2,000` simulated treatment-effect estimates from Exercise 3 (`50/50 Random Assignment` versus `Age-Confounded Assignment`, with random seed `1`) on the `1,000` `NHANES` adults when the true causal effect is `-5` mmHg. Add a dashed vertical line at `-5` mmHg (true causal effect) and a dotted vertical line at `0` mmHg (no effect), use clean legend labels, a minimal theme, and a descriptive title, subtitle, axis labels, and caption. Render.
+Replace the code with overlaid density plots of the 2,000 simulated estimates under random and age-confounded assignment, with seed 1, a dashed line at the true effect of -5 mmHg, and a dotted line at 0. Add a title, subtitle, axis labels, and caption, and use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-10
+#| label: random-assignment-measurement-error-and-study-design-11
 #| echo: false
 learnr2::question(
-  "Create a polished publication-quality density plot comparing the 2,000 simulated treatment-effect estimates from Exercise 3 (50/50 Random Assignment versus Age-Confounded Assignment, with random seed 1) on the 1,000 NHANES adults when the true causal effect is -5 mmHg. Add a dashed vertical line at -5 mmHg (true causal effect) and a dotted vertical line at 0 mmHg (no effect), use clean legend labels, a minimal theme, and a descriptive title, subtitle, axis labels, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with overlaid density plots of the 2,000 simulated estimates under random and age-confounded assignment, with seed 1, a dashed line at the true effect of -5 mmHg, and a dotted line at 0. Add a title, subtitle, axis labels, and caption, and use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1046,7 +1096,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-10-answer
+#| label: random-assignment-measurement-error-and-study-design-11-answer
 #| echo: true
 #| fig-alt: "Overlaid density distributions of 2,000 simulated treatment-effect estimates in mmHg under 50/50 Random Assignment versus Age-Confounded Assignment on 1,000 NHANES adults, with a dashed vertical line at the true -5 mmHg effect and a dotted line at 0 mmHg. The randomized distribution centers tightly around -5.0 mmHg, whereas the age-confounded distribution sits entirely above -3 mmHg and peaks near +0.6 mmHg to the right of zero."
 trial_pool <- NHANES |>
@@ -1091,9 +1141,34 @@ tibble(rep = 1:2000) |>
 
 ###
 
-The two sampling distributions scarcely overlap: randomization converts baseline patient variation into zero-mean noise centered on `-5.0` mmHg, whereas unadjusted age confounding shifts the entire distribution past `0` to `+0.55` mmHg.
+The two distributions barely overlap. Randomization centers the estimates on -5.0 mmHg, while age confounding shifts them past 0 to +0.55 mmHg.
 
-### Exercise 11
+### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: random-assignment-measurement-error-and-study-design-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It shows the estimated treatment effects from 2,000 simulated trials under two designs, with a dashed line at the true effect of -5 mmHg. Random assignment centers on -5, while age-confounded assignment centers just above 0, as the title says.
+
+###
+
+Bias does not shrink with more trials or more patients. Only the design, here random assignment, removes it.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1104,7 +1179,7 @@ Analyze random assignment, measurement error, and natural variation
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: random-assignment-measurement-error-and-study-design-11
+#| label: random-assignment-measurement-error-and-study-design-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Analyze random assignment, measurement error, and natural variation In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1123,13 +1198,13 @@ c3f91b4 (HEAD -> main, origin/main) Analyze random assignment, measurement error
 
 ###
 
-Strong study design—random sampling for representativeness, random assignment for causal inference, and repeated standardized measurements for precision—is the bridge that makes probability calculations trustworthy in practice.
+Good study design is what justifies a probability model. Without it, the standard errors and intervals computed from the data describe a process that did not happen.
 
 ## Summary
 
-This tutorial covered [Chapter 4: Connecting Data and Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/connecting-data-and-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how simple random sampling, pollster house effects, convenience-sample bias, post-stratification reweighting, random assignment, within-visit measurement error, and natural biological variation shape the connection between data and probability models.
+This tutorial covered [Chapter 4: Connecting Data and Probability](https://rafalab.dfci.harvard.edu/dsbook-part-2/prob/connecting-data-and-probability.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You compared ideal random samples with real polls and convenience samples, and saw how random assignment, measurement error, and natural variation each connect data to probability.
 
-To go deeper into survey sampling, nonresponse bias, and post-stratification weights, see Sharon Lohr's [*Sampling: Design and Analysis*](https://www.sharonlohr.com/sampling-design-and-analysis-3e). For randomized experiments, observational confounding, and generalizable causal inference, read Andrew Gelman, Jennifer Hill, and Aki Vehtari's [*Regression and Other Stories*](https://avehtari.github.io/ROS-Examples/).
+For more on survey sampling and weights, see Sharon Lohr's [*Sampling: Design and Analysis*](https://www.sharonlohr.com/sampling-design-and-analysis-3e). For experiments and causal inference, read Andrew Gelman, Jennifer Hill, and Aki Vehtari's [*Regression and Other Stories*](https://avehtari.github.io/ROS-Examples/).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1155,7 +1230,7 @@ Your answer should look like `https://github.com/your-github-username/data-and-p
 
 ###
 
-Your repository now documents empirical tests of all five probability-to-data bridges introduced in Chapter 4 across polling, health surveys, clinical trial simulations, and family height data.
+Each probability model in this tutorial rested on a design: a random sample, a random assignment, or repeated measurement. When the design is missing, the model's numbers can be precise and wrong.
 
 ### Exercise 2
 
@@ -1183,7 +1258,7 @@ Your answer should look like `https://your-github-username.github.io/data-and-pr
 
 ###
 
-Whenever you compute a standard error, confidence interval, or predicted probability in the chapters ahead, ask first what physical design or modeling assumption justifies treating the data as random draws.
+Before you trust a standard error or confidence interval, ask what justifies treating the data as random draws. The answer lies in the study's design, not in the formula.
 
 ## Your Answers
 

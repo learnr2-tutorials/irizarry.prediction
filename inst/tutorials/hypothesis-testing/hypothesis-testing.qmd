@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 13: Hypothesis Testing](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/hypothesis-testing.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to evaluate null hypotheses with two-sided normal p-values, connect p-values to confidence intervals and uniform null sampling distributions, and analyze statistical power across sample sizes and effect sizes.
+This tutorial covers [Chapter 13: Hypothesis Testing](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/hypothesis-testing.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn to compute p-values, to connect them to confidence intervals, and to measure statistical power across sample sizes and effect sizes. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-Rather than estimating a parameter directly, hypothesis testing asks whether a parameter differs from a predetermined baseline called the *null hypothesis*—the skeptic's assumption that any observed departure is due to chance alone.
+Hypothesis testing asks whether a parameter differs from a baseline called the *null hypothesis*, the skeptic's assumption that any departure is due to chance alone.
 
 ### Exercise 2
 
@@ -97,15 +97,15 @@ library(scales)
 
 ###
 
-Following Chapter 13's notation, we write $\pi$ for the true probability of drawing a blue bead (or supporting a candidate in a two-party race) so the parameter symbol is never confused with the *p* in *p-value*.
+The chapter writes $\pi$ for the true proportion of blue beads, so that it is never confused with the *p* in p-value.
 
 ## Null Hypotheses and Two-Sided p-Values
 
-Suppose we draw $N = 100$ beads at random from an urn and observe $52$ blue beads ($\bar{X} = 0.52$). Under the null hypothesis $\pi = 0.5$, the standardized statistic $Z = \sqrt{N}(\bar{X} - 0.5) / \sqrt{0.5(1 - 0.5)}$ is approximately standard normal, allowing us to compute the two-sided p-value $\Pr(|\bar{X} - 0.5| > |\bar{x} - 0.5|)$ and compare it with confidence intervals and real election polls in `polls_us_election_2016`.
+Suppose we draw 100 beads from an urn and 52 are blue. This section asks how often a result like that happens by chance if the urn is really 50-50, and then applies the same test to 2016 polls.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that evaluates the chapter's bead-urn example (`N = 100` and observed proportion `x_bar = 0.52`) in a one-row summary table containing `N`, `x_bar`, absolute discrepancy `diff` from `0.5`, null standard error `se0` under $\pi = 0.5$, standardized statistic `z`, and two-sided normal `p_value`. Render.
+Add a chunk that tests whether an urn is 50-50 after 52 blue beads turn up in a sample of 100. Show the null standard error, the z statistic, and the two-sided p-value. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -113,7 +113,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that evaluates the chapter's bead-urn example (N = 100 and observed proportion x_bar = 0.52) in a one-row summary table containing N, x_bar, absolute discrepancy diff from 0.5, null standard error se0 under pi = 0.5, standardized statistic z, and two-sided normal p_value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that tests whether an urn is 50-50 after 52 blue beads turn up in a sample of 100. Show the null standard error, the z statistic, and the two-sided p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -135,11 +135,11 @@ tibble(N = 100, x_bar = 0.52) |>
 
 ###
 
-Under a fair 50-50 urn, a sample of `100` beads has null standard error `0.05`, so `52` blue beads sits just `0.40` standard errors above `0.5` and yields a two-sided p-value of `0.689`—meaning samples at least 2 percentage points away from 50% occur nearly 69% of the time by chance.
+Under a 50-50 urn, 52 blue beads out of 100 gives a two-sided p-value of 0.689. A sample at least this far from 50% happens about 69% of the time by chance alone.
 
 ### Exercise 2
 
-Notice how a p-value changes with sample size even when the observed proportion never budges. Replace the code in that chunk so that it evaluates `x_bar = 0.52` across sample sizes `N` equal to `100`, `400`, `1000`, `2500`, and `10000`, computing `se0`, `z`, and the two-sided normal `p_value` for each row. Render.
+Replace the code so that it keeps the observed proportion at 0.52 and computes the p-value for sample sizes of 100, 400, 1,000, 2,500, and 10,000. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -147,7 +147,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-2
 #| echo: false
 learnr2::question(
-  "Notice how a p-value changes with sample size even when the observed proportion never budges. Replace the code in that chunk so that it evaluates x_bar = 0.52 across sample sizes N equal to 100, 400, 1000, 2500, and 10000, computing se0, z, and the two-sided normal p_value for each row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it keeps the observed proportion at 0.52 and computes the p-value for sample sizes of 100, 400, 1,000, 2,500, and 10,000. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -171,11 +171,11 @@ tibble(
 
 ###
 
-Although the estimated departure from `0.50` is `0.02` in every row, the p-value falls from `0.689` at `N = 100` to `0.0455` at `N = 2,500` and `0.0000633` at `N = 10,000`. Reporting a p-value alone hides whether a small probability reflects a large effect or simply a huge sample.
+The estimate is 0.52 in every row, yet the p-value falls from 0.689 to 0.0000633. A p-value alone cannot tell you whether it reflects a large effect or just a large sample.
 
 ### Exercise 3
 
-Compare one-sided and two-sided testing when `N = 100` and observed blue counts `blue` are `52`, `58`, `59`, and `60`. Replace the code in that chunk so that it computes `x_bar`, null Z-statistic `z_null`, upper-tail one-sided p-value `p_one_sided` testing $\pi > 0.5$, and two-sided p-value `p_two_sided` testing $\pi \neq 0.5$. Render.
+Replace the code so that it compares one-sided and two-sided p-values for 52, 58, 59, and 60 blue beads out of 100. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -183,7 +183,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-3
 #| echo: false
 learnr2::question(
-  "Compare one-sided and two-sided testing when N = 100 and observed blue counts blue are 52, 58, 59, and 60. Replace the code in that chunk so that it computes x_bar, null Z-statistic z_null, upper-tail one-sided p-value p_one_sided testing pi > 0.5, and two-sided p-value p_two_sided testing pi != 0.5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it compares one-sided and two-sided p-values for 52, 58, 59, and 60 blue beads out of 100. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -205,11 +205,11 @@ tibble(N = 100, blue = c(52, 58, 59, 60)) |>
 
 ###
 
-At `59` blue beads (`z_null = 1.80`), the upper-tail one-sided p-value is `0.0359` while the two-sided p-value doubles to `0.0719`. Scientific studies default to two-sided tests because counting departures in only one tail halves the p-value after looking at the data's direction.
+At 59 blue beads, the one-sided p-value is 0.0359 and the two-sided p-value is twice that, 0.0719. Studies usually report two-sided tests, because choosing a tail after seeing the data halves the p-value.
 
 ### Exercise 4
 
-Verify the mathematical connection between 95% confidence intervals and $\alpha = 0.05$ two-sided p-values. Replace the code in that chunk so that for `N = 100` and `blue` equal to `52`, `58`, `60`, and `62`, it computes `x_bar`, plug-in standard error `se_hat`, 95% confidence interval bounds `ci_low` and `ci_high`, logical indicator `excludes_half` for whether the interval excludes `0.5`, `z_null`, and two-sided `p_value`. Render.
+Replace the code so that, for 52, 58, 60, and 62 blue beads out of 100, it shows each 95% confidence interval, whether it excludes 0.5, and the two-sided p-value. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -217,7 +217,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-4
 #| echo: false
 learnr2::question(
-  "Verify the mathematical connection between 95% confidence intervals and alpha = 0.05 two-sided p-values. Replace the code in that chunk so that for N = 100 and blue equal to 52, 58, 60, and 62, it computes x_bar, plug-in standard error se_hat, 95% confidence interval bounds ci_low and ci_high, logical indicator excludes_half for whether the interval excludes 0.5, z_null, and two-sided p_value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, for 52, 58, 60, and 62 blue beads out of 100, it shows each 95% confidence interval, whether it excludes 0.5, and the two-sided p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -242,11 +242,11 @@ tibble(N = 100, blue = c(52, 58, 60, 62)) |>
 
 ###
 
-Counts of `52` (`[0.422, 0.618]`, `p = 0.689`) and `58` (`[0.483, 0.677]`, `p = 0.110`) include `0.5` and exceed `0.05`, whereas `60` (`[0.504, 0.696]`, `p = 0.0455`) and `62` (`[0.525, 0.715]`, `p = 0.0164`) exclude `0.5` and fall below `0.05`. Confidence intervals deliver the exact same rejection decision as Ronald Fisher's 0.05 cutoff while also communicating plausible values of $\pi$.
+The two intervals that exclude 0.5 are exactly the two with p-values below 0.05. A 95% confidence interval gives the same decision as a test at the 0.05 level, and it also shows the plausible values.
 
 ### Exercise 5
 
-Check that this confidence-interval duality holds at any significance level $\alpha$. Replace the code in that chunk so that for `N = 100`, `blue = 59` (`x_bar = 0.59`), and significance levels `alpha` equal to `0.10`, `0.05`, and `0.01`, it computes confidence level `1 - alpha`, plug-in interval bounds `ci_low` and `ci_high`, `excludes_half`, two-sided `p_value`, and `rejects_h0` (`p_value <= alpha`). Render.
+Replace the code so that, for 59 blue beads out of 100, it checks whether the confidence interval excludes 0.5 and whether the test rejects, at significance levels of 0.10, 0.05, and 0.01. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -254,7 +254,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-5
 #| echo: false
 learnr2::question(
-  "Check that this confidence-interval duality holds at any significance level alpha. Replace the code in that chunk so that for N = 100, blue = 59 (x_bar = 0.59), and significance levels alpha equal to 0.10, 0.05, and 0.01, it computes confidence level 1 - alpha, plug-in interval bounds ci_low and ci_high, excludes_half, two-sided p_value, and rejects_h0 (p_value <= alpha). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, for 59 blue beads out of 100, it checks whether the confidence interval excludes 0.5 and whether the test rejects, at significance levels of 0.10, 0.05, and 0.01. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -281,11 +281,11 @@ tibble(alpha = c(0.10, 0.05, 0.01)) |>
 
 ###
 
-With `p_value = 0.0719`, the 90% confidence interval `[0.509, 0.671]` excludes `0.5` (`rejects_h0 = TRUE` at $\alpha = 0.10$), while both the 95% interval `[0.494, 0.686]` and 99% interval `[0.463, 0.717]` include `0.5` (`rejects_h0 = FALSE` at $\alpha = 0.05$ and $0.01$).
+With a p-value of 0.0719, the test rejects only at the 0.10 level, and only the 90% interval excludes 0.5. The match between intervals and tests holds at every level.
 
 ### Exercise 6
 
-Work through Exercise 1 from Chapter 13: simulate `10,000` independent samples of size `N = 1000` from an urn with true proportion `pi0 = 0.5` using random seed `1`. Replace the code in that chunk so that it computes each sample's proportion `x_bar`, null Z-statistic `z`, and two-sided normal `p_value`, then summarizes `mean_p`, `sd_p`, `prop_lt_05` (fraction with `p_value < 0.05`), and `prop_lt_01` (fraction with `p_value < 0.01`). Render.
+Replace the code so that, with seed 1, it simulates 10,000 samples of 1,000 beads from a 50-50 urn and computes each two-sided p-value. Show their mean, their standard deviation, and the shares below 0.05 and 0.01. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -293,7 +293,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-6
 #| echo: false
 learnr2::question(
-  "Work through Exercise 1 from Chapter 13: simulate 10,000 independent samples of size N = 1000 from an urn with true proportion pi0 = 0.5 using random seed 1. Replace the code in that chunk so that it computes each sample's proportion x_bar, null Z-statistic z, and two-sided normal p_value, then summarizes mean_p, sd_p, prop_lt_05 (fraction with p_value < 0.05), and prop_lt_01 (fraction with p_value < 0.01). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it simulates 10,000 samples of 1,000 beads from a 50-50 urn and computes each two-sided p-value. Show their mean, their standard deviation, and the shares below 0.05 and 0.01. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -326,11 +326,11 @@ null_sim |>
 
 ###
 
-When the null hypothesis is true, p-values average `0.499` with standard deviation `0.291` (matching $1/\sqrt{12} = 0.289$ for a uniform distribution on `[0, 1]`), while false rejections occur at rates `0.0578` below `0.05` and `0.0119` below `0.01`—sitting just above 5% and 1% because discrete counts of `531` or `469` blue beads land at $|Z| = 1.961$.
+When the null is true, the p-values average 0.499, and 0.0578 of them fall below 0.05. A test at the 0.05 level rejects a true null about 5% of the time.
 
 ### Exercise 7
 
-Now verify Chapter 13's Exercise 3 derivation showing that $\Pr(p \le a) = a$ for every threshold $a \in [0, 1]$ when $Z$ is standard normal. Replace the code in that chunk so that, using `10,000` null draws of size `N = 1000` with random seed `1`, it evaluates `threshold` values `0.01`, `0.05`, `0.10`, `0.25`, `0.50`, and `0.75`, computing `empirical_cdf` (the share of simulated p-values at or below `threshold`), `uniform_theory`, and `abs_gap`. Render.
+Replace the code so that it uses the same 10,000 simulated p-values to compare the share at or below each of 0.01, 0.05, 0.10, 0.25, 0.50, and 0.75 with that threshold itself. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -338,7 +338,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-7
 #| echo: false
 learnr2::question(
-  "Now verify Chapter 13's Exercise 3 derivation showing that Pr(p <= a) = a for every threshold a in [0, 1] when Z is standard normal. Replace the code in that chunk so that, using 10,000 null draws of size N = 1000 with random seed 1, it evaluates threshold values 0.01, 0.05, 0.10, 0.25, 0.50, and 0.75, computing empirical_cdf (the share of simulated p-values at or below threshold), uniform_theory, and abs_gap. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it uses the same 10,000 simulated p-values to compare the share at or below each of 0.01, 0.05, 0.10, 0.25, 0.50, and 0.75 with that threshold itself. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -366,11 +366,11 @@ tibble(threshold = c(0.01, 0.05, 0.10, 0.25, 0.50, 0.75)) |>
 
 ###
 
-Because $p = 2[1 - \Phi(|Z|)] \le a$ rearranges to $|Z| \ge \Phi^{-1}(1 - a/2)$, a standard normal $Z$ lands in those two tails with probability $a$. The empirical cumulative probabilities (`0.0119`, `0.0578`, `0.0996`, `0.246`, `0.509`, and `0.725`) track the uniform diagonal across `[0, 1]`.
+The share of p-values at or below each threshold is close to the threshold itself, such as 0.509 at 0.50. That is the mark of a uniform distribution from 0 to 1.
 
 ### Exercise 8
 
-Visualize Chapter 13's Exercise 2: replace the code in that chunk so that, with random seed `1`, it generates `10,000` null p-values (`N = 1000`, `pi0 = 0.5`) and plots a 20-bin histogram spanning `0` to `1` with a dashed horizontal reference line at `500` (the expected count per bin under a uniform distribution). Render.
+Replace the code with a histogram of those 10,000 null p-values, with 20 bins from 0 to 1 and a dashed line at 500, the count each bin should hold if the p-values are uniform. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -378,7 +378,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: null-hypotheses-and-two-sided-p-values-8
 #| echo: false
 learnr2::question(
-  "Visualize Chapter 13's Exercise 2: replace the code in that chunk so that, with random seed 1, it generates 10,000 null p-values (N = 1000, pi0 = 0.5) and plots a 20-bin histogram spanning 0 to 1 with a dashed horizontal reference line at 500 (the expected count per bin under a uniform distribution). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a histogram of those 10,000 null p-values, with 20 bins from 0 to 1 and a dashed line at 500, the count each bin should hold if the p-values are uniform. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -412,11 +412,11 @@ tibble(blue = rbinom(10000, size = 1000, prob = 0.5)) |>
 
 ###
 
-Even though the test statistic $Z$ is normally distributed by the Central Limit Theorem, transforming $Z$ through $2[1 - \Phi(|Z|)]$ flattens the sampling distribution of null p-values into a uniform rectangle around `500` draws per `0.05`-wide bin.
+The test statistic is normal, but its p-values are flat, about 500 in each bin. Under the null, every p-value between 0 and 1 is equally likely.
 
 ### Exercise 9
 
-Apply this exact framework to real late-campaign national polls in `polls_us_election_2016`. Replace the code in that chunk so that it filters `polls_us_election_2016` to `state == "U.S."`, `enddate >= "2016-10-15"`, and non-missing `samplesize`, computes the two-party Clinton share `pi_hat`, effective two-party sample size `n_eff` (rounded product of `samplesize` and the two-party percentage share), estimated spread `spread_hat = 2 * pi_hat - 1`, spread standard error `se_spread`, 95% confidence bounds `ci_low` and `ci_high`, null Z-statistic `z_null`, and two-sided `p_value` testing $\pi = 0.5$, and summarizes `n_polls`, `median_n`, `median_spread`, `prop_sig_05`, and `prop_ci_excludes_0`. Render.
+Replace the code so that it tests for a tied race in each national poll in `polls_us_election_2016` ending on or after 2016-10-15, using Clinton's share of the two-party vote. Summarize how many polls reject a tie. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -424,7 +424,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-9
 #| echo: false
 learnr2::question(
-  "Apply this exact framework to real late-campaign national polls in polls_us_election_2016. Replace the code in that chunk so that it filters polls_us_election_2016 to state == \"U.S.\", enddate >= \"2016-10-15\", and non-missing samplesize, computes the two-party Clinton share pi_hat, effective two-party sample size n_eff (rounded product of samplesize and the two-party percentage share), estimated spread spread_hat = 2 * pi_hat - 1, spread standard error se_spread, 95% confidence bounds ci_low and ci_high, null Z-statistic z_null, and two-sided p_value testing pi = 0.5, and summarizes n_polls, median_n, median_spread, prop_sig_05, and prop_ci_excludes_0. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it tests for a tied race in each national poll in polls_us_election_2016 ending on or after 2016-10-15, using Clinton's share of the two-party vote. Summarize how many polls reject a tie. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -461,11 +461,11 @@ us_polls |>
 
 ###
 
-Across all `200` late-campaign national polls (`median_n = 1,285`, `median_spread = 0.0352`), only `39.0%` (`prop_sig_05 = 0.39`) rejected a tied race at $\alpha = 0.05$, matching `prop_ci_excludes_0 = 0.39` to the poll.
+Across 200 late national polls, only 39% rejected a tied race at the 0.05 level. Exactly the same 39% had 95% intervals that excluded zero.
 
 ### Exercise 10
 
-Group those `200` late-campaign national polls into `size_bin` (`"Under 1,000"` when `n_eff < 1000` vs `"1,000 or more"`) and summarize `polls`, `median_n`, `median_spread`, `median_p`, and `prop_sig_05` for each group. Render.
+Replace the code so that it splits those polls into those with fewer than 1,000 two-party voters and those with more, and compares their median spread, median p-value, and share significant. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -473,7 +473,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: null-hypotheses-and-two-sided-p-values-10
 #| echo: false
 learnr2::question(
-  "Group those 200 late-campaign national polls into size_bin (\"Under 1,000\" when n_eff < 1000 vs \"1,000 or more\") and summarize polls, median_n, median_spread, median_p, and prop_sig_05 for each group. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it splits those polls into those with fewer than 1,000 two-party voters and those with more, and compares their median spread, median p-value, and share significant. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -507,11 +507,11 @@ polls_us_election_2016 |>
 
 ###
 
-Even though the `62` polls under `1,000` voters (`median_n = 850`) reported a larger median spread (`0.0442` vs `0.0341`), their larger standard errors pushed their median p-value up to `0.205` compared with `0.126` among the `138` larger polls (`median_n = 1,495`).
+The 62 smaller polls showed a larger median spread but a higher median p-value, 0.205 against 0.126. Their larger standard errors outweigh their bigger estimates.
 
 ### Exercise 11
 
-Replace the code in that chunk with a polished scatter plot of the `200` late-campaign national polls from `polls_us_election_2016`, mapping estimated two-party spread `spread_hat` (formatted as percentages) to the x-axis, two-sided `p_value` to the y-axis, and whether the 95% confidence interval excludes `0` to color, faceted by `size_bin` (`"Under 1,000"` vs `"1,000 or more"`), with a horizontal dashed line at `0.05`, a vertical dotted line at `0`, and clear title, subtitle, axis labels, and caption. Render.
+Replace the code with a scatter plot of p-value against spread for those polls, colored by whether the 95% interval excludes 0, with one panel per size group and a dashed line at 0.05. Add a title, subtitle, axis labels, and caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -519,7 +519,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: null-hypotheses-and-two-sided-p-values-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a polished scatter plot of the 200 late-campaign national polls from polls_us_election_2016, mapping estimated two-party spread spread_hat (formatted as percentages) to the x-axis, two-sided p_value to the y-axis, and whether the 95% confidence interval excludes 0 to color, faceted by size_bin (\"Under 1,000\" vs \"1,000 or more\"), with a horizontal dashed line at 0.05, a vertical dotted line at 0, and clear title, subtitle, axis labels, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatter plot of p-value against spread for those polls, colored by whether the 95% interval excludes 0, with one panel per size group and a dashed line at 0.05. Add a title, subtitle, axis labels, and caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -574,23 +574,48 @@ polls_us_election_2016 |>
 
 ###
 
-Every blue point (`95% CI excludes 0`) lies below the dashed `p = 0.05` line and every orange point (`95% CI includes 0`) lies above it, while larger sample sizes narrow the arch so smaller spreads cross the significance threshold.
+Every point whose interval excludes 0 sits below the dashed line, and every other point sits above it. In the larger polls, smaller spreads already cross the line.
 
 ### Exercise 12
 
-Commit your work from this section with a descriptive message such as:
-
-```default
-Analyze null p-values and CI duality in urn simulations and 2016 polls
-```
-
-Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+Describe what this graphic shows.
 
 ```{r}
 #| label: null-hypotheses-and-two-sided-p-values-12
 #| echo: false
 learnr2::question(
-  "Commit your work from this section with a descriptive message such as: Analyze null p-values and CI duality in urn simulations and 2016 polls Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It shows the p-value of each of 200 late national polls against its estimated spread, split by sample size. Every poll whose 95% interval excludes zero has a p-value below 0.05, and the larger polls reach significance at smaller spreads.
+
+###
+
+The V shape comes from the test itself: the farther a spread is from zero, the smaller its p-value. Larger samples make the V narrower.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze null p-values and CI duality in urn simulations and 2016 polls
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: null-hypotheses-and-two-sided-p-values-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze null p-values and CI duality in urn simulations and 2016 polls In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -605,15 +630,15 @@ a4c81e2 Analyze null p-values and CI duality in urn simulations and 2016 polls
 
 ###
 
-Keeping commits tied to coherent milestones makes it easy to trace how your simulation checks and real-data poll analyses evolved.
+A p-value is the probability, if the null hypothesis is true, of a result at least as extreme as the one observed. It is not the probability that the null is true.
 
 ## Statistical Power and Sample Size
 
-Failing to reject $H_0$ does not prove that an election is tied—it often reflects small sample size and low *statistical power*, defined as the probability of rejecting the null hypothesis when the true parameter differs from the null value ($1 - \beta$, where $\beta$ is the Type II error rate). This section works through Chapter 13's small-sample spread example, Exercises 4 and 5, sample-size planning, and poll aggregation power.
+Failing to reject the null hypothesis does not prove that a race is tied. It often reflects a small sample and low *statistical power*, the probability of rejecting the null when it is false.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that reproduces Chapter 13's small-sample poll (`N = 25` beads with observed blue share `x_hat = 0.48`), computing the estimated spread `2 * x_hat - 1`, spread standard error `se_spread`, 95% confidence bounds `ci_low` and `ci_high` (using multiplier `1.96`), null Z-statistic `z_null`, and two-sided normal `p_value`. Render.
+Start a new chunk for a poll of 25 beads with an observed blue share of 0.48. Show the estimated spread, its 95% confidence interval, and the two-sided p-value. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -621,7 +646,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: statistical-power-and-sample-size-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that reproduces Chapter 13's small-sample poll (N = 25 beads with observed blue share x_hat = 0.48), computing the estimated spread 2 * x_hat - 1, spread standard error se_spread, 95% confidence bounds ci_low and ci_high (using multiplier 1.96), null Z-statistic z_null, and two-sided normal p_value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk for a poll of 25 beads with an observed blue share of 0.48. Show the estimated spread, its 95% confidence interval, and the two-sided p-value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -645,11 +670,11 @@ tibble(N = 25, x_hat = 0.48) |>
 
 ###
 
-With `N = 25`, `se_spread` is `0.200` (`20` percentage points), producing a 95% confidence interval of `[-0.432, 0.352]` and `p_value = 0.841`. Calling this race a "toss-up" reflects a wide margin of error rather than evidence that the true spread is near zero.
+With 25 beads, the standard error of the spread is 0.200 and the p-value is 0.841. Calling this race a toss-up reflects a wide margin of error, not evidence that the spread is near zero.
 
 ### Exercise 2
 
-See what happens if a pollster tries to eliminate `0` from that `N = 25`, `x_hat = 0.48` interval without collecting more data by lowering the confidence level. Replace the code in that chunk so that it evaluates `conf_level` values `0.95`, `0.80`, `0.50`, and `0.15`, computing Type I error rate `alpha = 1 - conf_level`, critical multiplier `z_crit`, spread interval bounds `ci_low` and `ci_high`, and `excludes_zero`. Render.
+Replace the code so that it shows the interval for the same poll at confidence levels of 95%, 80%, 50%, and 15%, and whether each one excludes 0. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -657,7 +682,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: statistical-power-and-sample-size-2
 #| echo: false
 learnr2::question(
-  "See what happens if a pollster tries to eliminate 0 from that N = 25, x_hat = 0.48 interval without collecting more data by lowering the confidence level. Replace the code in that chunk so that it evaluates conf_level values 0.95, 0.80, 0.50, and 0.15, computing Type I error rate alpha = 1 - conf_level, critical multiplier z_crit, spread interval bounds ci_low and ci_high, and excludes_zero. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it shows the interval for the same poll at confidence levels of 95%, 80%, 50%, and 15%, and whether each one excludes 0. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -682,11 +707,11 @@ tibble(conf_level = c(0.95, 0.80, 0.50, 0.15)) |>
 
 ###
 
-Even a 50% confidence interval (`[-0.175, 0.0948]`) still straddles `0`, and excluding `0` (`[-0.0778, -0.00216]`) requires dropping confidence to `15%`—sacrificing reliability with an `85%` false-call probability under a true tie.
+Even the 50% interval includes 0. Excluding 0 takes a 15% interval, which would call a true tie wrong 85% of the time.
 
 ### Exercise 3
 
-Instead of sacrificing Type I error, hold confidence at 95% and increase sample size $N$. Replace the code in that chunk so that for `x_hat = 0.48` and `N` equal to `25`, `100`, `400`, `1600`, and `3600`, it computes `spread`, `se_spread`, 95% confidence bounds `ci_low` and `ci_high`, `excludes_zero`, and two-sided `p_value`. Render.
+Replace the code so that it keeps the 95% level and the 0.48 share but uses sample sizes of 25, 100, 400, 1,600, and 3,600. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -694,7 +719,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: statistical-power-and-sample-size-3
 #| echo: false
 learnr2::question(
-  "Instead of sacrificing Type I error, hold confidence at 95% and increase sample size N. Replace the code in that chunk so that for x_hat = 0.48 and N equal to 25, 100, 400, 1600, and 3600, it computes spread, se_spread, 95% confidence bounds ci_low and ci_high, excludes_zero, and two-sided p_value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it keeps the 95% level and the 0.48 share but uses sample sizes of 25, 100, 400, 1,600, and 3,600. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -718,11 +743,11 @@ tibble(N = c(25, 100, 400, 1600, 3600), x_hat = 0.48) |>
 
 ###
 
-Each fourfold increase in `N` halves `se_spread` from `0.200` (`N = 25`) down to `0.0250` (`N = 1,600`), and at `N = 3,600` (`se_spread = 0.0167`) the 95% interval `[-0.0726, -0.00736]` excludes `0` with `p_value = 0.0164`.
+Each fourfold increase in sample size halves the standard error. At 3,600 beads, the 95% interval finally excludes 0, with a p-value of 0.0164.
 
 ### Exercise 4
 
-Complete Chapter 13's Exercise 4: with random seed `1`, simulate `10,000` samples of size `N = 1000` from an urn with true blue proportion `pi0 = 0.52` (a 4-point spread) and test $H_0: \pi = 0.5$ in each sample. Replace the code in that chunk so that it summarizes `mean_x_bar`, `power_05` (share with `p_value <= 0.05`), `type2_error` (`1 - power`, share with `p_value > 0.05`), and `power_01` (share with `p_value <= 0.01`). Render.
+Replace the code so that, with seed 1, it simulates 10,000 samples of 1,000 beads from an urn that is 52% blue and tests the null of 50% in each. Show the share of tests that reject at the 0.05 and 0.01 levels. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -730,7 +755,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: statistical-power-and-sample-size-4
 #| echo: false
 learnr2::question(
-  "Complete Chapter 13's Exercise 4: with random seed 1, simulate 10,000 samples of size N = 1000 from an urn with true blue proportion pi0 = 0.52 (a 4-point spread) and test H0: pi = 0.5 in each sample. Replace the code in that chunk so that it summarizes mean_x_bar, power_05 (share with p_value <= 0.05), type2_error (1 - power, share with p_value > 0.05), and power_01 (share with p_value <= 0.01). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it simulates 10,000 samples of 1,000 beads from an urn that is 52% blue and tests the null of 50% in each. Show the share of tests that reject at the 0.05 and 0.01 levels. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -758,19 +783,44 @@ tibble(blue = rbinom(10000, size = 1000, prob = 0.52)) |>
 
 ###
 
-Even with `1,000` draws from a `52%-48%` urn, `type2_error` is `0.747` (`74.7%` of studies yield `p_value > 0.05` and fail to detect the nonzero spread), leaving statistical power of just `0.253` at $\alpha = 0.05$ and `0.0971` at $\alpha = 0.01$.
+Only 0.253 of the tests reject at the 0.05 level, so 74.7% miss a real difference. That miss rate is the Type II error, and power is 1 minus it.
 
 ### Exercise 5
 
-Compare exact normal-approximation rejection rates at $\alpha = 0.05$ and $\alpha = 0.01$ for `N = 1000` across true proportions `pi0` equal to `0.50`, `0.52`, `0.55`, and `0.60`. Replace the code in that chunk so that it computes `true_spread = 2 * pi0 - 1`, `power_05`, and `power_01` using the non-null mean and standard deviation of $\sqrt{N}(\bar{X} - 0.5)$. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what is statistical power?
 
 ```{r}
 #| label: statistical-power-and-sample-size-5
 #| echo: false
 learnr2::question(
-  "Compare exact normal-approximation rejection rates at alpha = 0.05 and alpha = 0.01 for N = 1000 across true proportions pi0 equal to 0.50, 0.52, 0.55, and 0.60. Replace the code in that chunk so that it computes true_spread = 2 * pi0 - 1, power_05, and power_01 using the non-null mean and standard deviation of sqrt(N) * (X_bar - 0.5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what is statistical power?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Power is the probability that a test rejects the null hypothesis when the null is false. With 1,000 beads from a 52% urn, power at the 0.05 level is only 0.253.
+
+###
+
+Power depends on the sample size, the size of the true difference, and the significance level. Small differences need large samples.
+
+### Exercise 6
+
+Replace the code so that it computes power exactly, without simulation, for samples of 1,000 when the true proportion is 0.50, 0.52, 0.55, or 0.60, at both the 0.05 and 0.01 levels. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: statistical-power-and-sample-size-6
+#| echo: false
+learnr2::question(
+  "Replace the code so that it computes power exactly, without simulation, for samples of 1,000 when the true proportion is 0.50, 0.52, 0.55, or 0.60, at both the 0.05 and 0.01 levels. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -779,7 +829,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-power-and-sample-size-5-answer
+#| label: statistical-power-and-sample-size-6-answer
 #| echo: true
 tibble(N = 1000, pi0 = c(0.50, 0.52, 0.55, 0.60)) |>
   mutate(
@@ -798,19 +848,19 @@ tibble(N = 1000, pi0 = c(0.50, 0.52, 0.55, 0.60)) |>
 
 ###
 
-At `pi0 = 0.50`, rejection probabilities equal the Type I error rates (`0.0500` and `0.0100`), whereas tightening $\alpha$ from `0.05` to `0.01` lowers power from `0.244` to `0.0948` at `pi0 = 0.52` and from `0.887` to `0.722` at `pi0 = 0.55` before both reach `1.000` at `pi0 = 0.60`.
+At 0.50 the null is true, so the rejection rates equal the significance levels. A stricter level costs power: at 0.55, power falls from 0.887 to 0.722.
 
-### Exercise 6
+### Exercise 7
 
-Visualize how the sampling distribution of p-values shifts away from uniformity as $\pi_0$ moves away from `0.50`. Replace the code in that chunk so that, with random seed `1`, it simulates `5,000` samples of size `N = 1000` for each `pi0` in `0.50`, `0.52`, and `0.55`, computes two-sided normal `p_value` testing $\pi = 0.50$, and displays a faceted 20-bin histogram with a vertical dashed cutoff at `0.05`. Render.
+Replace the code with histograms of p-values, one panel for each true proportion of 0.50, 0.52, and 0.55. Use seed 1, 5,000 samples of 1,000 beads each, 20 bins, and a dashed line at 0.05. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: statistical-power-and-sample-size-6
+#| label: statistical-power-and-sample-size-7
 #| echo: false
 learnr2::question(
-  "Visualize how the sampling distribution of p-values shifts away from uniformity as pi0 moves away from 0.50. Replace the code in that chunk so that, with random seed 1, it simulates 5,000 samples of size N = 1000 for each pi0 in 0.50, 0.52, and 0.55, computes two-sided normal p_value testing pi = 0.50, and displays a faceted 20-bin histogram with a vertical dashed cutoff at 0.05. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with histograms of p-values, one panel for each true proportion of 0.50, 0.52, and 0.55. Use seed 1, 5,000 samples of 1,000 beads each, 20 bins, and a dashed line at 0.05. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -821,7 +871,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-power-and-sample-size-6-answer
+#| label: statistical-power-and-sample-size-7-answer
 #| echo: true
 #| fig-alt: "Three side-by-side 20-bin histograms of 5,000 simulated two-sided p-values at N = 1,000 for true proportions pi0 = 0.50, 0.52, and 0.55, with a vertical dashed line at p = 0.05. The distribution is flat across 0 to 1 at pi0 = 0.50, skews moderately toward zero with roughly 25% of draws in the leftmost 0.05 bin at pi0 = 0.52, and concentrates nearly 89% of all draws below 0.05 at pi0 = 0.55."
 set.seed(1)
@@ -847,19 +897,19 @@ expand_grid(pi0 = c(0.50, 0.52, 0.55), rep = 1:5000) |>
 
 ###
 
-Statistical power at $\alpha = 0.05$ is simply the share of the histogram sitting inside the leftmost bin below the dashed `0.05` line—growing from `5%` under the flat null (`pi0 = 0.50`) to roughly `25%` at `pi0 = 0.52` and `89%` at `pi0 = 0.55`.
+Power is the share of p-values to the left of the dashed line. It grows from 5% under the null to about 89% at 0.55.
 
-### Exercise 7
+### Exercise 8
 
-Build the simulation grid from Chapter 13's Exercise 5: combine `N` values `25`, `50`, `100`, `500`, and `1000` with `pi0` from `0.51` to `0.75` in steps of `0.01` (`125` parameter pairs). Replace the code in that chunk so that, with random seed `1`, it estimates `sim_power` at $\alpha = 0.05$ from `2,000` binomial simulations per cell, then filters to `pi0` equal to `0.52`, `0.55`, `0.60`, and `0.70` and reshapes `N` across the columns. Render.
+Replace the code so that, with seed 1 and 2,000 simulations per cell, it estimates power for sample sizes of 25, 50, 100, 500, and 1,000 and true proportions from 0.51 to 0.75 in steps of 0.01. Show four of the proportions as a wide table. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: statistical-power-and-sample-size-7
+#| label: statistical-power-and-sample-size-8
 #| echo: false
 learnr2::question(
-  "Build the simulation grid from Chapter 13's Exercise 5: combine N values 25, 50, 100, 500, and 1000 with pi0 from 0.51 to 0.75 in steps of 0.01 (125 parameter pairs). Replace the code in that chunk so that, with random seed 1, it estimates sim_power at alpha = 0.05 from 2,000 binomial simulations per cell, then filters to pi0 equal to 0.52, 0.55, 0.60, and 0.70 and reshapes N across the columns. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1 and 2,000 simulations per cell, it estimates power for sample sizes of 25, 50, 100, 500, and 1,000 and true proportions from 0.51 to 0.75 in steps of 0.01. Show four of the proportions as a wide table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -868,7 +918,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-power-and-sample-size-7-answer
+#| label: statistical-power-and-sample-size-8-answer
 #| echo: true
 set.seed(1)
 power_grid <- expand_grid(
@@ -891,19 +941,19 @@ power_grid |>
 
 ###
 
-At `N = 25`, even a 60%-40% split (`pi0 = 0.60`) achieves only `0.148` (`14.8%`) power, whereas `N = 100` reaches `0.536` (`53.6%`) at `pi0 = 0.60` and `N = 1,000` reaches `0.888` (`88.8%`) at `pi0 = 0.55` while remaining underpowered (`0.256`) at `pi0 = 0.52`.
+With 25 beads, even a 60-40 urn gives only 0.148 power. With 1,000 beads, power reaches 0.888 at 0.55 but stays at 0.256 at 0.52.
 
-### Exercise 8
+### Exercise 9
 
-Compute the minimum sample size $N_{80} = \lceil (z_{0.975} + z_{0.80})^2 \times 0.25 / (\pi_0 - 0.5)^2 \rceil$ needed to attain 80% statistical power at $\alpha = 0.05$ for true proportions `pi0` equal to `0.51`, `0.52`, `0.55`, `0.60`, and `0.70`, alongside `true_spread = 2 * pi0 - 1`. Render.
+Replace the code so that it computes the smallest sample size with 80% power at the 0.05 level for true proportions of 0.51, 0.52, 0.55, 0.60, and 0.70. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: statistical-power-and-sample-size-8
+#| label: statistical-power-and-sample-size-9
 #| echo: false
 learnr2::question(
-  "Compute the minimum sample size N_80 = ceiling((z_0.975 + z_0.80)^2 * 0.25 / (pi0 - 0.5)^2) needed to attain 80% statistical power at alpha = 0.05 for true proportions pi0 equal to 0.51, 0.52, 0.55, 0.60, and 0.70, alongside true_spread = 2 * pi0 - 1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it computes the smallest sample size with 80% power at the 0.05 level for true proportions of 0.51, 0.52, 0.55, 0.60, and 0.70. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -912,7 +962,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-power-and-sample-size-8-answer
+#| label: statistical-power-and-sample-size-9-answer
 #| echo: true
 tibble(pi0 = c(0.51, 0.52, 0.55, 0.60, 0.70)) |>
   mutate(
@@ -923,19 +973,19 @@ tibble(pi0 = c(0.51, 0.52, 0.55, 0.60, 0.70)) |>
 
 ###
 
-Detecting a `10`-point spread (`pi0 = 0.55`) with 80% power requires `785` observations, but halving the effect from `pi0 = 0.52` (`4`-point spread, `n_80 = 4,906`) to `pi0 = 0.51` (`2`-point spread, `n_80 = 19,623`) quadruples the required sample size because $(\pi_0 - 0.5)^2$ sits in the denominator.
+Detecting a 10-point spread takes 785 observations, but a 2-point spread takes 19,623. Halving the effect quadruples the sample size needed.
 
-### Exercise 9
+### Exercise 10
 
-Connect sample-size planning back to the 2016 U.S. presidential popular vote, where Clinton won `51.1%` of the two-party vote (`pi_actual = 0.511`, a `2.2`-percentage-point two-party spread). Replace the code in that chunk so that it evaluates effective sample sizes `N` equal to `850` (median small poll), `1285` (overall median poll), `5000`, `10000`, and `50000` (poll aggregation), computing `se_spread` and exact normal `power_05` at `pi_actual = 0.511`. Render.
+Clinton won 51.1% of the two-party vote in 2016. Replace the code so that it computes the power to detect that margin with samples of 850, 1,285, 5,000, 10,000, and 50,000 voters. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: statistical-power-and-sample-size-9
+#| label: statistical-power-and-sample-size-10
 #| echo: false
 learnr2::question(
-  "Connect sample-size planning back to the 2016 U.S. presidential popular vote, where Clinton won 51.1% of the two-party vote (pi_actual = 0.511, a 2.2-percentage-point two-party spread). Replace the code in that chunk so that it evaluates effective sample sizes N equal to 850 (median small poll), 1285 (overall median poll), 5000, 10000, and 50000 (poll aggregation), computing se_spread and exact normal power_05 at pi_actual = 0.511. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Clinton won 51.1% of the two-party vote in 2016. Replace the code so that it computes the power to detect that margin with samples of 850, 1,285, 5,000, 10,000, and 50,000 voters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -944,7 +994,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-power-and-sample-size-9-answer
+#| label: statistical-power-and-sample-size-10-answer
 #| echo: true
 tibble(
   scenario = c("Median <1k poll", "Median U.S. poll", "Large poll", "Mega-poll", "Poll aggregate"),
@@ -964,19 +1014,19 @@ tibble(
 
 ###
 
-At `pi_actual = 0.511`, a typical national poll of `1,285` two-party voters had only `0.124` (`12.4%`) statistical power to reject a tie on its own, whereas pooling `50,000` voters across polls shrinks `se_spread` to `0.00447` and lifts power to `0.998` (`99.8%`).
+A typical poll of 1,285 voters had only 12.4% power to reject a tie. Pooling 50,000 voters across polls lifts power to 99.8%.
 
-### Exercise 10
+### Exercise 11
 
-Evaluate empirical distribution of implied power across all `200` late-campaign U.S. polls in `polls_us_election_2016` assuming `pi_actual = 0.511`. Replace the code in that chunk so that it computes each poll's `n_eff` and implied `power_05` at `pi_actual = 0.511`, then summarizes `min_n`, `median_n`, `max_n`, `median_power`, and `max_power`. Render.
+Replace the code so that it computes each late national poll's power to detect a 51.1% two-party share, and summarizes the sample sizes and the power across all 200 polls. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: statistical-power-and-sample-size-10
+#| label: statistical-power-and-sample-size-11
 #| echo: false
 learnr2::question(
-  "Evaluate empirical distribution of implied power across all 200 late-campaign U.S. polls in polls_us_election_2016 assuming pi_actual = 0.511. Replace the code in that chunk so that it computes each poll's n_eff and implied power_05 at pi_actual = 0.511, then summarizes min_n, median_n, max_n, median_power, and max_power. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it computes each late national poll's power to detect a 51.1% two-party share, and summarizes the sample sizes and the power across all 200 polls. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -985,7 +1035,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-power-and-sample-size-10-answer
+#| label: statistical-power-and-sample-size-11-answer
 #| echo: true
 polls_us_election_2016 |>
   filter(state == "U.S.", enddate >= "2016-10-15", !is.na(samplesize)) |>
@@ -1009,19 +1059,19 @@ polls_us_election_2016 |>
 
 ###
 
-Across those `200` national polls, the median poll had just `12.4%` power (`median_power = 0.124`) to detect a genuine `2.2`-point national popular-vote margin, illustrating why individual polls regularly look inconclusive in competitive elections unless aggregated.
+The median poll had just 12.4% power to detect the real margin. That is why single polls of a close race often look inconclusive unless they are combined.
 
-### Exercise 11
+### Exercise 12
 
-Finish Chapter 13's Exercise 5 with a publication-quality power curve plot: with random seed `1`, simulate `2,000` trials per cell across `N` equal to `25`, `50`, `100`, `500`, and `1000` and `pi0` from `0.51` to `0.75` in steps of `0.01`, plotting `N` on the x-axis, simulated `power` (formatted as percentages) on the y-axis, and a separate colored curve for each `pi0` value (`group = pi0`, `color = pi0`) with a dashed horizontal line at `80%` power, Viridis color bar, and clear title, subtitle, axis labels, and caption. Render.
+Replace the code with a plot of power against sample size, with one colored line per true proportion, from the same simulation grid with seed 1. Add a dashed line at 80% power, and a title, subtitle, axis labels, and caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: statistical-power-and-sample-size-11
+#| label: statistical-power-and-sample-size-12
 #| echo: false
 learnr2::question(
-  "Finish Chapter 13's Exercise 5 with a publication-quality power curve plot: with random seed 1, simulate 2,000 trials per cell across N equal to 25, 50, 100, 500, and 1000 and pi0 from 0.51 to 0.75 in steps of 0.01, plotting N on the x-axis, simulated power (formatted as percentages) on the y-axis, and a separate colored curve for each pi0 value (group = pi0, color = pi0) with a dashed horizontal line at 80% power, Viridis color bar, and clear title, subtitle, axis labels, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of power against sample size, with one colored line per true proportion, from the same simulation grid with seed 1. Add a dashed line at 80% power, and a title, subtitle, axis labels, and caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1032,7 +1082,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-power-and-sample-size-11-answer
+#| label: statistical-power-and-sample-size-12-answer
 #| echo: true
 #| fig-alt: "A multi-curve line chart plotting statistical power from 0% to 100% on the y-axis against sample size N from 25 to 1,000 on the x-axis, with 25 Viridis-colored curves representing true proportions pi0 from 0.51 (dark purple) to 0.75 (bright yellow) and a dashed line at 80% power. Curves for large departures (pi0 >= 0.65) climb above 80% power by N = 100, moderate departures near pi0 = 0.55 cross 80% between N = 500 and N = 1,000, and small departures (pi0 <= 0.52) stay below 26% even at N = 1,000."
 set.seed(1)
@@ -1066,23 +1116,48 @@ expand_grid(
 
 ###
 
-Large departures (`pi0 >= 0.65`) clear the `80%` power benchmark by `N = 100`, moderate departures (`pi0 = 0.55`) cross `80%` between `N = 500` (`62%`) and `N = 1,000` (`89%`), and small departures (`pi0 <= 0.52`) remain below `26%` power even at `N = 1,000`.
+Large differences, 0.65 and up, pass 80% power by a sample of 100. Small ones, 0.52 and below, stay under 26% power even at 1,000.
 
-### Exercise 12
+### Exercise 13
 
-Commit your power analyses and plot with a message such as:
+Describe what this graphic shows.
+
+```{r}
+#| label: statistical-power-and-sample-size-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It shows simulated power rising with sample size, with one line for each true proportion from 0.51 to 0.75. Lines for large differences pass 80% power by a sample of 100, while lines for small differences stay low even at 1,000.
+
+###
+
+Researchers use power curves like these to choose a sample size before collecting data. They pick the smallest sample that reaches 80% power for the effect they expect.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Simulate statistical power curves and sample-size requirements
 ```
 
-Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: statistical-power-and-sample-size-12
+#| label: statistical-power-and-sample-size-14
 #| echo: false
 learnr2::question(
-  "Commit your power analyses and plot with a message such as: Simulate statistical power curves and sample-size requirements Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Simulate statistical power curves and sample-size requirements In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1098,13 +1173,13 @@ a4c81e2 Analyze null p-values and CI duality in urn simulations and 2016 polls
 
 ###
 
-Recording separate commits for null-distribution checks and power-curve analyses creates a reproducible audit trail in your Git history.
+A study planned for 80% power still misses a real effect one time in five.
 
 ## Summary
 
-This tutorial covered [Chapter 13: Hypothesis Testing](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/hypothesis-testing.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how to formulate null hypotheses and compute two-sided normal p-values, verify the exact equivalence between $(1 - \alpha) \times 100\%$ confidence intervals and $\alpha$-level two-sided tests, demonstrate why null p-values follow a uniform distribution on `[0, 1]`, and quantify statistical power and required sample sizes across effect magnitudes.
+This tutorial covered [Chapter 13: Hypothesis Testing](https://rafalab.dfci.harvard.edu/dsbook-part-2/inference/hypothesis-testing.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned to compute two-sided p-values, to match confidence intervals with tests, to show that null p-values are uniform, and to measure statistical power and the sample sizes it requires.
 
-For deeper guidance on interpreting p-values alongside confidence intervals and study power, read Ronald L. Wasserstein and Nicole A. Lazar's [ASA Statement on Statistical Significance and *p*-Values](https://doi.org/10.1080/00031305.2016.1154108) and Mine Çetinkaya-Rundel and Johanna Hardin's [*Introduction to Modern Statistics*](https://openintro-ims.netlify.app/).
+For more on reading p-values, see the [ASA Statement on Statistical Significance and *p*-Values](https://doi.org/10.1080/00031305.2016.1154108) by Ronald L. Wasserstein and Nicole A. Lazar, and [*Introduction to Modern Statistics*](https://openintro-ims.netlify.app/) by Mine Çetinkaya-Rundel and Johanna Hardin.
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1130,7 +1205,7 @@ Your answer should look like `https://github.com/your-github-username/hypothesis
 
 ###
 
-Whenever you can construct a confidence interval, reporting the interval alongside or instead of a bare p-value communicates both whether the null value is plausible and how large the underlying effect may be.
+Reporting a confidence interval with a p-value shows both whether the null value is plausible and how large the effect may be.
 
 ### Exercise 2
 
@@ -1158,7 +1233,7 @@ Your answer should look like `https://your-github-username.github.io/hypothesis-
 
 ###
 
-Planning sample sizes for adequate statistical power before collecting data prevents inconclusive "toss-up" studies from being mistaken for evidence of zero effect.
+Planning a sample size for adequate power before collecting data keeps an inconclusive study from being read as evidence of no effect.
 
 ## Your Answers
 

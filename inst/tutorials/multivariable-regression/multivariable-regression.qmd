@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 20: Multivariable Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/multivariable-regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how confounding distorts single-predictor regression slopes, how stratification and multivariable linear models isolate adjusted predictor effects, and how the 2002 Oakland Athletics used multivariable run-production predictions to recruit undervalued batters on a tight payroll.
+This tutorial covers [Chapter 20: Multivariable Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/multivariable-regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how confounding distorts a regression slope, how stratifying and multivariable regression adjust for it, and how the 2002 Oakland Athletics used such a model to find undervalued batters. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -70,7 +70,7 @@ analysis_files
 
 ###
 
-In 2002, the New York Yankees spent \$125,928,583 on player payroll—more than triple the Oakland Athletics' \$39,679,746 budget—forcing Oakland general manager Billy Beane to use multivariable regression to find undervalued offensive contributors.
+In 2002, the New York Yankees spent \$125,928,583 on player salaries, more than three times the Oakland Athletics' \$39,679,746. Oakland's general manager, Billy Beane, used data analysis to find players the market undervalued.
 
 ### Exercise 2
 
@@ -101,15 +101,15 @@ library(scales)
 
 ###
 
-**Lahman** archives Major League Baseball team and player records back to the 19th century, including `Teams`, `Batting`, `Salaries`, `People`, and `Appearances`.
+**Lahman** holds Major League Baseball team and player records back to the 19th century. We use its `Teams`, `Batting`, `Salaries`, `People`, and `Appearances` tables.
 
 ## Confounding and Multivariable Adjustment
 
-Traditional baseball awards prized batting average (`H / AB`) and stolen bases (`SB`) while overlooking bases on balls (`BB`), even though a walk puts a runner on first base without risking an out. This section uses `Teams` from 1962 through 2001 to see why naive single-variable regressions overestimate the run value of walks and how stratification and multivariable regression adjust for confounding by home runs (`HR`).
+Traditional baseball statistics prized batting average and stolen bases but overlooked walks, or bases on balls, even though a walk puts a runner on base without risking an out. This section uses `Teams` from 1962 through 2001 to measure what a walk is worth once we adjust for home runs.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that filters `Teams` to seasons `1962` through `2001` (from the start of the 162-game schedule to the year before Moneyball), defines `singles` as `H - X2B - X3B - HR`, converts `R`, `HR`, `BB`, `singles`, and `SB` to per-game rates by dividing by games played `G`, and summarizes the number of team-seasons `n` alongside the mean and standard deviation of each per-game rate. Render.
+Add a chunk that keeps `Teams` from 1962 through 2001, computes singles, and turns runs, home runs, walks, singles, and stolen bases into per-game rates. Show the number of team-seasons and the mean of each rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: confounding-and-multivariable-adjustment-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that filters Teams to seasons 1962 through 2001 (from the start of the 162-game schedule to the year before Moneyball), defines singles as H - X2B - X3B - HR, converts R, HR, BB, singles, and SB to per-game rates by dividing by games played G, and summarizes the number of team-seasons n alongside the mean and standard deviation of each per-game rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that keeps Teams from 1962 through 2001, computes singles, and turns runs, home runs, walks, singles, and stolen bases into per-game rates. Show the number of team-seasons and the mean of each rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -145,11 +145,11 @@ Teams |>
 
 ###
 
-Across `1,008` team-seasons from 1962 to 2001, clubs averaged `4.35` runs per game (`SD = 0.59`), `0.85` home runs, `3.29` walks, `6.22` singles, and `0.66` stolen bases—using per-game rates adjusts cleanly for strike-shortened seasons and tie-breaker games.
+The 162-game schedule began in 1962, and 2001 was the year before Moneyball. Per-game rates put strike-shortened seasons on the same footing as full ones.
 
 ### Exercise 2
 
-Replace the code in that chunk so that it fits four separate simple linear regressions on those 1962–2001 per-game team statistics—predicting runs per game `R` one at a time from `HR`, `BB`, `singles`, and `SB`—and reports each predictor's estimated `slope`, standard error `se`, and `r_squared`. Render.
+Replace the code in that chunk so that it regresses runs per game on each of home runs, walks, singles, and stolen bases, one at a time. Show each slope, its standard error, and R-squared. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -157,7 +157,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: confounding-and-multivariable-adjustment-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it fits four separate simple linear regressions on those 1962–2001 per-game team statistics—predicting runs per game R one at a time from HR, BB, singles, and SB—and reports each predictor's estimated slope, standard error se, and r_squared. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it regresses runs per game on each of home runs, walks, singles, and stolen bases, one at a time. Show each slope, its standard error, and R-squared. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -185,11 +185,11 @@ tibble(predictor = c("HR", "BB", "singles", "SB")) |>
 
 ###
 
-Home runs explain `58.2%` of the variance in runs per game (`slope = 1.86`), whereas stolen bases explain under `1.9%` (`slope = 0.295`), and walks appear far more valuable (`slope = 0.743`) than singles (`slope = 0.452`) even though a single advances baserunners further than a walk.
+Walks appear more valuable than singles, with a slope of 0.743 against 0.452. That is odd, since a single can advance runners further than a walk can.
 
 ### Exercise 3
 
-Investigate why walks have a steeper simple regression slope than singles. Replace the code in that chunk so that it computes the pairwise correlation matrix among per-game `R`, `HR`, `BB`, `singles`, and `SB` across the 1962–2001 team-seasons, rounded to three decimal places. Render.
+Replace the code in that chunk with the correlations among runs, home runs, walks, singles, and stolen bases per game. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -197,7 +197,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: confounding-and-multivariable-adjustment-3
 #| echo: false
 learnr2::question(
-  "Investigate why walks have a steeper simple regression slope than singles. Replace the code in that chunk so that it computes the pairwise correlation matrix among per-game R, HR, BB, singles, and SB across the 1962–2001 team-seasons, rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with the correlations among runs, home runs, walks, singles, and stolen bases per game. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -219,11 +219,11 @@ Teams |>
 
 ###
 
-Walks and home runs have a substantial positive correlation ($r = 0.406$)—pitchers throw more cautiously to feared power hitters and issue more walks—whereas singles correlate slightly negatively with home runs ($r = -0.171$), making `HR` a classic confounder of the `BB`-to-`R` association.
+Walks and home runs are positively correlated, at 0.406, because pitchers are careful with power hitters and walk them more. That makes home runs a *confounder* of the link between walks and runs.
 
 ### Exercise 4
 
-Hold home runs roughly constant by stratifying. Replace the code in that chunk so that it rounds per-game `HR` to the nearest tenth as `hr_strata`, keeps strata from `0.5` through `1.2` where data are plentiful, and computes the team count `n` and the linear regression slope `bb_slope` of `R` on `BB` within each stratum. Render.
+Replace the code in that chunk so that it groups teams into strata of home runs per game, rounded to the nearest tenth, from 0.5 to 1.2. Show the number of teams and the slope of runs on walks in each stratum. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -231,7 +231,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: confounding-and-multivariable-adjustment-4
 #| echo: false
 learnr2::question(
-  "Hold home runs roughly constant by stratifying. Replace the code in that chunk so that it rounds per-game HR to the nearest tenth as hr_strata, keeps strata from 0.5 through 1.2 where data are plentiful, and computes the team count n and the linear regression slope bb_slope of R on BB within each stratum. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it groups teams into strata of home runs per game, rounded to the nearest tenth, from 0.5 to 1.2. Show the number of teams and the slope of runs on walks in each stratum. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -257,11 +257,11 @@ Teams |>
 
 ###
 
-Once home runs are held fixed within tenths, the slope of runs on walks drops from the unadjusted `0.743` to values between `0.266` and `0.566`—clustered right around `0.40` to `0.45`, matching the run value of a single (`0.452`) rather than zero.
+With home runs held roughly fixed, the walk slope drops from 0.743 to about 0.40 to 0.45. That is close to the slope for singles.
 
 ### Exercise 5
 
-Check the reverse stratification to see whether holding walks fixed shrinks the home run slope. Replace the code in that chunk so that it rounds per-game `BB` to the nearest tenth as `bb_strata`, filters to strata from `2.5` through `3.2`, and computes `n` and the linear regression slope `hr_slope` of `R` on `HR` within each stratum. Render.
+Now do the reverse. Replace the code in that chunk so that it groups teams into strata of walks per game, rounded to the nearest tenth, from 2.5 to 3.2. Show the slope of runs on home runs in each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -269,7 +269,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: confounding-and-multivariable-adjustment-5
 #| echo: false
 learnr2::question(
-  "Check the reverse stratification to see whether holding walks fixed shrinks the home run slope. Replace the code in that chunk so that it rounds per-game BB to the nearest tenth as bb_strata, filters to strata from 2.5 through 3.2, and computes n and the linear regression slope hr_slope of R on HR within each stratum. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Now do the reverse. Replace the code in that chunk so that it groups teams into strata of walks per game, rounded to the nearest tenth, from 2.5 to 3.2. Show the slope of runs on home runs in each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -295,11 +295,11 @@ Teams |>
 
 ###
 
-Across walk strata with 50 or more teams (`2.7` to `3.2`), the slope of runs on home runs stays remarkably stable between `1.48` and `1.61`—only modestly below the unadjusted `1.86`—confirming that both variables have approximately constant partial slopes.
+Holding walks fixed lowers the home run slope only a little, to between 1.48 and 1.61 from 1.86. Since the slopes within strata are roughly constant, one model with both predictors can describe them.
 
 ### Exercise 6
 
-Because the within-stratum slopes are roughly constant, combine both predictors in a single additive linear model $E[R \mid BB = x_1, HR = x_2] = \beta_0 + \beta_1 x_1 + \beta_2 x_2$. Replace the code in that chunk so that it fits a multivariable linear regression of per-game `R` on `BB` and `HR` for 1962–2001 and produces a tidy coefficient table with 95% confidence intervals. Render.
+Replace the code in that chunk so that it fits a regression of runs per game on both walks and home runs, and shows the coefficients with 95% confidence intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -307,7 +307,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: confounding-and-multivariable-adjustment-6
 #| echo: false
 learnr2::question(
-  "Because the within-stratum slopes are roughly constant, combine both predictors in a single additive linear model E[R | BB = x_1, HR = x_2] = beta_0 + beta_1 x_1 + beta_2 x_2. Replace the code in that chunk so that it fits a multivariable linear regression of per-game R on BB and HR for 1962–2001 and produces a tidy coefficient table with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it fits a regression of runs per game on both walks and home runs, and shows the coefficients with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -327,19 +327,44 @@ Teams |>
 
 ###
 
-Adjusting simultaneously for both predictors cuts the `BB` slope nearly in half from `0.743` to `0.391` (95% CI: `0.338` to `0.445`) while nudging the `HR` slope from `1.86` to `1.57` (95% CI: `1.47` to `1.67`), raising $R^2$ to `0.653`.
+Adjusting for home runs cuts the walk slope nearly in half, from 0.743 to 0.391. In this additive model, the walk slope is the same at every level of home runs.
 
 ### Exercise 7
 
-Compare multivariable regression weights against sabermetrics' *on-base plus slugging* (`OPS = BB/PA + (singles + 2*doubles + 3*triples + 4*HR)/AB`), which algebraically weights `BB` by `AB / PA` relative to `singles` (Chapter Exercises 11–13). Replace the code in that chunk so that it fits a multivariable regression of per-game `R` on per-game `bb`, `singles`, `doubles` (`X2B / G`), `triples` (`X3B / G`), and `hr` across 1962–2001, and reports each predictor's slope, weight relative to `singles` (`rel_to_singles`), and theoretical `ops_weight` (using the mean `AB / (AB + BB)` for `bb` and `1, 2, 3, 4` for the four hit types). Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what does adjusting for home runs do to the slope for walks?
 
 ```{r}
 #| label: confounding-and-multivariable-adjustment-7
 #| echo: false
 learnr2::question(
-  "Compare multivariable regression weights against sabermetrics' on-base plus slugging (OPS = BB/PA + (singles + 2*doubles + 3*triples + 4*HR)/AB), which algebraically weights BB by AB / PA relative to singles (Chapter Exercises 11–13). Replace the code in that chunk so that it fits a multivariable regression of per-game R on per-game bb, singles, doubles (X2B / G), triples (X3B / G), and hr across 1962–2001, and reports each predictor's slope, weight relative to singles (rel_to_singles), and theoretical ops_weight (using the mean AB / (AB + BB) for bb and 1, 2, 3, 4 for the four hit types). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what does adjusting for home runs do to the slope for walks?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Adjusting for home runs, by stratifying or by adding them to the regression, cuts the walk slope nearly in half, from 0.743 to 0.391. That puts a walk close to the value of a single.
+
+###
+
+A confounder is a variable linked to both the predictor and the outcome. Home runs are one here, because they go with walks and also produce runs.
+
+### Exercise 8
+
+Replace the code in that chunk so that it regresses runs per game on walks, singles, doubles, triples, and home runs per game. Compare each slope, relative to singles, with the weights that OPS gives. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: confounding-and-multivariable-adjustment-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it regresses runs per game on walks, singles, doubles, triples, and home runs per game. Compare each slope, relative to singles, with the weights that OPS gives. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -348,7 +373,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-7-answer
+#| label: confounding-and-multivariable-adjustment-8-answer
 #| echo: true
 ops_teams <- Teams |>
   filter(yearID %in% 1962:2001) |>
@@ -374,19 +399,19 @@ lm(r ~ bb + singles + doubles + triples + hr, data = ops_teams) |>
 
 ###
 
-Empirically estimated run weights (`0.370` for walks, `0.517` for singles, `0.775` for doubles, `1.24` for triples, and `1.44` for home runs) rise in the same monotone order as OPS (`0.715 : 1.00 : 1.50 : 2.39 : 2.79` versus `0.912 : 1 : 2 : 3 : 4`), though slugging overweights extra-base hits relative to singles.
+OPS, on-base plus slugging, weights singles, doubles, triples, and home runs by 1, 2, 3, and 4. The regression ranks the predictors in the same order, but a double counts as only 1.50 singles.
 
-### Exercise 8
+### Exercise 9
 
-Test whether confounding between walks and home runs appears consistently within individual seasons rather than just across decades (Chapter Exercises 6–8). Replace the code in that chunk so that for every `yearID` from `1962` through `2001` it fits both the simple model (`R` on `BB`) and the multivariable model (`R` on `BB` and `HR`), and summarizes across the 40 seasons the mean and standard deviation of the unadjusted and `HR`-adjusted `BB` slopes plus the proportion of seasons in which adjusting for `HR` lowers the `BB` slope. Render.
+Replace the code in that chunk so that, for each season from 1962 through 2001, it fits runs on walks alone and on walks and home runs. Summarize the two walk slopes across the 40 seasons. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-8
+#| label: confounding-and-multivariable-adjustment-9
 #| echo: false
 learnr2::question(
-  "Test whether confounding between walks and home runs appears consistently within individual seasons rather than just across decades (Chapter Exercises 6–8). Replace the code in that chunk so that for every yearID from 1962 through 2001 it fits both the simple model (R on BB) and the multivariable model (R on BB and HR), and summarizes across the 40 seasons the mean and standard deviation of the unadjusted and HR-adjusted BB slopes plus the proportion of seasons in which adjusting for HR lowers the BB slope. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, for each season from 1962 through 2001, it fits runs on walks alone and on walks and home runs. Summarize the two walk slopes across the 40 seasons. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -395,7 +420,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-8-answer
+#| label: confounding-and-multivariable-adjustment-9-answer
 #| echo: true
 Teams |>
   filter(yearID %in% 1962:2001) |>
@@ -417,19 +442,19 @@ Teams |>
 
 ###
 
-Adjusting for home runs reduces the within-season walk slope in `95%` of seasons (`38` out of `40`), lowering the 40-year mean slope from `0.519` (`SD = 0.195`) to `0.306` (`SD = 0.192`).
+Adjusting for home runs lowers the walk slope in 38 of the 40 seasons. The confounding shows up within single seasons, not just across decades.
 
-### Exercise 9
+### Exercise 10
 
-Visualize how stratifying by home runs flattens the walk slope while preserving a positive relationship. Replace the code in that chunk so that it plots per-game `R` against per-game `BB` for 1962–2001 teams with `hr_strata` (per-game `HR` rounded to one decimal place) between `0.4` and `1.2`, faceting by `hr_strata` and overlaying an ordinary least squares trend line in each panel. Render.
+Replace the code in that chunk with scatterplots of runs against walks per game, one panel per home run stratum from 0.4 to 1.2, each with a regression line. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-9
+#| label: confounding-and-multivariable-adjustment-10
 #| echo: false
 learnr2::question(
-  "Visualize how stratifying by home runs flattens the walk slope while preserving a positive relationship. Replace the code in that chunk so that it plots per-game R against per-game BB for 1962–2001 teams with hr_strata (per-game HR rounded to one decimal place) between 0.4 and 1.2, faceting by hr_strata and overlaying an ordinary least squares trend line in each panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with scatterplots of runs against walks per game, one panel per home run stratum from 0.4 to 1.2, each with a regression line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -440,7 +465,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-9-answer
+#| label: confounding-and-multivariable-adjustment-10-answer
 #| echo: true
 #| fig-alt: "Nine-panel faceted scatterplot of runs per game against walks per game across home-run-per-game strata from 0.4 to 1.2 for MLB teams from 1962 to 2001, each with a fitted linear regression line. Within every home-run stratum, runs increase moderately and approximately linearly with walks (slopes around 0.3 to 0.5), while overall vertical levels shift upward from roughly 3.7 runs per game at 0.4 HR to over 4.9 runs per game at 1.2 HR."
 Teams |>
@@ -456,19 +481,19 @@ Teams |>
 
 ###
 
-Across all nine panels, the fitted lines share nearly parallel slopes near `0.4` while their vertical intercepts climb steadily with `hr_strata`, visually validating the additive multivariable regression assumption $E[R \mid BB, HR] = \beta_0 + \beta_1 BB + \beta_2 HR$.
+The lines in the nine panels are nearly parallel, with slopes near 0.4, while their heights rise with home runs. Parallel lines are what the additive model assumes.
 
-### Exercise 10
+### Exercise 11
 
-Now plot the yearly unadjusted versus `HR`-adjusted walk slopes from Exercise 8 over time. Replace the code in that chunk so that it reshapes the yearly `"Unadjusted (R ~ BB)"` and `"HR-Adjusted (R ~ BB + HR)"` slopes from 1962 to 2001 into long format and plots both series against `yearID` as connected points and lines. Render.
+Replace the code in that chunk with a plot of the unadjusted and adjusted walk slopes for each season from 1962 through 2001. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-10
+#| label: confounding-and-multivariable-adjustment-11
 #| echo: false
 learnr2::question(
-  "Now plot the yearly unadjusted versus HR-adjusted walk slopes from Exercise 8 over time. Replace the code in that chunk so that it reshapes the yearly \"Unadjusted (R ~ BB)\" and \"HR-Adjusted (R ~ BB + HR)\" slopes from 1962 to 2001 into long format and plots both series against yearID as connected points and lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a plot of the unadjusted and adjusted walk slopes for each season from 1962 through 2001. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -479,7 +504,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-10-answer
+#| label: confounding-and-multivariable-adjustment-11-answer
 #| echo: true
 #| fig-alt: "Two-series time-series chart of yearly estimated walk slopes on runs per game from 1962 to 2001, comparing unadjusted simple regression against multivariable regression adjusted for home runs. Single-season slopes bounce noisily because each year has only 20 to 30 teams, yet the HR-adjusted line sits consistently below the unadjusted line by roughly 0.21 runs per walk across four decades."
 Teams |>
@@ -498,19 +523,19 @@ Teams |>
 
 ###
 
-Because a single MLB season contains only `20` to `30` teams, yearly slope estimates fluctuate noticeably around their long-run averages, yet the `HR`-adjusted curve tracks systematically below the unadjusted curve in `38` of `40` years.
+Each season has only 20 to 30 teams, so the yearly slopes are noisy. Still, the adjusted line sits below the unadjusted line in 38 of 40 years.
 
-### Exercise 11
+### Exercise 12
 
-Polish the faceted stratification plot from Exercise 9 into a publication-quality graphic. Replace the code in that chunk so that `hr_strata` panels (`0.4` to `1.2`) carry clear facet labels like `"0.8 HR/game"`, add a dashed reference line or clean minimal theme, and include an informative title, a subtitle contrasting the unadjusted walk slope (`0.74`) with the multivariable `HR`-adjusted walk slope (`0.39`), labeled axes, and a source caption naming `Lahman::Teams` (1962–2001). Render.
+Replace the code in that chunk with the stratified scatterplots again, with clear panel labels and a dashed line at the average runs per game. Add a title, a subtitle that states the main finding, axis labels, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-11
+#| label: confounding-and-multivariable-adjustment-12
 #| echo: false
 learnr2::question(
-  "Polish the faceted stratification plot from Exercise 9 into a publication-quality graphic. Replace the code in that chunk so that hr_strata panels (0.4 to 1.2) carry clear facet labels like \"0.8 HR/game\", add a dashed reference line or clean minimal theme, and include an informative title, a subtitle contrasting the unadjusted walk slope (0.74) with the multivariable HR-adjusted walk slope (0.39), labeled axes, and a source caption naming Lahman::Teams (1962–2001). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with the stratified scatterplots again, with clear panel labels and a dashed line at the average runs per game. Add a title, a subtitle that states the main finding, axis labels, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -521,7 +546,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-11-answer
+#| label: confounding-and-multivariable-adjustment-12-answer
 #| echo: true
 #| fig-alt: "Polished nine-panel faceted scatterplot of runs per game versus walks per game across home-run strata from 0.4 HR/game to 1.2 HR/game for 1962–2001 MLB teams, with fitted linear regression lines and 95% confidence ribbons on a minimal theme. Holding home runs constant flattens the walk slope from 0.74 unadjusted to 0.39 adjusted while raising average scoring from roughly 3.7 to 5.0 runs per game across panels."
 Teams |>
@@ -547,9 +572,34 @@ Teams |>
 
 ###
 
-Controlling for home runs proves two things at once: naive bivariate regression exaggerates the run production of walks nearly twofold, yet walks genuinely contribute about `0.39` runs per game—virtually matching singles at a fraction of the market price.
+Simple regression nearly doubles the run value of a walk. Adjusted for home runs, a walk is still worth about 0.39 runs, close to a single, at a fraction of a single's market price.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: confounding-and-multivariable-adjustment-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows runs against walks per game for teams from 1962 to 2001, in nine panels by home run rate. Within each panel, runs rise with walks along nearly parallel lines, and adjusting for home runs trims the walk slope from 0.74 to 0.39.
+
+###
+
+Stratifying works only where each stratum has enough teams, which is why we kept the strata from 0.4 to 1.2. Multivariable regression uses all the teams at once.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -560,7 +610,7 @@ Analyze confounding and multivariable adjustment in baseball
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: confounding-and-multivariable-adjustment-12
+#| label: confounding-and-multivariable-adjustment-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Analyze confounding and multivariable adjustment in baseball In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -578,15 +628,15 @@ learnr2::question(
 
 ###
 
-Now that we know walks genuinely create runs even after controlling for power hitting, we can build a complete team-level run-production model and project individual batters' offensive value per dollar for the 2002 Oakland A's.
+Regression adjusts only for the confounders we measure. An unmeasured one can still bias a slope, so judging whether an adjusted slope is causal takes domain knowledge.
 
 ## Moneyball and Player Valuation
 
-Individual *runs scored* depend heavily on who bats behind a player, so Billy Beane's analysts first fit a multivariable regression model at the *team* level—where lineup order averages out—using per-plate-appearance (`PA`) rates, and then applied that fitted model to individual players' 1999–2001 batting records and 2002 salaries.
+The runs a player scores depend on who bats behind him, so Oakland's analysts fit their model at the team level, where lineup order averages out. They then applied it to each player's 1999 to 2001 batting record and 2002 salary.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that filters `Teams` to American League clubs (`lgID == "AL"`) in seasons `1962` through `2001` (strictly before the 2002 season being planned), defines extra-base hits `XB = X2B + X3B`, `singles = H - XB - HR`, and plate appearances `PA = AB + BB`, converts `R`, `BB`, `singles`, `XB`, and `HR` to per-`PA` rates, fits the multivariable linear regression of `R` on `BB`, `singles`, `XB`, and `HR`, and returns a tidy coefficient table with 95% confidence intervals. Render.
+Start a new chunk. For American League teams from 1962 through 2001, regress runs on walks, singles, doubles plus triples, and home runs, all per plate appearance. Show the coefficients with 95% confidence intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -594,7 +644,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that filters Teams to American League clubs (lgID == \"AL\") in seasons 1962 through 2001 (strictly before the 2002 season being planned), defines extra-base hits XB = X2B + X3B, singles = H - XB - HR, and plate appearances PA = AB + BB, converts R, BB, singles, XB, and HR to per-PA rates, fits the multivariable linear regression of R on BB, singles, XB, and HR, and returns a tidy coefficient table with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk. For American League teams from 1962 through 2001, regress runs on walks, singles, doubles plus triples, and home runs, all per plate appearance. Show the coefficients with 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -619,11 +669,11 @@ Teams |>
 
 ###
 
-Across `516` pre-2002 American League team-seasons ($R^2 = 0.922$), a walk per plate appearance carries a weight of `0.454`—nearly four-fifths of a single (`0.586`)—while extra-base hits (`0.914`) and home runs (`1.45`) carry progressively larger weights.
+The model explains 92.2% of the variance in team runs. A walk carries a weight of 0.454, nearly four-fifths of a single's 0.586.
 
 ### Exercise 2
 
-Validate that pre-2002 model out of sample on the `14` American League teams in `2002`. Replace the code in that chunk so that it fits the same pre-2002 AL per-`PA` model, predicts 2002 per-`PA` run rates `R_hat` for `yearID == 2002` AL teams, converts observed and predicted rates to season totals (`runs_obs = R * PA` and `runs_pred = R_hat * PA`), and reports the correlation `cor_rate` between `R` and `R_hat`, the correlation `cor_runs` and root mean squared error `rmse_runs` on season runs, and Oakland's (`teamID == "OAK"`) observed versus predicted runs. Render.
+Replace the code in that chunk so that it fits the same model and uses it to predict the runs of the 14 American League teams in 2002. Show how well the predictions match, and Oakland's predicted and observed runs. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -631,7 +681,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-2
 #| echo: false
 learnr2::question(
-  "Validate that pre-2002 model out of sample on the 14 American League teams in 2002. Replace the code in that chunk so that it fits the same pre-2002 AL per-PA model, predicts 2002 per-PA run rates R_hat for yearID == 2002 AL teams, converts observed and predicted rates to season totals (runs_obs = R * PA and runs_pred = R_hat * PA), and reports the correlation cor_rate between R and R_hat, the correlation cor_runs and root mean squared error rmse_runs on season runs, and Oakland's (teamID == \"OAK\") observed versus predicted runs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it fits the same model and uses it to predict the runs of the 14 American League teams in 2002. Show how well the predictions match, and Oakland's predicted and observed runs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -676,11 +726,11 @@ al_2002 |>
 
 ###
 
-Trained exclusively on 1962–2001 teams, the four-predictor model predicts 2002 AL team run rates with $r = 0.963$ ($r = 0.973$ on total runs, `RMSE = 22.5` runs over a 162-game season) and pegs Oakland at `808.9` predicted runs against `800` observed.
+Trained only on earlier seasons, the model predicts 2002 team runs with a correlation of 0.973. It puts Oakland at 808.9 runs, against 800 observed.
 
 ### Exercise 3
 
-Apply the team-trained model to individual batters over the three preceding seasons (`1999` through `2001`). Replace the code in that chunk so that it aggregates `Batting` across `1999:2001` by `playerID` to compute total plate appearances `PA` (summing `AB + BB`), per-`PA` rates for `BB`, `singles`, `XB`, and `HR`, and traditional batting average `AVG` (total `H` divided by total `AB`), filters to players with `PA >= 100`, predicts runs produced per game `R_hat` by multiplying the model's per-`PA` prediction by `37.5` (average team plate appearances per game), and summarizes the player count, mean, standard deviation, and maximum of `R_hat`. Render.
+Replace the code in that chunk so that it applies the team model to each batter with at least 100 plate appearances from 1999 through 2001. Multiply each prediction by 37.5, the average team plate appearances per game, and summarize the results. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -688,7 +738,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-3
 #| echo: false
 learnr2::question(
-  "Apply the team-trained model to individual batters over the three preceding seasons (1999 through 2001). Replace the code in that chunk so that it aggregates Batting across 1999:2001 by playerID to compute total plate appearances PA (summing AB + BB), per-PA rates for BB, singles, XB, and HR, and traditional batting average AVG (total H divided by total AB), filters to players with PA >= 100, predicts runs produced per game R_hat by multiplying the model's per-PA prediction by 37.5 (average team plate appearances per game), and summarizes the player count, mean, standard deviation, and maximum of R_hat. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it applies the team model to each batter with at least 100 plate appearances from 1999 through 2001. Multiply each prediction by 37.5, the average team plate appearances per game, and summarize the results. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -732,11 +782,11 @@ players_99_01 |>
 
 ###
 
-Multiplying per-`PA` predictions by `37.5` estimates how many runs per game a lineup of nine identical copies of a player would score: across `674` batters with at least 100 plate appearances, `R_hat` averages `4.29` runs per game (`SD = 1.62`) and reaches `8.95` at the top.
+The result is the runs per game that a team of nine copies of that player would score. Across 674 batters it averages 4.29 and reaches 8.95.
 
 ### Exercise 4
 
-Check whether walk rates are also more *repeatable* from year to year than singles rates when forecasting future performance from past seasons (Chapter Exercises 1–4). Replace the code in that chunk so that it joins the `1999:2001` player per-`PA` `BB` and `singles` rates (`PA >= 100`) to each player's `2002` per-`PA` `bb_02` and `singles_02` rates (`PA >= 100` in 2002) and compares the two metrics on correlation `r`, linear regression `slope`, and 95% slope confidence interval (`conf_low`, `conf_high`). Render.
+Replace the code in that chunk so that it compares players' 1999 to 2001 walk and singles rates with their 2002 rates, for players with at least 100 plate appearances in both periods. Show the correlation and slope for each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -744,7 +794,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-4
 #| echo: false
 learnr2::question(
-  "Check whether walk rates are also more repeatable from year to year than singles rates when forecasting future performance from past seasons (Chapter Exercises 1–4). Replace the code in that chunk so that it joins the 1999:2001 player per-PA BB and singles rates (PA >= 100) to each player's 2002 per-PA bb_02 and singles_02 rates (PA >= 100 in 2002) and compares the two metrics on correlation r, linear regression slope, and 95% slope confidence interval (conf_low, conf_high). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it compares players' 1999 to 2001 walk and singles rates with their 2002 rates, for players with at least 100 plate appearances in both periods. Show the correlation and slope for each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -790,11 +840,11 @@ bind_rows(
 
 ###
 
-Across `387` batters active in both periods, walk rate is substantially more persistent ($r = 0.730$, slope `0.817`, 95% CI `0.741` to `0.894`) than singles rate ($r = 0.563$, slope `0.623`, 95% CI `0.531` to `0.714`) because plate discipline suffers far less batted-ball luck than balls in play.
+Walk rates repeat from year to year more than singles rates, with correlations of 0.730 against 0.563. Plate discipline depends less on luck than whether a ball in play falls for a hit.
 
 ### Exercise 5
 
-Combine the 1999–2001 player predictions with 2002 salaries, biographical data, and defensive appearances. Replace the code in that chunk so that it joins 2002 `Salaries` (keeping players with non-missing 2002 `salary`), `People` (`nameFirst`, `nameLast`, and integer four-digit `debut` year), and 2002 `Appearances` (keeping only non-pitchers whose total games pitched `G_p` in 2002 equals `0`), and displays the top `6` batters sorted by descending `R_hat` (`nameFirst`, `nameLast`, `debut`, `AVG`, `BB`, `R_hat`, and `salary`). Render.
+Replace the code in that chunk so that it joins the player predictions to 2002 salaries, debut years, and appearances, keeping only players who did not pitch in 2002. Show the six batters with the most predicted runs. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -802,7 +852,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-5
 #| echo: false
 learnr2::question(
-  "Combine the 1999–2001 player predictions with 2002 salaries, biographical data, and defensive appearances. Replace the code in that chunk so that it joins 2002 Salaries (keeping players with non-missing 2002 salary), People (nameFirst, nameLast, and integer four-digit debut year), and 2002 Appearances (keeping only non-pitchers whose total games pitched G_p in 2002 equals 0), and displays the top 6 batters sorted by descending R_hat (nameFirst, nameLast, debut, AVG, BB, R_hat, and salary). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it joins the player predictions to 2002 salaries, debut years, and appearances, keeping only players who did not pitch in 2002. Show the six batters with the most predicted runs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -854,11 +904,11 @@ players |>
 
 ###
 
-Among all `390` salaried non-pitchers in 2002, Barry Bonds leads MLB at `8.95` predicted runs per game (`21.9%` walk rate, \$15.0 million salary), followed by Todd Helton (`8.19`), Manny Ramirez (`8.11`), and former Oakland star Jason Giambi (`8.05`, \$10.43 million with the Yankees).
+Barry Bonds leads with 8.95 predicted runs per game on a \$15.0 million salary. Jason Giambi, who left Oakland for the Yankees, ranks fourth.
 
 ### Exercise 6
 
-Major League Baseball batters cannot negotiate on the open market as *free agents* until they accumulate six years of service (`debut <= 1996` for the 2002 season). Replace the code in that chunk so that it classifies the `390` salaried 2002 non-pitchers into `"Free agent (debut <= 1996)"` versus `"Pre-free agency (debut > 1996)"` and summarizes player count `n`, `median_salary`, `mean_salary`, and `mean_R_hat` for each group. Render.
+A batter becomes a *free agent* after six years of service, so for 2002 that means a debut in 1996 or earlier. Replace the code in that chunk so that it compares salary and predicted runs for free agents and the rest. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -866,7 +916,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-6
 #| echo: false
 learnr2::question(
-  "Major League Baseball batters cannot negotiate on the open market as free agents until they accumulate six years of service (debut <= 1996 for the 2002 season). Replace the code in that chunk so that it classifies the 390 salaried 2002 non-pitchers into \"Free agent (debut <= 1996)\" versus \"Pre-free agency (debut > 1996)\" and summarizes player count n, median_salary, mean_salary, and mean_R_hat for each group. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "A batter becomes a free agent after six years of service, so for 2002 that means a debut in 1996 or earlier. Replace the code in that chunk so that it compares salary and predicted runs for free agents and the rest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -921,11 +971,11 @@ Batting |>
 
 ###
 
-Notice the huge institutional confounder in salary analysis: `169` pre-free-agency batters produced `4.60` predicted runs per game at a median salary of just \$375,000, whereas `221` free-agent veterans produced `5.21` predicted runs per game at nearly ten times the median pay (\$3.45 million).
+The 169 players not yet free agents earn a median of just \$375,000, against \$3.45 million for free agents. The market cannot bid on the younger players, so the useful comparisons are among free agents.
 
 ### Exercise 7
 
-Examine how Oakland replaced departed free agents Jason Giambi (`"giambja01"`) and Johnny Damon (`"damonjo01"`)—plus infielder Frank Menechino (`"menecfr01"`)—with high-walk veterans David Justice (`"justida01"`), Scott Hatteberg (`"hattesc01"`), and Ray Durham (`"durhara01"`). Replace the code in that chunk so that it filters the 2002 player table to those six IDs, tags them as `"Departed"` or `"Added"`, and prints each player's `group`, `nameFirst`, `nameLast`, `AVG`, `BB`, `R_hat`, and `salary`. Render.
+Oakland lost Jason Giambi, Johnny Damon, and Frank Menechino, and added David Justice, Scott Hatteberg, and Ray Durham. Replace the code in that chunk so that it shows these six players' batting average, walk rate, predicted runs, and salary. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -933,7 +983,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-7
 #| echo: false
 learnr2::question(
-  "Examine how Oakland replaced departed free agents Jason Giambi (\"giambja01\") and Johnny Damon (\"damonjo01\")—plus infielder Frank Menechino (\"menecfr01\")—with high-walk veterans David Justice (\"justida01\"), Scott Hatteberg (\"hattesc01\"), and Ray Durham (\"durhara01\"). Replace the code in that chunk so that it filters the 2002 player table to those six IDs, tags them as \"Departed\" or \"Added\", and prints each player's group, nameFirst, nameLast, AVG, BB, R_hat, and salary. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Oakland lost Jason Giambi, Johnny Damon, and Frank Menechino, and added David Justice, Scott Hatteberg, and Ray Durham. Replace the code in that chunk so that it shows these six players' batting average, walk rate, predicted runs, and salary. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -971,11 +1021,11 @@ Batting |>
 
 ###
 
-Scott Hatteberg hit a modest `.257` `AVG` yet walked in `13.1%` of plate appearances (89th percentile) to project `4.80` runs per game for just \$900,000, while David Justice walked `14.4%` of the time (94th percentile) to project `6.18` runs per game—keeping the trio's combined salary \$3.77 million below the departed trio (`\$14.20M` vs `\$17.97M`).
+Scott Hatteberg hit only .257 but walked often, projecting 4.80 runs per game for \$900,000. The three players added cost \$3.77 million less than the three who left.
 
 ### Exercise 8
 
-Screen the open free-agent market (`debut <= 1996`) for low-cost batters costing at most 1.5 million dollars who projected above the 2002 MLB league-average scoring rate (total `R` divided by total `G` across 2002 `Teams`). Replace the code in that chunk so that it filters the `390` non-pitchers to `debut <= 1996`, `salary <= 1500000`, and `R_hat` above the 2002 league average, computes `runs_per_million = R_hat / (salary / 1e6)`, and displays the top `8` bargains sorted by descending `R_hat`. Render.
+Replace the code in that chunk so that it finds free agents earning at most \$1.5 million whose predicted runs beat the 2002 league average. Show the eight with the most predicted runs. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -983,7 +1033,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: moneyball-and-player-valuation-8
 #| echo: false
 learnr2::question(
-  "Screen the open free-agent market (debut <= 1996) for low-cost batters costing at most 1.5 million dollars who projected above the 2002 MLB league-average scoring rate (total R divided by total G across 2002 Teams). Replace the code in that chunk so that it filters the 390 non-pitchers to debut <= 1996, salary <= 1500000, and R_hat above the 2002 league average, computes runs_per_million = R_hat / (salary / 1e6), and displays the top 8 bargains sorted by descending R_hat. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it finds free agents earning at most $1.5 million whose predicted runs beat the 2002 league average. Show the eight with the most predicted runs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1040,11 +1090,11 @@ Batting |>
 
 ###
 
-Every above-average free-agent bargain under \$1.5 million—such as Matt Stairs (`14.0%` walks, `.245` `AVG`), Frank Thomas, and veteran on-base specialists—paired unremarkable batting averages with strong walk or extra-base power that traditional scouts discounted.
+These bargains, such as Matt Stairs with a .245 average, pair ordinary batting averages with many walks or extra-base hits. Traditional scouts, focused on batting average, discounted such players.
 
 ### Exercise 9
 
-Plot the out-of-sample team diagnostic from Exercise 2 to check how closely the pre-2002 AL model predicts 2002 AL team run rates. Replace the code in that chunk so that it plots observed per-`PA` `R` on the y-axis against predicted `R_hat` on the x-axis for the `14` American League teams in `2002`, displaying each team's `teamID` text label alongside the 45-degree identity line (`slope = 1`, `intercept = 0`). Render.
+Replace the code in that chunk with a plot of observed against predicted runs per plate appearance for the 14 American League teams in 2002, labeled by team, with the 45-degree line. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1052,7 +1102,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: moneyball-and-player-valuation-9
 #| echo: false
 learnr2::question(
-  "Plot the out-of-sample team diagnostic from Exercise 2 to check how closely the pre-2002 AL model predicts 2002 AL team run rates. Replace the code in that chunk so that it plots observed per-PA R on the y-axis against predicted R_hat on the x-axis for the 14 American League teams in 2002, displaying each team's teamID text label alongside the 45-degree identity line (slope = 1, intercept = 0). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a plot of observed against predicted runs per plate appearance for the 14 American League teams in 2002, labeled by team, with the 45-degree line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1085,11 +1135,11 @@ al_teams |>
 
 ###
 
-All `14` clubs cluster tightly around the 45-degree identity line from Detroit (`0.097` runs per `PA`) up to the Yankees (`0.144` runs per `PA`), with Oakland (`OAK`, `0.130`) ranking comfortably above the league midpoint despite one of the smallest payrolls in MLB.
+All 14 teams sit close to the line, from Detroit at 0.097 runs per plate appearance to the Yankees at 0.144. Oakland, at 0.130, ranks well above the middle despite one of the smallest payrolls.
 
 ### Exercise 10
 
-Now make an exploratory scatterplot of predicted run production `R_hat` against 2002 salary (in millions of dollars, `salary / 1e6`) among all `221` free-agent non-pitchers (`debut <= 1996`), adding a linear regression line without a confidence ribbon and a dashed horizontal line at the 2002 MLB league-average runs per game (`4.62`). Render.
+Replace the code in that chunk with a scatterplot of predicted runs against 2002 salary, in millions of dollars, for the 221 free agents. Add a regression line and a dashed line at the 2002 league average of 4.62 runs per game. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1097,7 +1147,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: moneyball-and-player-valuation-10
 #| echo: false
 learnr2::question(
-  "Now make an exploratory scatterplot of predicted run production R_hat against 2002 salary (in millions of dollars, salary / 1e6) among all 221 free-agent non-pitchers (debut <= 1996), adding a linear regression line without a confidence ribbon and a dashed horizontal line at the 2002 MLB league-average runs per game (4.62). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a scatterplot of predicted runs against 2002 salary, in millions of dollars, for the 221 free agents. Add a regression line and a dashed line at the 2002 league average of 4.62 runs per game. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1156,11 +1206,11 @@ Batting |>
 
 ###
 
-Salary rises positively with predicted run production across the `221` free agents, but wide vertical scatter in the upper-left quadrant above `4.62` runs per game and below \$2 million reveals substantial market inefficiency.
+Salary rises with predicted runs, but many players above the 4.62 line earn under \$2 million. Those are the players the market undervalues.
 
 ### Exercise 11
 
-Polish that free-agent valuation scatterplot into the chapter's signature Moneyball graphic. Replace the code in that chunk so that with random seed `1` it highlights Oakland's departed stars (`"giambja01"`, `"damonjo01"`) in dark red and Oakland's bargain additions (`"hattesc01"`, `"justida01"`) in dark green with non-overlapping `nameLast` labels via **ggrepel**, formats the x-axis in millions of dollars (such as `$5M`, `$10M`), uses a minimal theme, and adds a clear title, a subtitle citing Hatteberg's \$0.9M salary (`4.80` runs/game) and Giambi's \$10.4M departure (`8.05` runs/game), axis labels, and a source caption. Render.
+Improve the plot. Highlight and label Giambi and Damon, who left Oakland, and Hatteberg and Justice, who joined, with the seed set to 1 for the labels. Show salaries in millions of dollars. Add a title, a subtitle that states the main finding, axis labels, and a caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1168,7 +1218,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: moneyball-and-player-valuation-11
 #| echo: false
 learnr2::question(
-  "Polish that free-agent valuation scatterplot into the chapter's signature Moneyball graphic. Replace the code in that chunk so that with random seed 1 it highlights Oakland's departed stars (\"giambja01\", \"damonjo01\") in dark red and Oakland's bargain additions (\"hattesc01\", \"justida01\") in dark green with non-overlapping nameLast labels via ggrepel, formats the x-axis in millions of dollars (such as $5M, $10M), uses a minimal theme, and adds a clear title, a subtitle citing Hatteberg's 0.9M dollar salary (4.80 runs/game) and Giambi's 10.4M dollar departure (8.05 runs/game), axis labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Highlight and label Giambi and Damon, who left Oakland, and Hatteberg and Justice, who joined, with the seed set to 1 for the labels. Show salaries in millions of dollars. Add a title, a subtitle that states the main finding, axis labels, and a caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1253,9 +1303,34 @@ fa_players |>
 
 ###
 
-With `103` wins in 2002, the Oakland Athletics tied the \$125.9 million Yankees for the best record in baseball—using the payroll saved by signing high-walk bargains like Scott Hatteberg and David Justice to upgrade second base with Ray Durham and acquire closer Billy Koch.
+With 103 wins in 2002, Oakland tied the \$125.9 million Yankees for the best record in baseball. The money saved on bargains like Hatteberg paid for Ray Durham and closer Billy Koch.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: moneyball-and-player-valuation-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows predicted runs per game against 2002 salary for 221 free-agent batters. Giambi and Damon, who left Oakland, were expensive, while Hatteberg and Justice, who joined, sit above the trend line.
+
+###
+
+The trend line shows what the market paid, on average, for predicted runs. A player far above it produces more runs than his salary would buy elsewhere, which is the Moneyball idea.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1266,7 +1341,7 @@ Model AL run production and evaluate 2002 Moneyball batters
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: moneyball-and-player-valuation-12
+#| label: moneyball-and-player-valuation-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Model AL run production and evaluate 2002 Moneyball batters In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1285,13 +1360,13 @@ c92d71b (HEAD -> main, origin/main) Model AL run production and evaluate 2002 Mo
 
 ###
 
-Multivariable regression adjusts for observed confounders and translates domain mechanisms into sharp predictions, though domain knowledge remains essential to distinguish genuine causal mechanisms from unmeasured confounding.
+Predicting the 2002 season from 1962 to 2001 data is an out-of-sample test. A model that fits its training data well can still predict new data poorly, so testing on unseen data matters.
 
 ## Summary
 
-This tutorial covered [Chapter 20: Multivariable Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/multivariable-regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how confounding between correlated predictors distorts simple regression slopes, how stratifying and fitting multivariable linear models estimate adjusted partial slopes, how empirical run weights compare with OPS, and how out-of-sample team models project individual player value per dollar.
+This tutorial covered [Chapter 20: Multivariable Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/multivariable-regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You learned how confounding distorts a regression slope, how stratifying and multivariable regression adjust for it, and how a team-level model can value individual players.
 
-For deeper foundations in applied multivariable regression, causal adjustment, and model diagnostics, read Andrew Gelman, Jennifer Hill, and Aki Vehtari's [*Regression and Other Stories*](https://avehtari.github.io/ROS-Examples/). To explore modern baseball research and linear-weights run estimators beyond Moneyball, visit the Society for American Baseball Research's [Guide to Sabermetric Research](https://sabr.org/sabermetrics).
+For more on regression and adjustment, read [*Regression and Other Stories*](https://avehtari.github.io/ROS-Examples/) by Andrew Gelman, Jennifer Hill, and Aki Vehtari. For baseball research, see the Society for American Baseball Research's [Guide to Sabermetric Research](https://sabr.org/sabermetrics).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1317,7 +1392,7 @@ Your answer should look like `https://github.com/your-github-username/multivaria
 
 ###
 
-Your repository now documents both halves of the chapter's investigation: disentangling walks from home-run confounding across 40 MLB seasons and projecting 2002 free-agent batter value from pre-2002 team data.
+A walk is worth about as much as a single, yet in 2002 the market paid far less for walks. Oakland built its lineup around that gap.
 
 ### Exercise 2
 
@@ -1345,7 +1420,7 @@ Your answer should look like `https://your-github-username.github.io/multivariab
 
 ###
 
-Extending the linear model from one predictor to several predictors lays the direct bridge to matrix representations, regularization, and high-dimensional prediction in the chapters ahead.
+A multivariable regression slope is the change in the outcome when one predictor rises by one unit and the others stay fixed. That is why the walk slope fell once home runs entered the model.
 
 ## Your Answers
 

@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 15: Introduction to Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how to summarize bivariate relationships with the correlation coefficient, predict outcomes via conditional expectations and the bivariate normal regression line, and recognize the regression fallacy in repeated performance data.
+This tutorial covers [Chapter 15: Introduction to Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn to measure how two variables move together with the correlation, to predict one from the other with a regression line, and to recognize the regression fallacy. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-Francis Galton introduced both *correlation* and *regression* in the 1880s while asking a concrete prediction question in human genetics: how accurately can we predict an adult child's height from the parents' heights?
+Francis Galton introduced *correlation* and *regression* in the 1880s. He wanted to know how well we can predict an adult child's height from the parents' heights.
 
 ### Exercise 2
 
@@ -97,15 +97,15 @@ library(Lahman)
 
 ###
 
-**HistData** supplies `GaltonFamilies`, the historical family-stature measurements on fathers, mothers, sons, and daughters, while **Lahman** supplies Major League Baseball batting, fielding, and award tables used to test the sophomore slump.
+**HistData** supplies `GaltonFamilies`, Galton's measurements of parents and their adult children. **Lahman** supplies Major League Baseball tables, which this tutorial uses to test the sophomore slump.
 
 ## Correlation and Conditional Expectations
 
-Univariate means and standard deviations describe each variable's marginal distribution, yet they miss how two variables move together. In this section you will build Galton's father-son sample, connect standardized products to the sample correlation, quantify sampling uncertainty and Anscombe's warning, and estimate conditional expectations $\mathrm{E}[Y \mid X = x]$ across height strata.
+Means and standard deviations describe each variable alone, not how two variables move together. This section measures that with the correlation and with conditional averages in Galton's father-son heights.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that sets random seed `1983`, filters `GaltonFamilies` to `"male"` children, randomly selects one son per `family`, keeps `father` and `son` (renamed from `childHeight`), and summarizes the number of families `n`, the averages `mean_father` and `mean_son`, the standard deviations `sd_father` and `sd_son`, and the sample correlation `r`. Render.
+Add a chunk that, with seed 1983, picks one son at random from each family in `GaltonFamilies` and saves the father's and son's heights as `galton`, with columns `father` and `son`. Show the number of families, the mean and standard deviation of each height, and their correlation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -113,7 +113,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: correlation-and-conditional-expectations-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that sets random seed 1983, filters GaltonFamilies to \"male\" children, randomly selects one son per family, keeps father and son (renamed from childHeight), and summarizes the number of families n, the averages mean_father and mean_son, the standard deviations sd_father and sd_son, and the sample correlation r. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that, with seed 1983, picks one son at random from each family in GaltonFamilies and saves the father's and son's heights as galton, with columns father and son. Show the number of families, the mean and standard deviation of each height, and their correlation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -143,11 +143,11 @@ galton |>
 
 ###
 
-Across `179` families, fathers average `69.1` inches (`SD = 2.55`) and sons average `69.2` inches (`SD = 2.72`), while the sample correlation $r = 0.430$ captures the clear positive trend that taller fathers tend to have taller sons.
+The 179 fathers and sons have nearly the same average height, about 69 inches, and a correlation of 0.430. A positive correlation means that taller fathers tend to have taller sons.
 
 ### Exercise 2
 
-Verify how the average product of standardized values relates to R's sample correlation, and inspect Anscombe's quartet (`anscombe`) where four very different datasets share the same summary numbers. Replace the code in that chunk so that it reshapes `anscombe` into tidy `group`, `x`, and `y` columns and computes `mean_x`, `sd_x`, `mean_y`, `sd_y`, the unadjusted mean standardized product `pop_formula` (dividing by `n` after standardizing with sample SDs), and the sample correlation `r` for each of the four groups. Render.
+Replace the code so that it reshapes `anscombe` into one row per point, with columns `group`, `x`, and `y`. For each of the four groups, show the means and standard deviations of `x` and `y`, the average product of their standard units, and the correlation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -155,7 +155,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: correlation-and-conditional-expectations-2
 #| echo: false
 learnr2::question(
-  "Verify how the average product of standardized values relates to R's sample correlation, and inspect Anscombe's quartet (anscombe) where four very different datasets share the same summary numbers. Replace the code in that chunk so that it reshapes anscombe into tidy group, x, and y columns and computes mean_x, sd_x, mean_y, sd_y, the unadjusted mean standardized product pop_formula (dividing by n after standardizing with sample SDs), and the sample correlation r for each of the four groups. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it reshapes anscombe into one row per point, with columns group, x, and y. For each of the four groups, show the means and standard deviations of x and y, the average product of their standard units, and the correlation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -187,11 +187,11 @@ anscombe |>
 
 ###
 
-Every group in `anscombe` has `mean_x = 9.0`, `sd_x = 3.32`, `mean_y = 7.50`, `sd_y = 2.03`, and sample correlation $r = 0.816$ (`0.742` before multiplying by $11 / 10$ to adjust for one lost degree of freedom), proving that summary statistics alone never substitute for checking the bivariate distribution.
+All four groups have the same means, standard deviations, and correlation, 0.816. Summary numbers like these can hide very different data, so always plot the data too.
 
 ### Exercise 3
 
-Because we almost always compute correlation on a finite sample rather than a complete population, the sample correlation is a random variable with a substantial standard error. Replace the code in that chunk so that it rebuilds `galton` with random seed `1983`, then sets random seed `1` to draw `1,000` random samples of `25` father-son pairs with replacement, computing `pop_r` on all `179` pairs, the Monte Carlo mean `mc_mean`, the Monte Carlo standard error `mc_se`, the large-sample theoretical formula $(1 - r^2) / \sqrt{25}$ as `clt_se`, and the 5th and 95th percentiles (`q05` and `q95`). Render.
+Replace the code so that it rebuilds `galton` and then, with seed 1, computes the correlation in 1,000 samples of 25 pairs drawn with replacement. Show the full-data correlation, the mean, standard error, and 5th and 95th percentiles of the sample correlations, and the theoretical standard error. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -199,7 +199,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: correlation-and-conditional-expectations-3
 #| echo: false
 learnr2::question(
-  "Because we almost always compute correlation on a finite sample rather than a complete population, the sample correlation is a random variable with a substantial standard error. Replace the code in that chunk so that it rebuilds galton with random seed 1983, then sets random seed 1 to draw 1,000 random samples of 25 father-son pairs with replacement, computing pop_r on all 179 pairs, the Monte Carlo mean mc_mean, the Monte Carlo standard error mc_se, the large-sample theoretical formula (1 - r^2) / sqrt of 25 as clt_se, and the 5th and 95th percentiles (q05 and q95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it rebuilds galton and then, with seed 1, computes the correlation in 1,000 samples of 25 pairs drawn with replacement. Show the full-data correlation, the mean, standard error, and 5th and 95th percentiles of the sample correlations, and the theoretical standard error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -235,11 +235,11 @@ tibble(
 
 ###
 
-Although the Monte Carlo average (`0.431`) centers right on `pop_r = 0.430`, a sample of `25` pairs has a large standard error (`0.160`, close to `clt_se = 0.163`) and spans `0.166` to `0.676` across the middle 90% of samples.
+The sample correlations center on the full-data value of 0.430, but with only 25 pairs their standard error is 0.160. A sample correlation is a random variable, with its own sampling variability.
 
 ### Exercise 4
 
-Explore Chapter Exercise 3 to see how sample size governs the Central Limit Theorem approximation for sample correlations when true $\rho = 0.5$. Replace the code in that chunk so that, with random seed `1`, it simulates `1,000` bivariate standard normal samples with correlation `0.5` at sample sizes `25`, `100`, and `500`, reporting `n`, `mean_r`, empirical standard error `emp_se`, asymptotic `clt_se` equal to $(1 - 0.5^2) / \sqrt{n}$, and sample skewness `skew` of the simulated correlations. Render.
+Replace the code so that, with seed 1, it simulates 1,000 samples from a standard bivariate normal distribution with correlation 0.5, for sample sizes of 25, 100, and 500. For each size, show the mean, standard error, and skewness of the sample correlations, and the theoretical standard error. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -247,7 +247,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: correlation-and-conditional-expectations-4
 #| echo: false
 learnr2::question(
-  "Explore Chapter Exercise 3 to see how sample size governs the Central Limit Theorem approximation for sample correlations when true rho = 0.5. Replace the code in that chunk so that, with random seed 1, it simulates 1,000 bivariate standard normal samples with correlation 0.5 at sample sizes 25, 100, and 500, reporting n, mean_r, empirical standard error emp_se, asymptotic clt_se equal to (1 - 0.5^2) / sqrt of n, and sample skewness skew of the simulated correlations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it simulates 1,000 samples from a standard bivariate normal distribution with correlation 0.5, for sample sizes of 25, 100, and 500. For each size, show the mean, standard error, and skewness of the sample correlations, and the theoretical standard error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -278,11 +278,11 @@ map(c(25, 100, 500), function(n_obs) {
 
 ###
 
-Because sample correlations are bounded above by `1`, their distribution at `n = 25` is noticeably left-skewed (`skew = -0.562`), whereas increasing `n` to `100` and `500` shrinks the standard error from `0.156` to `0.0332` (matching `clt_se = 0.0335`) and cuts the skewness by more than half (`-0.228`).
+At n = 25 the sample correlations are skewed to the left, because a correlation cannot exceed 1. At n = 500 the standard error falls to 0.0332, close to the theoretical 0.0335.
 
 ### Exercise 5
 
-Turn to Galton's conditional prediction problem: predicting a son's height given that his father is `72` inches tall. Replace the code in that chunk so that it rebuilds `galton` with random seed `1983` and summarizes how many fathers measure `72` inches (`exact_72`), how many measure `72.5` inches (`exact_72_5`), how many round to `72` inches (`rounded_72`), the conditional mean `cond_mean_son` and standard deviation `cond_sd_son` in that rounded `72`-inch stratum, and the standard-unit scores `father_z` for `72` inches and `pred_son_z` for `cond_mean_son`. Render.
+Replace the code so that it rebuilds `galton` and counts the fathers who are exactly 72 inches, exactly 72.5, and 72 when rounded. For the rounded group, show the mean and standard deviation of the sons' heights, and how many standard units 72 inches and that mean are above average. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -290,7 +290,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: correlation-and-conditional-expectations-5
 #| echo: false
 learnr2::question(
-  "Turn to Galton's conditional prediction problem: predicting a son's height given that his father is 72 inches tall. Replace the code in that chunk so that it rebuilds galton with random seed 1983 and summarizes how many fathers measure 72 inches (exact_72), how many measure 72.5 inches (exact_72_5), how many round to 72 inches (rounded_72), the conditional mean cond_mean_son and standard deviation cond_sd_son in that rounded 72-inch stratum, and the standard-unit scores father_z for 72 inches and pred_son_z for cond_mean_son. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it rebuilds galton and counts the fathers who are exactly 72 inches, exactly 72.5, and 72 when rounded. For the rounded group, show the mean and standard deviation of the sons' heights, and how many standard units 72 inches and that mean are above average. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -321,11 +321,11 @@ galton |>
 
 ###
 
-Only `8` fathers measure `72.0` inches and just `1` measures `72.5` inches, so rounding to the nearest inch pools `14` families with `cond_mean_son = 70.5` inches: a `72`-inch father sits `1.14` SDs above the mean father, yet his sons average `0.481` SDs above the mean son—regressing roughly a factor of $r = 0.43$ toward the overall average.
+Rounding to the nearest inch gives a usable group of 72-inch fathers, whose sons average 70.5 inches. The fathers are 1.14 standard units above average and their sons only 0.481, which is *regression toward the mean*.
 
 ### Exercise 6
 
-Inspect how conditional averages evolve across all well-populated 1-inch strata of father height. Replace the code in that chunk so that it rebuilds `galton` with random seed `1983`, groups observations by rounded `father` height (`father_strata`), computes `n`, `mean_son`, and `sd_son` for each stratum, filters to strata with at least `5` families, and orders by `father_strata`. Render.
+Replace the code so that it rebuilds `galton` and, for each father height rounded to the nearest inch, shows the number of families and the mean and standard deviation of the sons' heights. Keep strata with at least 5 families. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -333,7 +333,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: correlation-and-conditional-expectations-6
 #| echo: false
 learnr2::question(
-  "Inspect how conditional averages evolve across all well-populated 1-inch strata of father height. Replace the code in that chunk so that it rebuilds galton with random seed 1983, groups observations by rounded father height (father_strata), computes n, mean_son, and sd_son for each stratum, filters to strata with at least 5 families, and orders by father_strata. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it rebuilds galton and, for each father height rounded to the nearest inch, shows the number of families and the mean and standard deviation of the sons' heights. Keep strata with at least 5 families. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -362,11 +362,11 @@ GaltonFamilies |>
 
 ###
 
-Across the nine 1-inch strata from `65` to `73` inches, `mean_son` climbs roughly linearly from `67.3` inches (`n = 9`) to `71.1` inches (`n = 6`), though small stratum counts at the tails make individual group averages noisy.
+The average son height climbs roughly in a straight line, from 67.3 inches when fathers are 65 inches to 71.1 inches when they are 73. Strata with few families give noisy averages.
 
 ### Exercise 7
 
-Extend Galton's analysis to all four parent-child combinations from Chapter Exercises 6 and 8. Replace the code in that chunk so that, with random seed `1`, it restricts `GaltonFamilies` to families having at least one `"male"` and at least one `"female"` child, randomly selects one son and one daughter per family, and computes the family count `n`, sample correlation `r`, and linear slope $r \cdot s_{\text{child}} / s_{\text{parent}}$ for `"father-son"`, `"father-daughter"`, `"mother-son"`, and `"mother-daughter"` pairs. Render.
+Replace the code so that, with seed 1, it keeps the families in `GaltonFamilies` with at least one son and one daughter and picks one of each at random. Show the number of families, and the correlation and regression slope for father-son, father-daughter, mother-son, and mother-daughter pairs. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -374,7 +374,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: correlation-and-conditional-expectations-7
 #| echo: false
 learnr2::question(
-  "Extend Galton's analysis to all four parent-child combinations from Chapter Exercises 6 and 8. Replace the code in that chunk so that, with random seed 1, it restricts GaltonFamilies to families having at least one \"male\" and at least one \"female\" child, randomly selects one son and one daughter per family, and computes the family count n, sample correlation r, and linear slope r * sd_child / sd_parent for \"father-son\", \"father-daughter\", \"mother-son\", and \"mother-daughter\" pairs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it keeps the families in GaltonFamilies with at least one son and one daughter and picks one of each at random. Show the number of families, and the correlation and regression slope for father-son, father-daughter, mother-son, and mother-daughter pairs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -408,11 +408,11 @@ bind_rows(
 
 ###
 
-Across `150` families with both sons and daughters, father-child correlations (`0.444` for sons and `0.439` for daughters) exceed mother-child correlations (`0.256` and `0.296`), and all four slopes sit well below `1` (`0.309` to `0.473`), confirming regression toward the mean across both sexes.
+Fathers' heights correlate more strongly with their children's than mothers' do, at 0.444 for sons and 0.439 for daughters. All four slopes are well below 1, so regression toward the mean holds for sons and daughters alike.
 
 ### Exercise 8
 
-Visualize Anscombe's quartet (`anscombe`) to see why a correlation of `0.816` does not guarantee a linear relationship. Replace the code in that chunk so that it reshapes `anscombe` into tidy `group`, `x`, and `y` columns and plots `y` against `x` faceted by `group`, showing both the raw points and a straight ordinary-least-squares trend line without confidence bands. Render.
+Replace the code so that it plots `y` against `x` for each of the four `anscombe` groups in its own panel, with the points and a straight fitted line. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -420,7 +420,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: correlation-and-conditional-expectations-8
 #| echo: false
 learnr2::question(
-  "Visualize Anscombe's quartet (anscombe) to see why a correlation of 0.816 does not guarantee a linear relationship. Replace the code in that chunk so that it reshapes anscombe into tidy group, x, and y columns and plots y against x faceted by group, showing both the raw points and a straight ordinary-least-squares trend line without confidence bands. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that it plots y against x for each of the four anscombe groups in its own panel, with the points and a straight fitted line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -449,11 +449,11 @@ anscombe |>
 
 ###
 
-Only Panel `1` reflects a roughly bivariate normal cloud where $r = 0.816$ meaningfully describes linear scatter—Panels `2`, `3`, and `4` expose pure curvature, a single vertical outlier, and a single high-leverage x-value.
+Only the first panel looks like the oval cloud that a correlation of 0.816 suggests. The others show a curve, a single outlier, and one extreme x-value that drives the whole fit.
 
 ### Exercise 9
 
-Return to Galton's father-son data (`galton` with random seed `1983`) and plot stratified boxplots of `son` height across rounded 1-inch `father` height strata (`father_strata` treated as a categorical factor), overlaying individual points so sample sizes in each stratum remain visible. Render.
+Replace the code so that it rebuilds `galton` and plots boxplots of `son` height for each father height rounded to the nearest inch, with the individual points on top. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -461,7 +461,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: correlation-and-conditional-expectations-9
 #| echo: false
 learnr2::question(
-  "Return to Galton's father-son data (galton with random seed 1983) and plot stratified boxplots of son height across rounded 1-inch father height strata (father_strata treated as a categorical factor), overlaying individual points so sample sizes in each stratum remain visible. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that it rebuilds galton and plots boxplots of son height for each father height rounded to the nearest inch, with the individual points on top. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -488,11 +488,11 @@ GaltonFamilies |>
 
 ###
 
-Conditioning on rounded father height reveals two essential features at once: within-stratum son heights remain roughly symmetric with narrower spread than the unconditioned population, and the group centers rise steadily along an approximately straight path.
+Within each stratum the son heights are roughly symmetric, and the centers rise along a nearly straight path. Conditioning on father height narrows the spread of son heights.
 
 ### Exercise 10
 
-Overlay those 1-inch conditional averages directly on the raw father-son heights. Replace the code in that chunk so that it rebuilds `galton` with random seed `1983` and plots semi-transparent points of `son` versus `father` alongside larger highlighted points showing the conditional mean `son` height at each rounded 1-inch `father` value. Render.
+Replace the code so that it rebuilds `galton` and plots `son` against `father` as faint points, with the mean son height for each rounded father height shown as larger points. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -500,7 +500,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: correlation-and-conditional-expectations-10
 #| echo: false
 learnr2::question(
-  "Overlay those 1-inch conditional averages directly on the raw father-son heights. Replace the code in that chunk so that it rebuilds galton with random seed 1983 and plots semi-transparent points of son versus father alongside larger highlighted points showing the conditional mean son height at each rounded 1-inch father value. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that it rebuilds galton and plots son against father as faint points, with the mean son height for each rounded father height shown as larger points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -536,11 +536,11 @@ ggplot(galton, aes(x = father, y = son)) +
 
 ###
 
-In the central strata (`66` to `72` inches) where each bin holds `11` to `38` families, the red conditional averages line up tightly along a gentle upward slope, whereas extreme bins with `1` to `4` fathers bounce around due to small-sample noise.
+In the middle strata, 66 to 72 inches, the conditional averages line up along a gentle upward slope. In the extreme strata, with only a few fathers each, the averages bounce around.
 
 ### Exercise 11
 
-Polish the Galton father-son conditional-expectation plot for publication. Keep the `1983`-seeded `galton` scatterplot, add a dashed 45-degree line of equal height (`son = father`), add the ordinary-least-squares linear regression line (without confidence ribbon), overlay the 1-inch conditional means for strata with at least `5` families, apply a minimal theme, and add an informative title, subtitle citing $r = 0.43$ and regression toward the mean relative to the 1-to-1 line, axis labels in inches, and a source caption naming `HistData::GaltonFamilies`. Render.
+Improve the plot. Add a dashed line where son and father are equally tall, a fitted regression line, and the conditional means for strata with at least 5 families. Add a title, a subtitle with the main finding, axis labels in inches, and a caption, and use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -548,7 +548,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: correlation-and-conditional-expectations-11
 #| echo: false
 learnr2::question(
-  "Polish the Galton father-son conditional-expectation plot for publication. Keep the 1983-seeded galton scatterplot, add a dashed 45-degree line of equal height (son = father), add the ordinary-least-squares linear regression line (without confidence ribbon), overlay the 1-inch conditional means for strata with at least 5 families, apply a minimal theme, and add an informative title, subtitle citing r = 0.43 and regression toward the mean relative to the 1-to-1 line, axis labels in inches, and a source caption naming HistData::GaltonFamilies. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a dashed line where son and father are equally tall, a fitted regression line, and the conditional means for strata with at least 5 families. Add a title, a subtitle with the main finding, axis labels in inches, and a caption, and use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -595,11 +595,36 @@ ggplot(galton, aes(x = father, y = son)) +
 
 ###
 
-Comparing the blue regression line (`slope = 0.46`) against the dashed 45-degree line makes Galton's insight unmistakable: sons of `72`-inch fathers average `70.5` inches (below `72`), while sons of `66`-inch fathers average `67.6` inches (above `66`).
+The regression line, with slope 0.46, is flatter than the dashed line of equal height. Sons of 72-inch fathers average 70.5 inches, shorter than their fathers, while sons of 66-inch fathers are taller than theirs.
 
 ### Exercise 12
 
-Commit and push your `analysis.qmd` and rendered output with a descriptive commit message such as:
+Describe what this graphic shows.
+
+```{r}
+#| label: correlation-and-conditional-expectations-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic plots son height against father height for 179 families. The regression line rises more slowly than the dashed line of equal height, so sons of tall fathers are tall but not as tall as their fathers, and sons of short fathers are taller than theirs.
+
+###
+
+The slope of the regression line is the correlation times the ratio of the standard deviations, $r \cdot s_Y / s_X$. When the two standard deviations are similar, a correlation below 1 makes the line flatter than the line of equal height.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Complete correlation and conditional expectation analysis on Galton heights
@@ -608,10 +633,10 @@ Complete correlation and conditional expectation analysis on Galton heights
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: correlation-and-conditional-expectations-12
+#| label: correlation-and-conditional-expectations-13
 #| echo: false
 learnr2::question(
-  "Commit and push your analysis.qmd and rendered output with a descriptive commit message such as: Complete correlation and conditional expectation analysis on Galton heights In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Complete correlation and conditional expectation analysis on Galton heights In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -627,15 +652,15 @@ a4c81e2 Complete correlation and conditional expectation analysis on Galton heig
 
 ###
 
-Saving this milestone preserves your Galton heredity visualization in version history before you start a second working chunk for the regression line and the baseball sophomore-slump case study.
+Stratifying by father height works only where a stratum holds enough families. A regression line avoids that problem by using every family to estimate each conditional average.
 
 ## The Regression Line and the Regression Fallacy
 
-Under a bivariate normal distribution, the conditional expectation $\mathrm{E}[Y \mid X = x]$ is an exact linear function $\mu_Y + \rho \frac{x - \mu_X}{\sigma_X}\sigma_Y$ with conditional standard deviation $\sigma_Y \sqrt{1 - \rho^2}$. In this section you will verify why linear regression estimates conditional means more precisely than local stratification, distinguish the two regression lines $\mathrm{E}[Y \mid X]$ and $\mathrm{E}[X \mid Y]$, and debunk Major League Baseball's "sophomore slump" using **Lahman**.
+When two variables follow a bivariate normal distribution, the conditional expectation $\mathrm{E}[Y \mid X = x]$ is a straight line, the regression line. This section fits that line and uses it to explain baseball's "sophomore slump" with **Lahman**.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that rebuilds `galton` with random seed `1983` and computes both regression lines from sample summaries: slope `m_1` and intercept `b_1` for predicting `son` from `father` ($\mathrm{E}[Y \mid X = x]$), slope `m_2` and intercept `b_2` for predicting `father` from `son` ($\mathrm{E}[X \mid Y = y]$), the predicted son height `pred_son_72` for a `72`-inch father, and the predicted father height `pred_father_72` for a `72`-inch son. Render.
+Start a new chunk that rebuilds `galton` and computes two regression lines from the means, standard deviations, and correlation: one predicting `son` from `father`, and one predicting `father` from `son`. Show both slopes and intercepts, and each line's prediction for 72 inches. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -643,7 +668,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-regression-line-and-the-regression-fallacy-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that rebuilds galton with random seed 1983 and computes both regression lines from sample summaries: slope m_1 and intercept b_1 for predicting son from father (E[Y | X = x]), slope m_2 and intercept b_2 for predicting father from son (E[X | Y = y]), the predicted son height pred_son_72 for a 72-inch father, and the predicted father height pred_father_72 for a 72-inch son. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that rebuilds galton and computes two regression lines from the means, standard deviations, and correlation: one predicting son from father, and one predicting father from son. Show both slopes and intercepts, and each line's prediction for 72 inches. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -674,11 +699,11 @@ galton |>
 
 ###
 
-Predicting `son` from `father` uses $\mathrm{E}[Y \mid X = x] = 37.5 + 0.459x$ (`70.5` inches at `x = 72`), whereas predicting `father` from `son` is *not* the algebraic inverse—it uses $\mathrm{E}[X \mid Y = y] = 41.2 + 0.403y$, predicting a `70.2`-inch father for a `72`-inch son because conditional expectations regress in whichever direction you predict.
+The line for sons predicts 70.5 inches for a 72-inch father, and the line for fathers predicts 70.2 inches for a 72-inch son. The second line is not the first one solved for $x$, because each prediction regresses toward the mean.
 
 ### Exercise 2
 
-Quantify how much variability father's height explains in son's height under the bivariate normal formula $\mathrm{SD}[Y \mid X = x] = \sigma_Y \sqrt{1 - \rho^2}$. Replace the code in that chunk so that it rebuilds `galton` with random seed `1983`, computes linear regression residuals `son - fitted_son`, and reports marginal `sd_son`, theoretical conditional SD `cond_sd_theory`, empirical residual SD `resid_sd`, proportion of variance explained `r_squared` ($\rho^2$), and percentage reduction in standard deviation `pct_sd_reduced`. Render.
+Replace the code so that it rebuilds `galton` and compares the standard deviation of `son` with that of the residuals from the regression on `father`. Also show the theoretical conditional standard deviation, the squared correlation, and the percentage by which the standard deviation shrinks. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -686,7 +711,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-regression-line-and-the-regression-fallacy-2
 #| echo: false
 learnr2::question(
-  "Quantify how much variability father's height explains in son's height under the bivariate normal formula SD[Y | X = x] = sigma_Y * sqrt of (1 - rho^2). Replace the code in that chunk so that it rebuilds galton with random seed 1983, computes linear regression residuals son - fitted_son, and reports marginal sd_son, theoretical conditional SD cond_sd_theory, empirical residual SD resid_sd, proportion of variance explained r_squared (rho^2), and percentage reduction in standard deviation pct_sd_reduced. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it rebuilds galton and compares the standard deviation of son with that of the residuals from the regression on father. Also show the theoretical conditional standard deviation, the squared correlation, and the percentage by which the standard deviation shrinks. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -719,11 +744,11 @@ galton |>
 
 ###
 
-Father's height explains $r^2 = 0.185$ (`18.5%`) of the *variance* in son's height, which shrinks the *standard deviation* by only `9.73%`—from `2.72` inches unconditioned down to `2.45` inches conditional on father's height.
+Father's height explains 18.5% of the *variance* in son's height, but shrinks the *standard deviation* by only 9.73%. The conditional standard deviation is $\sigma_Y \sqrt{1 - \rho^2}$, and a square root shrinks slowly.
 
 ### Exercise 3
 
-Reproduce the chapter's Monte Carlo experiment comparing the precision of 1-inch stratification against linear regression when predicting for a `72`-inch father from samples of `50` families. Replace the code in that chunk so that it rebuilds `galton` with random seed `1983`, then sets random seed `1` and runs `1,000` resamples of size `50` with replacement, recording in each resample both the mean `son` height among fathers rounding to `72` inches (`NA` if that stratum is empty) and the regression prediction at `72` inches, and summarizes `mean_est`, standard error `se_est`, and `missing_runs` for both methods. Render.
+Replace the code so that it rebuilds `galton` and, with seed 1, draws 1,000 samples of 50 families with replacement. In each, estimate the son height of a 72-inch father from the 72-inch stratum and from the regression line, and compare the two methods. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -731,7 +756,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-regression-line-and-the-regression-fallacy-3
 #| echo: false
 learnr2::question(
-  "Reproduce the chapter's Monte Carlo experiment comparing the precision of 1-inch stratification against linear regression when predicting for a 72-inch father from samples of 50 families. Replace the code in that chunk so that it rebuilds galton with random seed 1983, then sets random seed 1 and runs 1,000 resamples of size 50 with replacement, recording in each resample both the mean son height among fathers rounding to 72 inches (NA if that stratum is empty) and the regression prediction at 72 inches, and summarizes mean_est, standard error se_est, and missing_runs for both methods. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it rebuilds galton and, with seed 1, draws 1,000 samples of 50 families with replacement. In each, estimate the son height of a 72-inch father from the 72-inch stratum and from the regression line, and compare the two methods. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -768,11 +793,11 @@ tibble(
 
 ###
 
-Both estimators are unbiased around `70.5` inches, yet borrowing strength across all `50` observations cuts the standard error more than in half—from `1.12` inches (plus `12` empty-stratum failures) down to `0.514` inches with zero missing runs.
+Both methods center on 70.5 inches, but the regression line has less than half the standard error, 0.514 against 1.12. The line uses all 50 families, while the stratum uses only a few and is sometimes empty.
 
 ### Exercise 4
 
-Check whether the bivariate normal assumption is justified for `galton` (`1983` seed) by testing whether `son` heights remain approximately normal within each standardized father-height stratum. Replace the code in that chunk so that it computes rounded z-scores `z` of `father` height, filters to `z` values in `-2` through `2`, and plots normal Q-Q plots of `son` height with reference Q-Q lines faceted by `z`. Render.
+Replace the code so that it rebuilds `galton`, rounds each father's height in standard units, and draws a normal Q-Q plot of `son` height for each value from -2 to 2, in its own panel. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -780,7 +805,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: the-regression-line-and-the-regression-fallacy-4
 #| echo: false
 learnr2::question(
-  "Check whether the bivariate normal assumption is justified for galton (1983 seed) by testing whether son heights remain approximately normal within each standardized father-height stratum. Replace the code in that chunk so that it computes rounded z-scores z of father height, filters to z values in -2 through 2, and plots normal Q-Q plots of son height with reference Q-Q lines faceted by z. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that it rebuilds galton, rounds each father's height in standard units, and draws a normal Q-Q plot of son height for each value from -2 to 2, in its own panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -809,11 +834,11 @@ GaltonFamilies |>
 
 ###
 
-Within every standardized father-height slice from `z = -2` to `z = 2`, the empirical quantiles track the straight normal reference line closely, validating Galton's bivariate normal model for human heights.
+In every panel the points follow the straight reference line closely. Son heights are roughly normal within each father stratum, which supports the bivariate normal model.
 
 ### Exercise 5
 
-Plot both regression lines on the `(father, son)` plane to see geometrically why $\mathrm{E}[Y \mid X = x]$ and $\mathrm{E}[X \mid Y = y]$ differ. Replace the code in that chunk so that it rebuilds `galton` with random seed `1983`, computes `(b_1, m_1)` for `son` on `father` and `(b_2, m_2)` for `father` on `son`, and plots `son` versus `father` points with the blue line `son = b_1 + m_1 * father` and the red rearranged line `son = -b_2 / m_2 + (1 / m_2) * father`. Render.
+Replace the code so that it rebuilds `galton` and plots `son` against `father` with both regression lines on the same axes: the one predicting `son` from `father`, and the one predicting `father` from `son`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -821,7 +846,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: the-regression-line-and-the-regression-fallacy-5
 #| echo: false
 learnr2::question(
-  "Plot both regression lines on the (father, son) plane to see geometrically why E[Y | X = x] and E[X | Y = y] differ. Replace the code in that chunk so that it rebuilds galton with random seed 1983, computes (b_1, m_1) for son on father and (b_2, m_2) for father on son, and plots son versus father points with the blue line son = b_1 + m_1 * father and the red rearranged line son = -b_2 / m_2 + (1 / m_2) * father. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that it rebuilds galton and plots son against father with both regression lines on the same axes: the one predicting son from father, and the one predicting father from son. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -855,11 +880,11 @@ ggplot(galton, aes(x = father, y = son)) +
 
 ###
 
-Both lines cross at the bivariate center `(69.1, 69.2)`, yet the blue line has slope `0.459` (averaging vertically within vertical slices of `father`) while the red line has slope `1 / 0.403 = 2.48` on these axes (averaging horizontally within horizontal slices of `son`).
+Both lines pass through the point of averages, (69.1, 69.2). The first averages sons within slices of father height, and the second averages fathers within slices of son height, so it is much steeper on these axes.
 
 ### Exercise 6
 
-Now examine the *regression fallacy* through Major League Baseball's Rookie of the Year ("sophomore slump") story in **Lahman**. Replace the code in that chunk so that it identifies each player's primary position `POS` (most games `G` summed in `Fielding`), joins `People` (`nameFirst`, `nameLast`), filters `AwardsPlayers` to `"Rookie of the Year"` winners whose primary `POS` is not `"P"`, sums `H` and `AB` per `playerID` and `yearID` in `Batting` for each winner's `rookie_year` and `rookie_year + 1` (requiring `AB > 0` in both seasons), reshapes `AVG = H / AB` into `rookie` and `sophomore` columns with `change = sophomore - rookie`, and prints the top `5` rookie batting averages. Render.
+Replace the code so that it finds the Rookie of the Year winners in **Lahman** who were not pitchers, and shows their batting averages in their rookie and second seasons, and the change. Show the five with the highest rookie averages. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -867,7 +892,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-regression-line-and-the-regression-fallacy-6
 #| echo: false
 learnr2::question(
-  "Now examine the regression fallacy through Major League Baseball's Rookie of the Year (\"sophomore slump\") story in Lahman. Replace the code in that chunk so that it identifies each player's primary position POS (most games G summed in Fielding), joins People (nameFirst, nameLast), filters AwardsPlayers to \"Rookie of the Year\" winners whose primary POS is not \"P\", sums H and AB per playerID and yearID in Batting for each winner's rookie_year and rookie_year + 1 (requiring AB > 0 in both seasons), reshapes AVG = H / AB into rookie and sophomore columns with change = sophomore - rookie, and prints the top 5 rookie batting averages. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it finds the Rookie of the Year winners in Lahman who were not pitchers, and shows their batting averages in their rookie and second seasons, and the change. Show the five with the highest rookie averages. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -908,11 +933,11 @@ AwardsPlayers |>
 
 ###
 
-Every single one of the five highest-batting Rookie of the Year winners—Willie McCovey (`.354` to `.238`), Ichiro Suzuki (`.350` to `.321`), Al Bumbry (`.337` to `.233`), Fred Lynn (`.331` to `.314`), and Albert Pujols (`.329` to `.314`)—posted a lower batting average as a sophomore.
+All five of the best-hitting rookies, including Willie McCovey and Ichiro Suzuki, hit worse as sophomores. McCovey fell from .354 to .238.
 
 ### Exercise 7
 
-Test whether that drop requires rookie jitters by examining *all* seasoned and young non-pitchers who batted at least `130` times in both `2013` and `2014`. Replace the code in that chunk so that it sums `H` and `AB` per `playerID` and `yearID` in `Batting` for `2013` and `2014`, keeps player-seasons with `AB >= 130`, reshapes `AVG = H / AB` into `avg_2013` and `avg_2014` for players active in both years, joins `player_info` to keep non-pitchers (`POS != "P"`), and displays the top `5` hitters of `2013`. Render.
+Replace the code so that it saves, as `two_years`, the non-pitchers with at least 130 at-bats in both 2013 and 2014, with their batting average in each year. Show the five best hitters of 2013. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -920,7 +945,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-regression-line-and-the-regression-fallacy-7
 #| echo: false
 learnr2::question(
-  "Test whether that drop requires rookie jitters by examining all seasoned and young non-pitchers who batted at least 130 times in both 2013 and 2014. Replace the code in that chunk so that it sums H and AB per playerID and yearID in Batting for 2013 and 2014, keeps player-seasons with AB >= 130, reshapes AVG = H / AB into avg_2013 and avg_2014 for players active in both years, joins player_info to keep non-pitchers (POS != \"P\"), and displays the top 5 hitters of 2013. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it saves, as two_years, the non-pitchers with at least 130 at-bats in both 2013 and 2014, with their batting average in each year. Show the five best hitters of 2013. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -957,11 +982,11 @@ two_years |>
 
 ###
 
-Four of the five top `2013` hitters—including veterans Miguel Cabrera (`.348` to `.313`), Hanley Ramirez (`.345` to `.283`), and Joe Mauer (`.324` to `.277`)—saw their averages drop in `2014`, even though none of them were rookies.
+Four of the five best hitters of 2013 hit worse in 2014, including veterans such as Miguel Cabrera, who fell from .348 to .313. None of them were rookies, so the drop is not about rookie jitters.
 
 ### Exercise 8
 
-Check the opposite tail of `two_years` to see what happened in `2014` to the five *lowest* batting averages of `2013`. Update that chunk so that it orders `two_years` from lowest `avg_2013` to highest and displays `nameFirst`, `nameLast`, `avg_2013`, and `avg_2014` for the bottom `5` players. Render.
+Change the code to show the five worst hitters of 2013 instead. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -969,7 +994,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-regression-line-and-the-regression-fallacy-8
 #| echo: false
 learnr2::question(
-  "Check the opposite tail of two_years to see what happened in 2014 to the five lowest batting averages of 2013. Update that chunk so that it orders two_years from lowest avg_2013 to highest and displays nameFirst, nameLast, avg_2013, and avg_2014 for the bottom 5 players. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to show the five worst hitters of 2013 instead. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1004,19 +1029,44 @@ Batting |>
 
 ###
 
-Four of the five worst `2013` hitters rebounded sharply in `2014`—Danny Espinosa rose from `.158` to `.219` and Adam Rosales jumped from `.190` to `.262`—exposing the "sophomore slump" as pure symmetric regression toward the mean rather than a psychological jinx.
+Four of the five worst hitters of 2013 improved in 2014, such as Danny Espinosa, who rose from .158 to .219. Regression toward the mean pulls both tails toward the average.
 
 ### Exercise 9
 
-Compute the exact bivariate regression parameters governing `two_years`. Update that chunk so that it summarizes the player count `n`, `mean_2013`, `mean_2014`, the year-to-year correlation `r`, the regression `slope` and `intercept` for predicting `avg_2014` from `avg_2013`, and the predicted `2014` batting averages `pred_330` and `pred_200` for hitters who batted `.330` and `.200` in `2013`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what explains the sophomore slump?
 
 ```{r}
 #| label: the-regression-line-and-the-regression-fallacy-9
 #| echo: false
 learnr2::question(
-  "Compute the exact bivariate regression parameters governing two_years. Update that chunk so that it summarizes the player count n, mean_2013, mean_2014, the year-to-year correlation r, the regression slope and intercept for predicting avg_2014 from avg_2013, and the predicted 2014 batting averages pred_330 and pred_200 for hitters who batted .330 and .200 in 2013. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what explains the sophomore slump?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Regression toward the mean. The best hitters of one season tend to hit worse the next, and the worst tend to improve, even when none of them are rookies.
+
+###
+
+A season's batting average mixes skill with luck. Luck does not carry over from one season to the next, so extreme averages tend to move toward the mean.
+
+### Exercise 10
+
+Replace the code with a summary of `two_years`: the number of players, the mean batting average in each year, their correlation, the regression line predicting 2014 from 2013, and its predictions for 2013 averages of .330 and .200. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-regression-line-and-the-regression-fallacy-10
+#| echo: false
+learnr2::question(
+  "Replace the code with a summary of two_years: the number of players, the mean batting average in each year, their correlation, the regression line predicting 2014 from 2013, and its predictions for 2013 averages of .330 and .200. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1025,7 +1075,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: the-regression-line-and-the-regression-fallacy-9-answer
+#| label: the-regression-line-and-the-regression-fallacy-10-answer
 #| echo: true
 player_info <- Fielding |>
   summarize(G = sum(G, na.rm = TRUE), .by = c(playerID, POS)) |>
@@ -1058,19 +1108,19 @@ Batting |>
 
 ###
 
-Across `312` qualified non-pitchers, year-to-year batting averages correlate at $r = 0.460$ (`slope = 0.483`), so a `.330` hitter in `2013` is expected to regress downward to `.288` in `2014` while a `.200` hitter is expected to regress upward to `.226`.
+The correlation between seasons is 0.460, so the regression line pulls predictions toward the average. A .330 hitter in 2013 is predicted to hit .288 in 2014.
 
-### Exercise 10
+### Exercise 11
 
-Plot an exploratory scatterplot of `avg_2014` against `avg_2013` for all `312` non-pitchers in `two_years` to check whether the cloud follows an oval bivariate normal shape. Render.
+Replace the code with a scatterplot of the 2014 batting average against the 2013 average for the players in `two_years`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: the-regression-line-and-the-regression-fallacy-10
+#| label: the-regression-line-and-the-regression-fallacy-11
 #| echo: false
 learnr2::question(
-  "Plot an exploratory scatterplot of avg_2014 against avg_2013 for all 312 non-pitchers in two_years to check whether the cloud follows an oval bivariate normal shape. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatterplot of the 2014 batting average against the 2013 average for the players in two_years. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1081,7 +1131,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: the-regression-line-and-the-regression-fallacy-10-answer
+#| label: the-regression-line-and-the-regression-fallacy-11-answer
 #| echo: true
 #| fig-alt: "Scatterplot of 2014 batting average versus 2013 batting average for 312 MLB non-pitchers with at least 130 at-bats in both seasons. Points form a clean, positively tilted elliptical cloud centered near (.261, .255) spanning roughly .160 to .350 on both axes without extreme curvature or isolated leverage outliers."
 player_info <- Fielding |>
@@ -1107,19 +1157,19 @@ Batting |>
 
 ###
 
-The `312` player seasons form a textbook elliptical bivariate normal cloud centered at `(.261, .255)`, confirming that $r = 0.460$ and the linear regression equation accurately summarize expected next-season performance.
+The 312 players form an oval cloud centered near .261 in 2013 and .255 in 2014. An oval cloud like this is what a bivariate normal distribution looks like.
 
-### Exercise 11
+### Exercise 12
 
-Polish the `2013` versus `2014` MLB batting-average scatterplot to illustrate the regression fallacy clearly. Add a dashed 45-degree line (`avg_2014 = avg_2013`) showing zero change, add the fitted linear regression line (with confidence ribbon), format both axes to three decimal places, use a minimal theme, and include a clear title, a subtitle contrasting the `0.483` regression slope ($r = 0.46$) with the 1-to-1 line to explain why `2013` standouts decline on average while struggling hitters improve, axis labels, and a source caption naming `Lahman::Batting`. Render.
+Improve the plot. Add a dashed line of no change and the fitted regression line, and show both axes to three decimal places. Add a title, a subtitle with the main finding, axis labels, and a caption, and use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: the-regression-line-and-the-regression-fallacy-11
+#| label: the-regression-line-and-the-regression-fallacy-12
 #| echo: false
 learnr2::question(
-  "Polish the 2013 versus 2014 MLB batting-average scatterplot to illustrate the regression fallacy clearly. Add a dashed 45-degree line (avg_2014 = avg_2013) showing zero change, add the fitted linear regression line (with confidence ribbon), format both axes to three decimal places, use a minimal theme, and include a clear title, a subtitle contrasting the 0.483 regression slope (r = 0.46) with the 1-to-1 line to explain why 2013 standouts decline on average while struggling hitters improve, axis labels, and a source caption naming Lahman::Batting. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a dashed line of no change and the fitted regression line, and show both axes to three decimal places. Add a title, a subtitle with the main finding, axis labels, and a caption, and use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1130,7 +1180,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: the-regression-line-and-the-regression-fallacy-11-answer
+#| label: the-regression-line-and-the-regression-fallacy-12-answer
 #| echo: true
 #| fig-alt: "Polished scatterplot of 2014 versus 2013 MLB batting averages for 312 non-pitchers (AB >= 130), comparing a dashed 45-degree no-change line with a shallower blue linear regression line (slope 0.483, r = 0.460). Above .261 the regression line sits well below the 45-degree line so top 2013 hitters decline on average in 2014, whereas below .261 the regression line sits above the 45-degree line so low-average hitters rebound."
 player_info <- Fielding |>
@@ -1168,11 +1218,36 @@ Batting |>
 
 ###
 
-Because Rookie of the Year winners are selected from the extreme right tail of first-year performance—where random good luck combines with high skill—the wedge between the `0.483`-slope regression line and the dashed 1-to-1 line guarantees that their second-year averages fall toward `.255` without any jinx.
+Rookie of the Year winners come from the top of the first-season distribution, where good luck adds to skill. Their second-season averages are expected to fall toward the mean of .255, without any jinx.
 
-### Exercise 12
+### Exercise 13
 
-Commit and push your completed `analysis.qmd` and rendered files with a commit message such as:
+Describe what this graphic shows.
+
+```{r}
+#| label: the-regression-line-and-the-regression-fallacy-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic plots 2014 batting averages against 2013 averages for 312 players. The regression line, with slope 0.483, is flatter than the dashed line of no change, so the best 2013 hitters tend to do worse in 2014 and the worst tend to do better.
+
+###
+
+The *regression fallacy* is to explain regression toward the mean as a real effect, such as a slump or a jinx. Any two measurements that are not perfectly correlated show the pattern.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Add bivariate normal regression lines and MLB regression fallacy analysis
@@ -1181,10 +1256,10 @@ Add bivariate normal regression lines and MLB regression fallacy analysis
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: the-regression-line-and-the-regression-fallacy-12
+#| label: the-regression-line-and-the-regression-fallacy-14
 #| echo: false
 learnr2::question(
-  "Commit and push your completed analysis.qmd and rendered files with a commit message such as: Add bivariate normal regression lines and MLB regression fallacy analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Add bivariate normal regression lines and MLB regression fallacy analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1200,13 +1275,13 @@ a4c81e2 Complete correlation and conditional expectation analysis on Galton heig
 
 ###
 
-Your repository now documents the full arc from Galton's hereditary stature measurements to modern baseball analytics, backed by reproducible simulation and publication-ready graphics.
+Regression toward the mean appears in heights across generations and in batting averages across seasons. Whenever two measurements are imperfectly correlated, extreme values on one tend to be less extreme on the other.
 
 ## Summary
 
-This tutorial covered [Chapter 15: Introduction to Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how correlation summarizes standardized co-movement, why linear regression estimates conditional expectations with far lower variance than narrow stratification under bivariate normality, why predicting $X$ from $Y$ requires a distinct regression line from predicting $Y$ from $X$, and how imperfect year-to-year correlation produces the sophomore slump illusion.
+This tutorial covered [Chapter 15: Introduction to Regression](https://rafalab.dfci.harvard.edu/dsbook-part-2/linear-models/regression.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You measured correlations, estimated conditional averages and regression lines in Galton's heights, and showed that baseball's sophomore slump is regression toward the mean.
 
-To read the historical origin of regression toward the mean firsthand, consult Francis Galton's 1886 paper "[Regression Towards Mediocrity in Hereditary Stature](https://doi.org/10.2307/2841583)" in *The Journal of the Anthropological Institute of Great Britain and Ireland*. For a lucid account of how regression fallacies arise in clinical trials, policy evaluations, and sports, see Stephen M. Stigler's "[Regression Towards the Mean, Historically Considered](https://doi.org/10.1177/096228029700600202)" in *Statistical Methods in Medical Research*.
+For the history of the idea, see Francis Galton's 1886 paper "[Regression Towards Mediocrity in Hereditary Stature](https://doi.org/10.2307/2841583)" and Stephen M. Stigler's "[Regression Towards the Mean, Historically Considered](https://doi.org/10.1177/096228029700600202)."
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1232,7 +1307,7 @@ Your answer should look like `https://github.com/your-github-username/regression
 
 ###
 
-Keeping `analysis.qmd` under version control lets readers inspect the exact random seeds, strata definitions, and regression formulas behind every figure in your report.
+Your committed file records the seeds, strata, and regression formulas behind every figure, so a reader can check each one.
 
 ### Exercise 2
 
@@ -1260,7 +1335,7 @@ Your answer should look like `https://your-github-username.github.io/regression/
 
 ###
 
-In the next chapter, you will generalize simple bivariate normal regression to the full linear model framework $Y = \beta_0 + \beta_1 x_1 + \dots + \beta_p x_p + \varepsilon$ estimated by ordinary least squares.
+The regression line here predicts one variable from one other. The same idea extends to many predictors, $Y = \beta_0 + \beta_1 x_1 + \dots + \beta_p x_p + \varepsilon$, which is the linear model.
 
 ## Your Answers
 

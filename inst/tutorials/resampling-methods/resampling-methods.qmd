@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 29: Resampling and Model Assessment](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/resampling-methods.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn how neighborhood size controls the trade-off between overfitting and oversmoothing in k-nearest neighbors, how K-fold cross-validation and bootstrap resampling stabilize tuning-parameter selection without using the test set twice, and why performing feature selection before splitting data creates severe optimistic bias.
+This tutorial covers [Chapter 29: Resampling and Model Assessment](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/resampling-methods.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You will learn to tune k-nearest neighbors without overfitting, to estimate prediction error with cross-validation and the bootstrap, and to avoid data leakage. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -70,7 +70,7 @@ analysis_files
 
 ###
 
-Every machine learning algorithm aims to generalize to independent future data rather than memorize the sample at hand. Carving out a dedicated test set at the very start—and refusing to touch it while tuning models or selecting predictors—is the foundation of honest model assessment.
+A machine learning model must work on new data, not just on the sample used to build it. So we set aside a test set at the start and never use it to tune the model.
 
 ### Exercise 2
 
@@ -101,15 +101,15 @@ library(matrixStats)
 
 ###
 
-**dslabs** supplies the two-predictor handwritten digits benchmark `mnist_27` (`"2"` versus `"7"`) and the multi-class `tissue_gene_expression` dataset, while **caret** provides k-nearest neighbors classifiers, K-fold cross-validation, and bootstrap resampling.
+**dslabs** supplies `mnist_27`, digits 2 and 7 described by two predictors, and `tissue_gene_expression`, gene expression for seven tissue types. **caret** fits k-nearest neighbors and runs cross-validation and the bootstrap.
 
 ## Overfitting, Oversmoothing, and Tuning k-Nearest Neighbors
 
-For binary classification with two features, k-nearest neighbors estimates the conditional probability $p(\mathbf{x}) = \Pr(Y = 1 \mid X_1 = x_1, X_2 = x_2)$ by averaging outcomes across the $k$ training points closest to $\mathbf{x}$. Using `mnist_27`, this section traces how small $k$ overfits training noise, huge $k$ oversmooths nonlinear structure, and naive tuning on a single test set suffers from random jaggedness and double-dipping.
+k-nearest neighbors estimates the probability of a 7 at a point by averaging the outcomes of the $k$ closest training points. This section shows how a small $k$ overfits, a large $k$ oversmooths, and tuning on the test set misleads.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that combines `mnist_27$train` and `mnist_27$test` with a `split` label (`"train"` versus `"test"`), fits a baseline logistic regression of `y == "7"` on `x_1` and `x_2` using `mnist_27$train` only, predicts `"7"` whenever the fitted probability exceeds `0.5`, and summarizes sample size `n`, count of sevens `n_seven`, proportion of sevens `prop_seven`, and baseline `glm_accuracy` for each split. Render.
+Add a chunk that fits a logistic regression of whether a digit is a 7 on `x_1` and `x_2`, using `mnist_27$train`, and predicts 7 when the probability exceeds 0.5. For the training and test sets, show the size, the number and proportion of 7s, and the accuracy. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that combines mnist_27$train and mnist_27$test with a split label (\"train\" versus \"test\"), fits a baseline logistic regression of y == \"7\" on x_1 and x_2 using mnist_27$train only, predicts \"7\" whenever the fitted probability exceeds 0.5, and summarizes sample size n, count of sevens n_seven, proportion of sevens prop_seven, and baseline glm_accuracy for each split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that fits a logistic regression of whether a digit is a 7 on x_1 and x_2, using mnist_27$train, and predicts 7 when the probability exceeds 0.5. For the training and test sets, show the size, the number and proportion of 7s, and the accuracy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -149,11 +149,11 @@ bind_rows(
 
 ###
 
-Both splits in `mnist_27` are balanced between `"2"` and `"7"` (`49.9%` sevens among `800` training digits and `52.0%` among `200` test digits), so overall accuracy is a fair performance metric. Logistic regression imposes a straight linear decision boundary in the $(x_1, x_2)$ plane and reaches only `0.785` training accuracy and `0.775` test accuracy.
+Both sets are about half 7s, so accuracy is a fair measure here. Logistic regression draws a straight boundary between 2s and 7s and reaches 0.775 accuracy on the test set.
 
 ### Exercise 2
 
-Fit a k-nearest neighbors model on `mnist_27$train` with default neighborhood size `k = 5` and random seed `1` to break any distance ties deterministically. Replace the code in that chunk so that it predicts class labels on both `mnist_27$train` and `mnist_27$test` and reports `train_acc`, `test_acc`, and `optimism_gap` (`train_acc - test_acc`). Render.
+Replace the code so that, with seed 1, it fits k-nearest neighbors with k = 5 on the training set. Show its accuracy on the training and test sets, and the gap between them. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -161,7 +161,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-2
 #| echo: false
 learnr2::question(
-  "Fit a k-nearest neighbors model on mnist_27$train with default neighborhood size k = 5 and random seed 1 to break any distance ties deterministically. Replace the code in that chunk so that it predicts class labels on both mnist_27$train and mnist_27$test and reports train_acc, test_acc, and optimism_gap (train_acc - test_acc). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it fits k-nearest neighbors with k = 5 on the training set. Show its accuracy on the training and test sets, and the gap between them. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -184,11 +184,11 @@ tibble(
 
 ###
 
-Even at its default `k = 5`, k-nearest neighbors adapts to the curved conditional probability boundary and lifts test accuracy from `0.775` (logistic regression) to `0.815`. Yet training accuracy sits noticeably higher (`0.858` to `0.859`), leaving a roughly `4.3`-percentage-point optimism gap caused by local *overfitting* to isolated training points.
+k-nearest neighbors follows the curved boundary and lifts test accuracy from 0.775 to 0.815. Training accuracy is higher, about 0.858, and that gap is a sign of *overfitting*.
 
 ### Exercise 3
 
-Examine extreme overfitting at `k = 1`, where each point is predicted by its single closest training observation. Replace the code in that chunk so that, with random seed `1`, it fits a 1-nearest neighbor classifier on `mnist_27$train` and builds a two-row summary (`"train"` and `"test"`) reporting `accuracy`, `sensitivity`, and `specificity` from the confusion matrices. Render.
+Replace the code so that, with seed 1, it fits k-nearest neighbors with k = 1. Show its accuracy, sensitivity, and specificity on the training set and on the test set. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -196,7 +196,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-3
 #| echo: false
 learnr2::question(
-  "Examine extreme overfitting at k = 1, where each point is predicted by its single closest training observation. Replace the code in that chunk so that, with random seed 1, it fits a 1-nearest neighbor classifier on mnist_27$train and builds a two-row summary (\"train\" and \"test\") reporting accuracy, sensitivity, and specificity from the confusion matrices. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it fits k-nearest neighbors with k = 1. Show its accuracy, sensitivity, and specificity on the training set and on the test set. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -222,11 +222,11 @@ tibble(
 
 ###
 
-At `k = 1`, every unique `(x_1, x_2)` point in `mnist_27$train` serves as its own nearest neighbor, producing near-perfect `0.996` training accuracy (`0.998` sensitivity and `0.995` specificity, differing from `1.000` only where duplicate feature pairs carry conflicting labels). On `mnist_27$test`, those tiny single-point decision islands fail on new digits and drop accuracy down to `0.810` (`0.781` sensitivity, `0.837` specificity).
+With k = 1, each training point is its own nearest neighbor, so training accuracy is a nearly perfect 0.996. On new digits, accuracy falls to 0.810.
 
 ### Exercise 4
 
-Now test the opposite extreme—*oversmoothing*—by fitting a k-nearest neighbors classifier with `k = 401` (averaging over more than half of the `800` training observations for every prediction). Replace the code in that chunk so that, with random seed `1`, it compares `"kNN (k = 1)"`, `"kNN (k = 5)"`, `"kNN (k = 401)"`, and `"Logistic regression"` across `train_acc`, `test_acc`, and `gap` (`train_acc - test_acc`). Render.
+Replace the code so that, with seed 1, it compares k-nearest neighbors with k of 1, 5, and 401 and logistic regression on training accuracy, test accuracy, and the gap between them. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -234,7 +234,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-4
 #| echo: false
 learnr2::question(
-  "Now test the opposite extreme—oversmoothing—by fitting a k-nearest neighbors classifier with k = 401 (averaging over more than half of the 800 training observations for every prediction). Replace the code in that chunk so that, with random seed 1, it compares \"kNN (k = 1)\", \"kNN (k = 5)\", \"kNN (k = 401)\", and \"Logistic regression\" across train_acc, test_acc, and gap (train_acc - test_acc). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it compares k-nearest neighbors with k of 1, 5, and 401 and logistic regression on training accuracy, test accuracy, and the gap between them. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -271,11 +271,11 @@ tibble(
 
 ###
 
-Expanding the neighborhood to `k = 401` shrinks the train-test gap from `0.186` down to `0.0262`, but it flattens away real curvature and drags test accuracy down to `0.760`—worse than linear logistic regression (`0.775`). Good tuning balances variance at tiny `k` against bias from oversmoothing at huge `k`.
+With k = 401, each prediction averages more than half of the training data. The gap nearly vanishes, but test accuracy falls to 0.760, below logistic regression, which is *oversmoothing*.
 
 ### Exercise 5
 
-Because `mnist_27` comes from a known simulation benchmark, its `true_p` table stores the exact conditional probability `p` across a grid of `x_1` and `x_2` predictor values. Replace the code in that chunk so that, with random seed `1`, it fits k-nearest neighbors on `mnist_27$train` for `k` equal to `1`, `5`, `41`, and `401`, predicts the probability of `"7"` across `mnist_27$true_p`, and computes `rmse_true_p` (root mean squared error against true `p`), `cor_true_p` (correlation with true `p`), and `decision_match` (share of grid points where predicted probability above `0.5` agrees with true `p` above `0.5`). Render.
+`mnist_27$true_p` holds the true probability of a 7 across a grid of `x_1` and `x_2` values. Replace the code so that, with seed 1, it fits k-nearest neighbors for k of 1, 5, 41, and 401 and compares each one's predicted probabilities on that grid with the truth. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -283,7 +283,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-5
 #| echo: false
 learnr2::question(
-  "Because mnist_27 comes from a known simulation benchmark, mnist_27$true_p stores the exact conditional probability p across a grid of predictor values. Replace the code in that chunk so that, with random seed 1, it fits k-nearest neighbors on mnist_27$train for k equal to 1, 5, 41, and 401, predicts the probability of \"7\" across mnist_27$true_p, and computes rmse_true_p (root mean squared error against true p), cor_true_p (correlation with true p), and decision_match (share of grid points where predicted probability > 0.5 agrees with true p > 0.5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "mnist_27$true_p holds the true probability of a 7 across a grid of x_1 and x_2 values. Replace the code so that, with seed 1, it fits k-nearest neighbors for k of 1, 5, 41, and 401 and compares each one's predicted probabilities on that grid with the truth. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -309,11 +309,11 @@ tibble(k = c(1, 5, 41, 401)) |>
 
 ###
 
-Against the oracle probability surface `mnist_27$true_p`, both extremes miss badly (`rmse_true_p = 0.277` at `k = 1` from noisy `0`/`1` jumps and `0.285` at `k = 401` from severe shrinkage toward `0.5`). Moderate neighborhoods (`k = 5` and `k = 41`) cut the surface RMSE more than in half (`0.133` and `0.109`) and raise correlation with the true surface to `0.923` and `0.950`.
+Both extremes miss the true probabilities, with an RMSE of 0.277 at k = 1 and 0.285 at k = 401. A moderate k of 41 cuts the RMSE to 0.109.
 
 ### Exercise 6
 
-In practice we never observe `true_p`, so Section 29.5 frames tuning via the apparent mean squared error $\widehat{\text{MSE}}(\lambda) = \frac{1}{N}\sum_{i=1}^N \{\hat{y}_i(\lambda) - y_i\}^2$. Replace the code in that chunk so that, with random seed `1`, it computes `train_mse` and `test_mse` between the predicted probability of `"7"` and the `0`/`1` indicator `y == "7"` across `k` equal to `1`, `5`, `21`, `41`, `101`, `251`, and `401`. Render.
+In practice the true probabilities are unknown. Replace the code so that, with seed 1, it computes the mean squared error of the predicted probability of a 7, on the training and test sets, for k of 1, 5, 21, 41, 101, 251, and 401. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -321,7 +321,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-6
 #| echo: false
 learnr2::question(
-  "In practice we never observe true_p, so Section 29.5 frames tuning via the apparent mean squared error across observations. Replace the code in that chunk so that, with random seed 1, it computes train_mse and test_mse between the predicted probability of \"7\" and the 0/1 indicator y == \"7\" across k equal to 1, 5, 21, 41, 101, 251, and 401. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In practice the true probabilities are unknown. Replace the code so that, with seed 1, it computes the mean squared error of the predicted probability of a 7, on the training and test sets, for k of 1, 5, 21, 41, 101, 251, and 401. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -346,11 +346,11 @@ tibble(k = c(1, 5, 21, 41, 101, 251, 401)) |>
 
 ###
 
-Apparent `train_mse` increases monotonically with `k` from `0.0025` at `k = 1` to `0.173` at `k = 401`, which would trick a naive analyst into always picking `k = 1`. By contrast, `test_mse` follows a classic U-shape—falling from `0.190` at `k = 1` to `0.127` at `k = 21` and `0.130` at `k = 41` before climbing back to `0.176` at `k = 401`.
+Training error rises steadily with k, so it would always pick k = 1. Test error falls from 0.190 at k = 1 to 0.127 at k = 21 and then rises again, in a U-shape.
 
 ### Exercise 7
 
-Sweep all `125` odd neighborhood sizes `k` from `3` to `251` on `mnist_27$train`, matching Section 29.4 of the chapter. Replace the code in that chunk so that, with random seed `1`, it computes `train`, `test`, and `gap` (`train - test`) classification accuracy for every odd `k` from `3` to `251`, then summarizes `n_k`, `best_train_k`, `max_train_acc`, `best_test_k`, `max_test_acc`, `gap_k3`, and `gap_k251`. Render.
+Replace the code so that, with seed 1, it computes training and test accuracy for every odd k from 3 to 251, saved as `acc_tbl`. Show the k with the best training accuracy, the k with the best test accuracy, and the gap at k = 3 and at k = 251. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -358,7 +358,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-7
 #| echo: false
 learnr2::question(
-  "Sweep all 125 odd neighborhood sizes k from 3 to 251 on mnist_27$train, matching Section 29.4 of the chapter. Replace the code in that chunk so that, with random seed 1, it computes train, test, and gap (train - test) classification accuracy for every odd k from 3 to 251, then summarizes n_k, best_train_k, max_train_acc, best_test_k, max_test_acc, gap_k3, and gap_k251. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1, it computes training and test accuracy for every odd k from 3 to 251, saved as acc_tbl. Show the k with the best training accuracy, the k with the best test accuracy, and the gap at k = 3 and at k = 251. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -396,11 +396,11 @@ acc_tbl |>
 
 ###
 
-Across all `125` odd choices of `k`, training accuracy peaks immediately at the smallest neighborhood `k = 3` (`0.876`) with a `6.13`-percentage-point optimism gap over test accuracy, whereas apparent test accuracy peaks at `k = 9` (`0.835`) and the train-test gap narrows to `0.0187` by `k = 251`.
+Training accuracy is highest at the smallest k, 3, as overfitting predicts. Test accuracy peaks at k = 9, at 0.835.
 
 ### Exercise 8
 
-Section 29.4 warns against simply picking whichever `k` maximizes `mnist_27$test` accuracy because a single `200`-digit test sample produces a noisy, jagged curve and uses the test set twice. Replace the code in that chunk so that, using the `125`-row `acc_tbl` sweep (with random seed `1`), it displays the top `6` rows ordered by descending `test` accuracy (breaking ties by smaller `k`) and also prints `mean_jump_train`, `mean_jump_test`, and `max_jump_test` (the mean and maximum absolute change between consecutive odd `k` values). Render.
+Keep the code that builds `acc_tbl`, and replace the summary with its 6 rows of highest test accuracy. Also show the average and largest change in accuracy between neighboring values of k. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -408,7 +408,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-8
 #| echo: false
 learnr2::question(
-  "Section 29.4 warns against simply picking whichever k maximizes mnist_27$test accuracy because a single 200-digit test sample produces a noisy, jagged curve and uses the test set twice. Replace the code in that chunk so that, using the 125-row acc_tbl sweep (with random seed 1), it displays the top 6 rows ordered by descending test accuracy (breaking ties by smaller k) and also prints mean_jump_train, mean_jump_test, and max_jump_test (the mean and maximum absolute change between consecutive odd k values). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the code that builds acc_tbl, and replace the summary with its 6 rows of highest test accuracy. Also show the average and largest change in accuracy between neighboring values of k. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -446,11 +446,11 @@ acc_tbl |>
 
 ###
 
-Changing `k` by just `2` neighbors can swing apparent test accuracy by up to `0.015` (`3` digits out of `200`), and five widely separated values (`k = 7, 13, 15, 25, 29`) all tie at `0.830` right behind `k = 9` (`0.835`)—just one extra correct test digit! Selecting `k = 9` and reporting `0.835` capitalizes on finite-sample luck by using the test set both to tune `k` and to score the winner.
+Five other values of k tie at 0.830, one test digit behind k = 9. Picking k = 9 and reporting 0.835 rewards luck, because the same 200 test digits both choose k and score it.
 
 ### Exercise 9
 
-Inspect a smoother mid-range window of `acc_tbl` for `k` between `35` and `51` (recall from Exercise 5 that `k = 41` closely matched the true surface `mnist_27$true_p`). Replace the code in that chunk so that, with random seed `1`, it filters the odd-`k` accuracy sweep to `k` from `35` through `51`. Render.
+Keep the code that builds `acc_tbl`, and show only its rows for k from 35 to 51. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -458,7 +458,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-9
 #| echo: false
 learnr2::question(
-  "Inspect a smoother mid-range window of acc_tbl for k between 35 and 51 (recall from Exercise 5 that k = 41 closely matched the true surface mnist_27$true_p). Replace the code in that chunk so that, with random seed 1, it filters the odd-k accuracy sweep to k from 35 through 51. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the code that builds acc_tbl, and show only its rows for k from 35 to 51. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -486,11 +486,11 @@ map(ks, function(k_val) {
 
 ###
 
-Even where `k = 41` achieves `0.109` RMSE against the true underlying probability surface, single-split test accuracy bounces between `0.805` (`k = 37`) and `0.825` (`k = 51`) while training accuracy hovers smoothly around `0.828` to `0.831`.
+At k = 41, which matched the true probabilities best, test accuracy still bounces between 0.805 and 0.825 from one k to the next. Training accuracy changes smoothly.
 
 ### Exercise 10
 
-Reproduce the chapter's accuracy-versus-`k` comparison figure across all `125` odd `k` values from `3` to `251` (with random seed `1`), reshaping `train` and `test` into a `set` factor ordered with `"test"` first and `"train"` second, and plotting `accuracy` against `k` with both lines and points colored by `set`. Render.
+Keep the code that builds the accuracies, and replace the table with a plot of training and test accuracy against k, as lines with points, colored by set. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -498,7 +498,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-10
 #| echo: false
 learnr2::question(
-  "Reproduce the chapter's accuracy-versus-k comparison figure across all 125 odd k values from 3 to 251 (with random seed 1), reshaping train and test into a set factor ordered with \"test\" first and \"train\" second, and plotting accuracy against k with both lines and points colored by set. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep the code that builds the accuracies, and replace the table with a plot of training and test accuracy against k, as lines with points, colored by set. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -532,11 +532,11 @@ map(ks, function(k_val) {
 
 ###
 
-Visualizing the full `k = 3..251` sweep reveals both signatures of Section 29.4 at a glance: a wide overfitting wedge on the far left (`k < 15`), jagged sample-to-sample noise along the `200`-observation test curve, and steady oversmoothing decay on the right (`k > 125`).
+On the left, training accuracy runs well above test accuracy, which is overfitting. The test curve is jagged throughout, because it rests on only 200 digits.
 
 ### Exercise 11
 
-Polish the accuracy-versus-`k` chart into a publication-quality figure. Format the y-axis as percentages, add a dashed horizontal line at the `77.5%` logistic regression test benchmark, label the series `"Training Set (n = 800)"` and `"Test Set (n = 200)"`, apply a minimal theme, and add a clear title, a subtitle contrasting small-`k` overfitting (`87.6%` train vs `81.5%` test at `k = 3`) with large-`k` oversmoothing, and a source caption citing `dslabs::mnist_27`. Render.
+Improve the plot. Show accuracy as percentages, add a dashed line at the 77.5% test accuracy of logistic regression, and label the two sets with their sizes. Add a title, a subtitle with the main finding, axis labels, and a caption, and use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -544,7 +544,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-11
 #| echo: false
 learnr2::question(
-  "Polish the accuracy-versus-k chart into a publication-quality figure. Format the y-axis as percentages, add a dashed horizontal line at the 77.5% logistic regression test benchmark, label the series \"Training Set (n = 800)\" and \"Test Set (n = 200)\", apply a minimal theme, and add a clear title, a subtitle contrasting small-k overfitting (87.6% train vs 81.5% test at k = 3) with large-k oversmoothing, and a source caption citing dslabs::mnist_27. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Show accuracy as percentages, add a dashed line at the 77.5% test accuracy of logistic regression, and label the two sets with their sizes. Add a title, a subtitle with the main finding, axis labels, and a caption, and use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -588,9 +588,34 @@ map(ks, function(k_val) {
 
 ###
 
-Anchoring the curves against the `77.5%` linear logistic baseline highlights why flexible local averaging pays off across a broad plateau (`k` roughly `7` to `101`), while also showing why we need cross-validation or bootstrap resampling inside the training set to pick `k` without touching `mnist_27$test`.
+Many values of k, from about 7 to 101, beat the logistic regression line. Choosing among them without touching the test set needs resampling inside the training set.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows training and test accuracy of k-nearest neighbors for odd k from 3 to 251. At small k, training accuracy is far above test accuracy, and at large k both fall. The test curve is jagged, and most values of k beat the 77.5% of logistic regression.
+
+###
+
+A good k balances two failures. A small k gives estimates with high variance, and a large k gives estimates with high bias.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -601,7 +626,7 @@ Diagnose overfitting and oversmoothing in kNN on mnist_27
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-12
+#| label: overfitting-oversmoothing-and-tuning-k-nearest-neighbors-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Diagnose overfitting and oversmoothing in kNN on mnist_27 In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -619,15 +644,15 @@ learnr2::question(
 
 ###
 
-To avoid both noisy single-split tuning and test-set double-dipping, resampling methods repeatedly partition *only* the training data into internal training and validation subsets, reserving the untouched test set for one final performance check.
+Resampling methods split only the training data into internal training and validation sets, many times over. The test set is saved for one final check.
 
 ## Cross-Validation, Bootstrap Resampling, and Data Leakage
 
-Resampling approximates the ideal expected error $\text{MSE}(\lambda) = \text{E}[\{\hat{Y}(\lambda) - Y\}^2]$ by averaging validation error across $B$ internal splits—either non-overlapping folds in K-fold cross-validation or out-of-bag observations in bootstrap resampling. This section verifies bootstrap out-of-bag mechanics, compares K-fold cross-validation and bootstrap tuning on `mnist_27` and `tissue_gene_expression`, and proves how screening features before splitting fabricates signal out of pure noise.
+Resampling estimates prediction error by averaging validation error over many splits of the training data: the folds of K-fold cross-validation, or the out-of-bag rows of bootstrap samples. This section compares the two and shows how data leakage invents signal from noise.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that explores bootstrap resampling mechanics from Chapter 29 Exercises 8 and 9. With random seed `1995`, draw `10` bootstrap resamples from `mnist_27$train$y` (`800` observations sampled with replacement) and build a three-row table for `target_index` values `3`, `4`, and `7` showing `in_resample_01` (how many times each index appears in the first bootstrap sample) and `total_across_10` (how many times each index appears across all `10` bootstrap samples combined). Render.
+Start a new chunk that, with seed 1995, draws 10 bootstrap samples of the indices of `mnist_27$train$y`. For observations 3, 4, and 7, show how often each appears in the first sample and across all 10. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -635,7 +660,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that explores bootstrap resampling mechanics from Chapter 29 Exercises 8 and 9. With random seed 1995, draw 10 bootstrap resamples from mnist_27$train$y (800 observations sampled with replacement) and build a three-row table for target_index values 3, 4, and 7 showing in_resample_01 (how many times each index appears in the first bootstrap sample) and total_across_10 (how many times each index appears across all 10 bootstrap samples combined). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that, with seed 1995, draws 10 bootstrap samples of the indices of mnist_27$train$y. For observations 3, 4, and 7, show how often each appears in the first sample and across all 10. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -660,11 +685,11 @@ tibble(target_index = c(3L, 4L, 7L)) |>
 
 ###
 
-Sampling `800` indices with replacement includes observation `4` twice and observations `3` and `7` once each in `Resample01`, and across all `10` resamples those indices appear `12`, `12`, and `13` times (fluctuating around the expected `10` draws per observation).
+A bootstrap sample draws 800 indices with replacement, so some observations appear twice and others not at all. Across 10 samples, each observation appears about 10 times on average.
 
 ### Exercise 2
 
-In bootstrap model assessment (**caret**'s default resampling strategy), models fit on each bootstrap draw are evaluated strictly on the *out-of-bag* observations omitted from that draw. Replace the code in that chunk so that, with random seed `1995` across those `10` bootstrap resamples of `mnist_27$train$y`, it computes `unique_in_bag`, `omitted_oob`, and `prop_oob` per resample, and then summarizes `mean_oob`, `mean_prop_oob`, the exact binomial omission probability $(1 - 1/800)^{800}$, and its asymptotic limit $e^{-1}$. Render.
+Replace the code so that, for the same 10 bootstrap samples, it counts the observations each sample leaves out, the *out-of-bag* observations. Compare their average share with the chance that a given observation is left out, exactly for 800 draws and in the limit, 1/e. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -672,7 +697,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-2
 #| echo: false
 learnr2::question(
-  "In bootstrap model assessment (caret's default resampling strategy), models fit on each bootstrap draw are evaluated strictly on the out-of-bag observations omitted from that draw. Replace the code in that chunk so that, with random seed 1995 across those 10 bootstrap resamples of mnist_27$train$y, it computes unique_in_bag, omitted_oob, and prop_oob per resample, and then summarizes mean_oob, mean_prop_oob, the exact binomial omission probability (1 - 1/800)^800, and its asymptotic limit exp(-1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, for the same 10 bootstrap samples, it counts the observations each sample leaves out, the out-of-bag observations. Compare their average share with the chance that a given observation is left out, exactly for 800 draws and in the limit, 1/e. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -711,11 +736,11 @@ oob_tbl |>
 
 ###
 
-Every bootstrap sample omits between `282` and `315` of the `800` training digits, averaging `295` out-of-bag observations (`0.368` of the sample)—matching $(1 - 1/800)^{800} = 0.3677$ and $e^{-1} = 0.3679$ to three decimal places! Those ~36.8% omitted rows act as a built-in validation set on every bootstrap replicate without ever touching `mnist_27$test`.
+Each bootstrap sample leaves out about 295 of the 800 digits, a share of 0.368, matching $e^{-1}$. Those left-out rows act as a validation set for the model fit to that sample.
 
 ### Exercise 3
 
-Compare three tuning strategies on `mnist_27` across the `21` neighborhood sizes `k` from `3` to `203` in steps of `10`: `"Simple"` (naive evaluation on `mnist_27$test`), `"10-fold CV"` (10-fold cross-validation on `mnist_27$train` with `p = 0.9`), and `"Bootstrap"` (`25` bootstrap resamples on `mnist_27$train`). Replace the code in that chunk so that, using random seed `1982` before each procedure, it summarizes each `method`'s selected `best_k`, `peak_est_acc`, and curve roughness `mean_step_jump` (mean absolute accuracy change between adjacent grid points). Render.
+Replace the code so that it tunes k-nearest neighbors on `mnist_27` for k from 3 to 203, in steps of 10, in three ways: on the test set, by 10-fold cross-validation, and by 25 bootstrap samples, each after seed 1982. Show each method's best k, its accuracy, and how jagged its curve is. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -723,7 +748,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-3
 #| echo: false
 learnr2::question(
-  "Compare three tuning strategies on mnist_27 across the 21 neighborhood sizes k from 3 to 203 in steps of 10: \"Simple\" (naive evaluation on mnist_27$test), \"10-fold CV\" (10-fold cross-validation on mnist_27$train with p = 0.9), and \"Bootstrap\" (25 bootstrap resamples on mnist_27$train). Replace the code in that chunk so that, using random seed 1982 before each procedure, it summarizes each method's selected best_k, peak_est_acc, and curve roughness mean_step_jump (mean absolute accuracy change between adjacent grid points). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it tunes k-nearest neighbors on mnist_27 for k from 3 to 203, in steps of 10, in three ways: on the test set, by 10-fold cross-validation, and by 25 bootstrap samples, each after seed 1982. Show each method's best k, its accuracy, and how jagged its curve is. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -777,11 +802,11 @@ tibble(
 
 ###
 
-Averaging across resamples visibly smooths out finite-sample noise: `mean_step_jump` drops from `0.00625` on the single test split down to `0.00406` under 10-fold cross-validation and `0.00372` under 25 bootstrap resamples. Moreover, while the noisy single split chases a small-`k` spike (`best_k = 13`), 10-fold CV (`best_k = 63`, `0.837`) and bootstrap (`best_k = 73`, `0.827`) agree on broader, smoother neighborhoods.
+Cross-validation and the bootstrap give smoother curves than the single test set, and they choose larger values of k, 63 and 73, against 13. Averaging over many splits removes much of the noise.
 
 ### Exercise 4
 
-Once cross-validation or bootstrap resampling selects `best_k` using `mnist_27$train` alone, Section 29.6's workflow refits k-nearest neighbors on the full `800`-digit training set at that chosen `best_k` and evaluates `mnist_27$test` *once*. Replace the code in that chunk so that, with random seed `1982`, it fits `knn3` on `mnist_27$train` for `best_k` equal to `13` (`"Simple"`), `63` (`"10-fold CV"`), and `73` (`"Bootstrap"`), comparing `peak_est_acc` from Exercise 3 against `heldout_test_acc` on `mnist_27$test` and the `true_p_rmse` against `mnist_27$true_p$p`. Render.
+Replace the code so that, with seed 1982, it refits k-nearest neighbors on the whole training set with each method's chosen k: 13, 63, and 73. Compare each method's estimated accuracy with its test accuracy and its RMSE against the true probabilities. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -789,7 +814,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-4
 #| echo: false
 learnr2::question(
-  "Once cross-validation or bootstrap resampling selects best_k using mnist_27$train alone, Section 29.6's workflow refits k-nearest neighbors on the full 800-digit training set at that chosen best_k and evaluates mnist_27$test once. Replace the code in that chunk so that, with random seed 1982, it fits k-nearest neighbors on mnist_27$train for best_k equal to 13 (\"Simple\"), 63 (\"10-fold CV\"), and 73 (\"Bootstrap\"), comparing peak_est_acc from Exercise 3 against heldout_test_acc on mnist_27$test and the true_p_rmse against mnist_27$true_p$p. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1982, it refits k-nearest neighbors on the whole training set with each method's chosen k: 13, 63, and 73. Compare each method's estimated accuracy with its test accuracy and its RMSE against the true probabilities. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -818,11 +843,11 @@ tibble(
 
 ###
 
-Both `10-fold CV` (`k = 63`) and `Bootstrap` (`k = 73`) achieve `0.825` honest held-out accuracy on `mnist_27$test`—within a single percentage point of their internal estimates (`0.837` and `0.827`)—without ever peeking at `mnist_27$test` during tuning!
+Cross-validation and the bootstrap both reach 0.825 on the test set, within a percentage point of their own estimates. They chose k without ever using the test set.
 
 ### Exercise 5
 
-Now work through Chapter 29's end-of-chapter data-leakage experiment (Exercises 1–5), where predictors and outcome are **completely independent**. Replace the code in that chunk so that, with random seed `1996`, it generates `n = 500` observations of `p = 2,000` standard normal predictors `x` (`x_1` through `x_2000`), a purely random coin-flip factor `y` (`0` or `1` with probability `0.5`), and `50` randomly chosen columns `x_subset`, then uses random seed `2024` to create `5` stratified 80%/20% train/test splits, fits logistic regression on each training split, and reports per-split `test_acc` alongside the 5-split average. Render.
+Replace the code so that, with seed 1996, it simulates 500 rows of 2,000 normal predictors, a random 0/1 outcome, and a random choice of 50 predictors. Then, with seed 2024, make 5 stratified 80/20 splits and report the test accuracy of logistic regression on those 50. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -830,7 +855,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-5
 #| echo: false
 learnr2::question(
-  "Now work through Chapter 29's end-of-chapter data-leakage experiment (Exercises 1-5), where predictors and outcome are completely independent. Replace the code in that chunk so that, with random seed 1996, it generates n = 500 observations of p = 2,000 standard normal predictors x (x_1 through x_2000), a purely random coin-flip factor y (0 or 1 with probability 0.5), and 50 randomly chosen columns x_subset, then uses random seed 2024 to create 5 stratified 80%/20% train/test splits, fits logistic regression on each training split, and reports per-split test_acc alongside the 5-split average. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1996, it simulates 500 rows of 2,000 normal predictors, a random 0/1 outcome, and a random choice of 50 predictors. Then, with seed 2024, make 5 stratified 80/20 splits and report the test accuracy of logistic regression on those 50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -867,11 +892,11 @@ unscreened_tbl |> summarize(mean_test_acc = mean(test_acc))
 
 ###
 
-Because `x` and `y` were simulated independently, no genuine signal exists anywhere in `x`. Across the five 80%/20% splits, logistic regression on `50` random columns fluctuates around a coin flip (`0.406` to `0.564`) and averages `0.503` test accuracy.
+The predictors are pure noise, so no model can beat a coin flip. The 5 test accuracies range from 0.406 to 0.564 and average 0.503.
 
 ### Exercise 6
 
-Demonstrate what goes wrong in Chapter 29 Exercises 2–4 when an analyst screens all `2,000` predictors using two-sample Welch t-tests (`p < 0.01`) on the **full dataset before splitting**. Replace the code in that chunk so that, on the exact same `x`, `y` (seed `1996`), and `5` splits (seed `2024`), it computes column-wise Welch t-test p-values comparing `y == "0"` and `y == "1"` across all `500` rows, selects columns with `p < 0.01`, fits logistic regression on each 80% training split using those pre-selected predictors, and reports `leaked_predictors`, per-split `leaked_test_acc`, and the 5-split mean. Render.
+Replace the code so that, on the same data and splits, it first picks the predictors whose t-test against the outcome has p < 0.01, using all 500 rows. Fit logistic regression on those predictors in each split, and report how many were picked and the test accuracies. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -879,7 +904,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-6
 #| echo: false
 learnr2::question(
-  "Demonstrate what goes wrong in Chapter 29 Exercises 2-4 when an analyst screens all 2,000 predictors using two-sample Welch t-tests (p < 0.01) on the full dataset before splitting. Replace the code in that chunk so that, on the exact same x, y (seed 1996), and 5 splits (seed 2024), it computes column-wise Welch t-test p-values comparing y == \"0\" and y == \"1\" across all 500 rows, selects columns with p < 0.01, fits logistic regression on each 80% training split using those pre-selected predictors, and reports leaked_predictors, per-split leaked_test_acc, and the 5-split mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, on the same data and splits, it first picks the predictors whose t-test against the outcome has p < 0.01, using all 500 rows. Fit logistic regression on those predictors in each split, and report how many were picked and the test accuracies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -930,11 +955,11 @@ leaked_tbl |> summarize(mean_leaked_acc = mean(leaked_test_acc))
 
 ###
 
-Testing `2,000` pure-noise columns at $\alpha = 0.01$ yields `20` false positives (`2,000 * 0.01 = 20`) whose random correlations happen to hold across *both* the 80% training rows and the 20% test rows because all `500` rows were used to pick them! Apparent test accuracy jumps to `0.634`–`0.733` (`0.677` on average) out of thin air—a textbook example of feature-selection data leakage.
+About 20 noise predictors pass p < 0.01 by chance, and test accuracy jumps to 0.677 on average. The test rows helped choose the predictors, so their chance patterns carry over to the test set, which is *data leakage*.
 
 ### Exercise 7
 
-Fix the leakage as required in Chapter 29 Exercise 5 by performing the `p < 0.01` Welch t-test screening **strictly inside each 80% training split** before fitting logistic regression and evaluating on the untouched 20% test split. Replace the code in that chunk so that it reports `train_selected`, `honest_test_acc` per split, and the 5-split mean alongside the unscreened (`0.503`) and leaked (`0.677`) averages. Render.
+Replace the code so that it picks the predictors with p < 0.01 inside each 80% training split only, then fits and tests as before. Compare the average test accuracy with the unscreened and leaked averages. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -942,7 +967,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-7
 #| echo: false
 learnr2::question(
-  "Fix the leakage as required in Chapter 29 Exercise 5 by performing the p < 0.01 Welch t-test screening strictly inside each 80% training split before fitting logistic regression and evaluating on the untouched 20% test split. Replace the code in that chunk so that it reports train_selected, honest_test_acc per split, and the 5-split mean alongside the unscreened (0.503) and leaked (0.677) averages. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it picks the predictors with p < 0.01 inside each 80% training split only, then fits and tests as before. Compare the average test accuracy with the unscreened and leaked averages. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -992,19 +1017,44 @@ honest_tbl |> summarize(mean_honest_acc = mean(honest_test_acc))
 
 ###
 
-When feature selection happens strictly inside each training fold (`11` to `32` noise columns passing `p < 0.01` per split), their spurious correlations vanish on the untouched 20% test fold and average accuracy drops right back to `0.473`—indistinguishable from chance (`0.50`). Every data-driven preprocessing or feature-filtering step must live *inside* each resampling split!
+Picking predictors inside each training split brings test accuracy back to 0.473, no better than chance. The leaked accuracy of 0.677 was created by the screening step.
 
 ### Exercise 8
 
-Apply the full two-stage resampling protocol (Chapter 29 Exercise 6) to a dataset with strong biological signal: `tissue_gene_expression` (`189` samples across `7` human tissue types and `500` gene expression features). Replace the code in that chunk so that, with random seed `1995`, it reserves a stratified `20%` held-out test set (`41` samples) and runs 10-fold cross-validation on the remaining `148` training samples across odd `k` from `1` to `15`, printing the cross-validation results table. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what is data leakage?
 
 ```{r}
 #| label: cross-validation-bootstrap-resampling-and-data-leakage-8
 #| echo: false
 learnr2::question(
-  "Apply the full two-stage resampling protocol (Chapter 29 Exercise 6) to a dataset with strong biological signal: tissue_gene_expression (189 samples across 7 human tissue types and 500 gene expression features). Replace the code in that chunk so that, with random seed 1995, it reserves a stratified 20% held-out test set (41 samples) and runs 10-fold cross-validation on the remaining 148 training samples across odd k from 1 to 15, printing the cross-validation results table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what is data leakage?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Data leakage is using information from the test rows to build the model, as when predictors are picked from all the data before splitting. Here it made pure noise look predictive, with test accuracy of 0.677 instead of about 0.5.
+
+###
+
+Every step that learns from the data, including choosing predictors, belongs inside each training split. Only then is the test accuracy an honest estimate.
+
+### Exercise 9
+
+Replace the code so that, with seed 1995, it holds out a stratified 20% of `tissue_gene_expression` as a test set and runs 10-fold cross-validation of k-nearest neighbors on the rest, for odd k from 1 to 15. Print the results. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-9
+#| echo: false
+learnr2::question(
+  "Replace the code so that, with seed 1995, it holds out a stratified 20% of tissue_gene_expression as a test set and runs 10-fold cross-validation of k-nearest neighbors on the rest, for odd k from 1 to 15. Print the results. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1013,7 +1063,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-8-answer
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-9-answer
 #| echo: true
 set.seed(1995)
 te_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.2, list = FALSE)[, 1]
@@ -1034,19 +1084,19 @@ as_tibble(tge_cv$results)
 
 ###
 
-Unlike noisy two-feature digits, distinct human tissues (`cerebellum`, `colon`, `endometrium`, `hippocampus`, `kidney`, `liver`, `placenta`) form tightly separated clusters in `500`-gene expression space: 10-fold cross-validation peaks at `k = 1` (`0.993` accuracy, `SD = 0.0226`) and `k = 5` (`0.986`), gradually declining to `0.941` by `k = 13` as larger neighborhoods reach across small tissue classes like `placenta` (`6` samples total).
+The seven tissues form well-separated clusters in the 500-gene space, so cross-validated accuracy is 0.993 at k = 1. Larger neighborhoods reach across small tissue classes, and accuracy falls to 0.941 by k = 13.
 
-### Exercise 9
+### Exercise 10
 
-Complete Chapter 29 Exercise 7 by refitting k-nearest neighbors with the cross-validation winner (`best_k = 1`) on all `148` training samples of `tissue_gene_expression` and evaluating once on the `41` held-out test samples. Replace the code in that chunk so that, with random seed `1995`, it prints overall `n_train`, `n_test`, `best_k`, `cv_accuracy`, and `heldout_test_accuracy`, followed by per-tissue test counts and accuracy. Render.
+Replace the code so that, with seed 1995, it refits k-nearest neighbors with k = 1 on all 148 training samples and tests it once on the 41 held-out samples. Show the cross-validated and test accuracy, then the test accuracy for each tissue. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-9
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-10
 #| echo: false
 learnr2::question(
-  "Complete Chapter 29 Exercise 7 by refitting k-nearest neighbors with the cross-validation winner (best_k = 1) on all 148 training samples of tissue_gene_expression and evaluating once on the 41 held-out test samples. Replace the code in that chunk so that, with random seed 1995, it prints overall n_train, n_test, best_k, cv_accuracy, and heldout_test_accuracy, followed by per-tissue test counts and accuracy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 1995, it refits k-nearest neighbors with k = 1 on all 148 training samples and tests it once on the 41 held-out samples. Show the cross-validated and test accuracy, then the test accuracy for each tissue. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1055,7 +1105,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-9-answer
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-10-answer
 #| echo: true
 set.seed(1995)
 te_idx <- createDataPartition(tissue_gene_expression$y, times = 1, p = 0.2, list = FALSE)[, 1]
@@ -1093,19 +1143,19 @@ tibble(tissue = y_te, correct = (tge_pred == y_te)) |>
 
 ###
 
-Held-out test accuracy on the `41` untouched tissue samples (`1.000`, classifying all `7` tissues including rare `endometrium` and `placenta` samples cleanly) aligns closely with the `0.993` 10-fold cross-validation estimate (`SD = 0.023`), confirming that `k = 1` succeeded because of genuine high-dimensional cluster separation rather than tuning leakage.
+All 41 held-out samples are classified correctly, close to the cross-validation estimate of 0.993. Here k = 1 works because the tissues are genuinely separate, not because of leakage.
 
-### Exercise 10
+### Exercise 11
 
-Return to `mnist_27` and plot the three accuracy curves across `k` from `3` to `203` in steps of `10` (with random seed `1982`): `"Simple"` (single test split), `"10-fold"` (10-fold cross-validation), and `"Bootstrap"` (`25` bootstrap resamples), matching Section 29.8's resampling comparison plot. Render.
+Replace the code so that, after seed 1982, it plots the three `mnist_27` accuracy curves, from the test set, 10-fold cross-validation, and 25 bootstrap samples, against k from 3 to 203 in steps of 10. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-10
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-11
 #| echo: false
 learnr2::question(
-  "Return to mnist_27 and plot the three accuracy curves across k from 3 to 203 in steps of 10 (with random seed 1982): \"Simple\" (single test split), \"10-fold\" (10-fold cross-validation), and \"Bootstrap\" (25 bootstrap resamples), matching Section 29.8's resampling comparison plot. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that, after seed 1982, it plots the three mnist_27 accuracy curves, from the test set, 10-fold cross-validation, and 25 bootstrap samples, against k from 3 to 203 in steps of 10. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1116,7 +1166,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-10-answer
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-11-answer
 #| echo: true
 #| fig-alt: "Line chart of classification accuracy versus k (from 3 to 203 by 10) on mnist_27 comparing Simple single-split test accuracy, 10-fold cross-validation, and 25-resample Bootstrap. The Simple curve zigzags sharply with an early spike of 0.830 at k = 13, whereas 10-fold CV and Bootstrap trace much smoother arcs peaking at k = 63 (0.837) and k = 73 (0.827)."
 ks_grid <- seq(3, 203, 10)
@@ -1159,19 +1209,19 @@ tibble(
 
 ###
 
-Just as in Section 29.8, the single-split `"Simple"` curve bounces erratically from point to point, whereas `"10-fold"` cross-validation and `"Bootstrap"` average over multiple validation splits to reveal a smooth concave tuning curve peaking between `k = 53` and `k = 83`.
+The test-set curve jumps from point to point. The cross-validation and bootstrap curves are smooth and peak between k = 53 and k = 83.
 
-### Exercise 11
+### Exercise 12
 
-Improve the resampling comparison plot into a polished figure. Mark each method's selected peak (`k = 13` for `"Simple Test Split"`, `k = 63` for `"10-Fold Cross-Validation"`, and `k = 73` for `"Bootstrap (25 Resamples)"`) with highlighted points and dashed vertical drop lines, format the y-axis as percentages, use a minimal theme, and add an informative title, subtitle, axis and legend titles, and source caption. Render.
+Improve the plot. Mark each method's chosen k, 13, 63, and 73, with a highlighted point and a dashed vertical line, and show accuracy as percentages. Add a title, subtitle, axis and legend titles, and caption, and use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-11
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-12
 #| echo: false
 learnr2::question(
-  "Improve the resampling comparison plot into a polished figure. Mark each method's selected peak (k = 13 for \"Simple Test Split\", k = 63 for \"10-Fold Cross-Validation\", and k = 73 for \"Bootstrap (25 Resamples)\") with highlighted points and dashed vertical drop lines, format the y-axis as percentages, use a minimal theme, and add an informative title, subtitle, axis and legend titles, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Mark each method's chosen k, 13, 63, and 73, with a highlighted point and a dashed vertical line, and show accuracy as percentages. Add a title, subtitle, axis and legend titles, and caption, and use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1182,7 +1232,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-11-answer
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-12-answer
 #| echo: true
 #| fig-alt: "Polished line chart comparing Simple Test Split, 10-Fold Cross-Validation, and Bootstrap (25 Resamples) accuracy in percent across k from 3 to 203 on mnist_27, with dashed vertical lines and large points marking each curve's maximum. Resampling smooths out single-split noise and shifts the chosen tuning parameter from k = 13 (Simple, 83.0%) to k = 63 (10-Fold CV, 83.7%) and k = 73 (Bootstrap, 82.7%)."
 ks_grid <- seq(3, 203, 10)
@@ -1253,9 +1303,34 @@ curve_df |>
 
 ###
 
-Bootstrap out-of-bag averaging yields a slightly lower curve level than 10-fold cross-validation (`82.7%` vs `83.7%` peak) because each bootstrap draw contains only ~63.2% (`505`) unique training points compared with 90% (`720`) in 10-fold CV, yet both select well-regularized neighborhoods (`k = 63` and `k = 73`) that generalize cleanly (`82.5%`) on the untouched test set.
+The bootstrap curve sits a little below the cross-validation curve, 82.7% against 83.7% at its peak. Each bootstrap sample holds only about 63.2% unique training points, against 90% in 10-fold cross-validation.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows the estimated accuracy of k-nearest neighbors against k for three tuning methods. The single test split is jagged and picks k = 13, while 10-fold cross-validation and the bootstrap are smooth and pick k = 63 and k = 73.
+
+###
+
+Both resampling methods chose values of k that reached 82.5% accuracy on the untouched test set. Averaging over many internal splits gives a more stable choice than one split.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1266,7 +1341,7 @@ Compare cross-validation, bootstrap resampling, and leakage safeguards
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: cross-validation-bootstrap-resampling-and-data-leakage-12
+#| label: cross-validation-bootstrap-resampling-and-data-leakage-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Compare cross-validation, bootstrap resampling, and leakage safeguards In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1285,13 +1360,13 @@ c49e70a (HEAD -> main, origin/main) Compare cross-validation, bootstrap resampli
 
 ###
 
-Reliable model assessment comes down to two ironclad habits: average validation loss across multiple internal splits to tame variance when choosing tuning parameters, and keep every feature-selection or tuning decision strictly isolated from the held-out test set.
+Reliable model assessment rests on two habits. Average validation error over many internal splits, and keep every tuning and selection decision away from the test set.
 
 ## Summary
 
-This tutorial covered [Chapter 29: Resampling and Model Assessment](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/resampling-methods.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You have learned how neighborhood size $k$ governs overfitting and oversmoothing in k-nearest neighbors, why tuning on a single test set introduces jagged sample variability and optimistic double-dipping, how K-fold cross-validation and out-of-bag bootstrap resampling estimate expected prediction error inside the training set, and why feature screening must occur strictly within each training fold to prevent data leakage.
+This tutorial covered [Chapter 29: Resampling and Model Assessment](https://rafalab.dfci.harvard.edu/dsbook-part-2/ml/resampling-methods.html) from [*Introduction to Data Science: Statistics and Prediction Algorithms Through Case Studies*](https://rafalab.dfci.harvard.edu/dsbook-part-2/) (2nd edition, Part 2) by Rafael A. Irizarry. You tuned k-nearest neighbors on `mnist_27`, compared a single test split with cross-validation and the bootstrap, and showed how data leakage creates accuracy out of noise.
 
-For a deeper mathematical treatment of K-fold cross-validation, bootstrap error estimation, and the wrong and right ways to do cross-validation during feature screening, read Chapter 7 (*Model Assessment and Selection*, especially Section 7.10.2) of [*The Elements of Statistical Learning*](https://hastie.su.domains/ElemStatLearn/) by Trevor Hastie, Robert Tibshirani, and Jerome Friedman, alongside Chapter 5 (*Resampling Methods*) of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani.
+For more, see Chapter 7 of [*The Elements of Statistical Learning*](https://hastie.su.domains/ElemStatLearn/) by Trevor Hastie, Robert Tibshirani, and Jerome Friedman, whose Section 7.10.2 covers the wrong and right ways to do cross-validation, and Chapter 5 of [*An Introduction to Statistical Learning*](https://www.statlearning.com/) by Gareth James, Daniela Witten, Trevor Hastie, and Robert Tibshirani.
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1317,7 +1392,7 @@ Your answer should look like `https://github.com/your-github-username/resampling
 
 ###
 
-Your finished report pairs an accuracy-versus-`k` diagnostic across 125 neighborhood sizes with a head-to-head comparison of single-split, 10-fold cross-validation, and bootstrap tuning curves—backed by a controlled demonstration of feature-selection leakage on pure noise.
+Your report shows overfitting and oversmoothing across 125 values of k, and how much more stable resampling is than a single test split.
 
 ### Exercise 2
 
@@ -1345,7 +1420,7 @@ Your answer should look like `https://your-github-username.github.io/resampling-
 
 ###
 
-Whether you fit k-nearest neighbors, penalized regressions, trees, or ensembles in upcoming chapters, embedding every tuning and feature-selection step inside cross-validation or bootstrap splits while locking away a final test set ensures your reported accuracy holds up on unseen data.
+The same protocol applies to any model with a tuning parameter, such as the penalty $\lambda$ in penalized regression.
 
 ## Your Answers
 
