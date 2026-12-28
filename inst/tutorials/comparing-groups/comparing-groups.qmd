@@ -1058,34 +1058,6 @@ The plot shows 2010 gun murder rates for the 50 states by region, with DC as a s
 
 The counts in `murders` are 2010 totals from FBI reports, so each rate is a snapshot of a single year.
 
-### Exercise 14
-
-Commit your changes to `analysis.qmd` with a clear message such as:
-
-```default
-Complete subgroup stratification analysis of gapminder and murders
-```
-
-Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: stratification-across-subgroups-14
-#| echo: false
-learnr2::question(
-  "Commit your changes to analysis.qmd with a clear message such as: Complete subgroup stratification analysis of gapminder and murders Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9f3d821 Complete subgroup stratification analysis of gapminder and murders
-a4c91e2 Complete QQ plot and normality analysis of heights
-7b20f18 Load tidyverse, dslabs, and scales
-```
-
 ###
 
 Stratifying first, then summarizing each stratum, shows differences that a single pooled summary would hide.

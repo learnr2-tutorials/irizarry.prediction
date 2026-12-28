@@ -1119,34 +1119,6 @@ The graphic shows the net winnings of 100,000 simulated gamblers after 100 \$1 b
 
 Choosing between the two bets is a choice of risk, not of expected value. Both lose \$5.26 per 100 bets on average, but green's standard deviation is about four times black's.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Analyze sum scaling rules and American Roulette simulations
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: scaling-sums-averages-and-roulette-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Analyze sum scaling rules and American Roulette simulations In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-c83f41a (HEAD -> main, origin/main) Analyze sum scaling rules and American Roulette simulations
-a4c91e2 Model probability distributions and random variable moments
-7b10d3f Initial commit
-```
-
 ###
 
 Expected value, standard deviation, and the rule $\sigma_X / \sqrt{n}$ link known urn probabilities to inference about populations whose contents are unknown.

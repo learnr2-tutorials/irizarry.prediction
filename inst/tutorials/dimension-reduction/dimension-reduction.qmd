@@ -1149,34 +1149,6 @@ The graphic plots 189 tissue samples on the first two principal components of 50
 
 Each point stands for 500 gene measurements, yet samples from the same tissue still land close together. Two components are enough to show which tissues are alike.
 
-### Exercise 13
-
-Commit your changes to `analysis.qmd` and push to GitHub with a descriptive commit message:
-
-```default
-Complete high-dimensional PCA analysis of iris and tissue gene expression
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: high-dimensional-pca-in-practice-13
-#| echo: false
-learnr2::question(
-  "Commit your changes to analysis.qmd and push to GitHub with a descriptive commit message: Complete high-dimensional PCA analysis of iris and tissue gene expression In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-d4e5f6g Complete high-dimensional PCA analysis of iris and tissue gene expression
-a1b2c3d Complete orthogonal rotations and PCA twin-height analysis
-e4f5g6h Load packages and configure YAML header
-```
-
 ###
 
 Checking whether the top components track technical summaries, such as each sample's average, is an essential quality-control step whenever PCA is applied to high-throughput data.

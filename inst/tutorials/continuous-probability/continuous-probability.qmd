@@ -1138,34 +1138,6 @@ It shows the highest IQ in each of 1,000 simulated classes of 10,000 students, w
 
 The distribution of a maximum differs from the distribution of the data. It sits far out in the tail and is skewed right, even when the data are symmetric.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Complete Monte Carlo and extreme-value simulations
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: monte-carlo-simulations-and-extreme-values-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Complete Monte Carlo and extreme-value simulations In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f9e8d7c Complete Monte Carlo and extreme-value simulations
-a1b2c3d Complete CDF, PDF, and normal approximation section
-e4f5g6h Add setup chunk and packages
-```
-
 ###
 
 Monte Carlo simulation estimates a probability by repeating a random experiment many times and counting. Its estimates, like the 2.14% for seven-footers, get closer to the exact answer as the repetitions grow.

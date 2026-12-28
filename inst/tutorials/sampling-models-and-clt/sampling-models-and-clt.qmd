@@ -1216,34 +1216,6 @@ The graphic compares the bank's annual profit on 22,163 loans with independent d
 
 The CLT itself did not fail. Its assumption of independent draws did, and that failure helped cause the losses of 2007–2008.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Add mortgage default sampling model and systemic shock comparison plot
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: loan-defaults-and-the-independence-assumption-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Add mortgage default sampling model and systemic shock comparison plot In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-c7d8e9f Add mortgage default sampling model and systemic shock comparison plot
-a1b2c3d Add roulette sampling model and CLT normal approximation plot
-e4f5g6h Initial setup of analysis.qmd and .gitignore
-```
-
 ###
 
 The CLT is a powerful tool for sums of independent draws, and a misleading one when real-world dependence breaks that assumption.

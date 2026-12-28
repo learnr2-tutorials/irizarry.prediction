@@ -1420,34 +1420,6 @@ The chart shows the 15 genes the random forest finds most important, led by GPA3
 
 Variable importance opens up a model that would otherwise be a black box. It ranks predictors by how much the forest relies on them, not by any causal effect on the tissue.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Add high-dimensional PCA preprocessing, tuning, and diagnostics
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: preprocessing-tuning-and-diagnostics-in-high-dimensions-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message \"Add high-dimensional PCA preprocessing, tuning, and diagnostics\", and push. In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f7e8d9c Add high-dimensional PCA preprocessing, tuning, and diagnostics
-a1b2c3d Compare caret resampling and probability ensembles on mnist_27
-e4f5g6h Initial analysis setup
-```
-
 ###
 
 Every preprocessing step, from filtering genes to PCA, must be learned from the training data alone. Otherwise the test accuracy overstates how well the model will do on new samples.

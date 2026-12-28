@@ -1130,34 +1130,6 @@ The heatmap shows the true probability that a digit is a 7 across values of `x_1
 
 Predicting a 7 wherever the true probability is above 0.5 is the *Bayes decision rule*, the best any algorithm can do. Real problems never reveal the true probability, so algorithms can only estimate it.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Compare classification decision rules and learning paradigms
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: decision-rules-cutoffs-and-learning-paradigms-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Compare classification decision rules and learning paradigms In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-c81b4d7 (HEAD -> main, origin/main) Compare classification decision rules and learning paradigms
-a4c91e3 Map outcomes, feature matrices, and continuous prediction errors
-18c4d90 Initial commit
-```
-
 ###
 
 *Supervised* learning trains on observed outcomes, while *unsupervised* learning finds structure in the features alone. Chapter 26 also separates the *model*, the fitted object, from the *algorithm*, the whole procedure that produces predictions.

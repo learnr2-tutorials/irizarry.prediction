@@ -1196,34 +1196,6 @@ It shows the coverage of normal and t 95% intervals for sample sizes from 5 to 5
 
 Use the t-distribution whenever you estimate the standard deviation from a small sample. For large samples, it makes no practical difference.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Compare Student's t and normal intervals on polls and heights
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: the-t-distribution-and-population-sampling-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Compare Student's t and normal intervals on polls and heights In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-e31a8d4 Compare Student's t and normal intervals on polls and heights
-9b4e2c1 Analyze poll aggregation and 2016 pollster house effects
-4a18f03 Load tidyverse, dslabs, and scales
-```
-
 ###
 
 The t-distribution assumes the data themselves are roughly normal. With small samples from very skewed data, even t-intervals can miss more often than promised.

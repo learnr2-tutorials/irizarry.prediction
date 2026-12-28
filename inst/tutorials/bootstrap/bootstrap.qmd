@@ -1251,34 +1251,6 @@ The plot shows the median daily income per person in 2010, with a 95% bootstrap 
 
 A bootstrap interval reflects only sampling variation. It says nothing about errors in how `gdp` or `population` were measured.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Bootstrap quantiles and global daily income intervals
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: bootstrapping-quantiles-and-global-country-incomes-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Bootstrap quantiles and global daily income intervals In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9f21c84 (HEAD -> main, origin/main) Bootstrap quantiles and global daily income intervals
-a4c91e2 Bootstrap median income confidence intervals
-3b81f07 Initial commit
-```
-
 ###
 
 A percentile interval follows the shape of the bootstrap distribution. That is why it can be asymmetric, as the ratio's interval was.

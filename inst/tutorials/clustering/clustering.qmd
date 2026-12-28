@@ -1310,34 +1310,6 @@ The plot shows purity, chance purity, and ARI for k-means on the tissue data, as
 
 True labels are rarely available in practice. Then k is often chosen by how much the within-cluster sum of squares drops as k grows.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Evaluate k-means clustering with purity and ARI
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: partitioning-with-k-means-and-cluster-evaluation-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Evaluate k-means clustering with purity and ARI In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-d4a91f3 (HEAD -> main, origin/main) Evaluate k-means clustering with purity and ARI
-8c41b2e Cluster movies and gene expression with hclust and heatmaps
-18c4d90 Initial commit
-```
-
 ###
 
 Hierarchical clustering needs no k in advance and shows nested groups in a dendrogram. K-means needs k chosen first, but then refines groups around their centroids.

@@ -1381,34 +1381,6 @@ The graphic shows ROC curves on the Titanic test set for logistic regression and
 
 An AUC of 0.5 matches guessing, and an AUC of 1 means a perfect classifier.
 
-### Exercise 13
-
-Commit and push your work from this section with a clear message:
-
-```default
-Compare ROC curves, precision-recall shifts, and loss functions
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: roc-curves-precision-recall-curves-and-loss-functions-13
-#| echo: false
-learnr2::question(
-  "Commit and push your work from this section with a clear message: Compare ROC curves, precision-recall shifts, and loss functions In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9e3b71a Compare ROC curves, precision-recall shifts, and loss functions
-a4c91e2 Evaluate confusion matrices, F1 cutoffs, and prevalence effects
-7b10d3f Load packages and configure YAML
-```
-
 ###
 
 Test-set estimates such as MSE and AUC change from one random split to another. A single split gives one estimate, not the final word.

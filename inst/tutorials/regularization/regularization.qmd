@@ -1157,34 +1157,6 @@ The graphic plots each school's raw average score and its penalized estimate aga
 
 Penalized estimates are pulled toward the mean, so they are biased, but they vary much less. Here that lowers the error against true quality from 2.15 to 1.53 points.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Add penalized ALS and school shrinkage analysis
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: penalized-least-squares-and-shrinkage-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Add penalized ALS and school shrinkage analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9e31b78 Add penalized ALS and school shrinkage analysis
-a4f19c2 Diagnose overfitting in unpenalized MovieLens effects
-7b20e15 Add setup chunk and load packages
-```
-
 ###
 
 Both case studies teach one lesson. When group sizes vary widely, the most extreme averages come from the smallest groups.

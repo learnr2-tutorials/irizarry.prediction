@@ -1081,34 +1081,6 @@ The plot shows each pollster's house effect, its deviation from the 11-pollster 
 
 Each house effect is measured against the average of the 11 pollsters, not against the election result. A pollster at zero matches the consensus, which could itself be biased.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Analyze factor contrasts, ANOVA, and 2016 pollster house effects
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: contrasts-multi-level-factors-and-pollster-bias-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Analyze factor contrasts, ANOVA, and 2016 pollster house effects In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f49d12b (HEAD -> main, origin/main) Analyze factor contrasts, ANOVA, and 2016 pollster house effects
-8c3b41a Estimate one- and two-factor diet treatment effects in mice
-2a19f0e Initial commit
-```
-
 ###
 
 Linear models unify two-sample t-tests, covariate adjustment, interactions, sum-to-zero contrasts, and ANOVA in a single least-squares framework.

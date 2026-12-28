@@ -1151,34 +1151,6 @@ The plot shows the 2008 poll margin, Obama minus McCain, for each day before the
 
 The data are 131 daily poll averages from the 2008 campaign. Both fits use `day` as their only predictor, so each one estimates the trend in the margin over time.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Fit decision trees and random forests across case studies
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: decision-trees-and-random-forests-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Fit decision trees and random forests across case studies In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-c92d4e1 (HEAD -> main, origin/main) Fit decision trees and random forests across case studies
-84b2c19 Compare regression, kNN, and generative classifiers
-31a7f04 Initial commit
-```
-
 ###
 
 These methods span the main trade-offs of supervised learning: rigid models against flexible ones, and one readable model against a stable average of many.

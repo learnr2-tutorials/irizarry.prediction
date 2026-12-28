@@ -1196,34 +1196,6 @@ The graphic shows boxplots of state firearm murder rates per 100,000 residents i
 
 A boxplot summarizes a distribution with five numbers, the minimum, first quartile, median, third quartile, and maximum, and draws outliers separately. Unlike a mean and standard deviation, these numbers work for skewed data.
 
-### Exercise 14
-
-Commit `analysis.qmd` with a concise message such as:
-
-```default
-Add robust summary and regional boxplot analysis
-```
-
-Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: robust-summaries-outliers-and-boxplots-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with a concise message such as: Add robust summary and regional boxplot analysis Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f7e8d9c Add robust summary and regional boxplot analysis
-a1b2c3d Add normal approximation analysis of student heights
-e4f5g6h Initial setup of analysis.qmd and .gitignore
-```
-
 ###
 
 Check the shape of a distribution before choosing its summary. Use the mean and standard deviation for roughly normal data, and the median and IQR otherwise.

@@ -1106,34 +1106,6 @@ It shows the distances from sample 2 to the other 188 samples, grouped by tissue
 
 Sample 2 is itself cerebellum. Its nearest neighbors share its label, which is the idea behind classifying by distance.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Add high-dimensional Euclidean distances and predictor neighborhoods
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: norms-euclidean-distance-and-predictor-space-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Add high-dimensional Euclidean distances and predictor neighborhoods In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-d4e5f6g Add high-dimensional Euclidean distances and predictor neighborhoods
-a1b2c3d Solve linear systems and apply matrix projections to brca
-e4f5g6h Load tidyverse, dslabs, and scales
-```
-
 ###
 
 In many dimensions we cannot see the points, but distances still tell us which observations are alike.

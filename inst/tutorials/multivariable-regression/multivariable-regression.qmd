@@ -1330,34 +1330,6 @@ The plot shows predicted runs per game against 2002 salary for 221 free-agent ba
 
 The trend line shows what the market paid, on average, for predicted runs. A player far above it produces more runs than his salary would buy elsewhere, which is the Moneyball idea.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Model AL run production and evaluate 2002 Moneyball batters
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: moneyball-and-player-valuation-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Model AL run production and evaluate 2002 Moneyball batters In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-c92d71b (HEAD -> main, origin/main) Model AL run production and evaluate 2002 Moneyball batters
-84b2c19 Analyze confounding and multivariable adjustment in baseball
-3e10f4a Initial commit
-```
-
 ###
 
 Predicting the 2002 season from 1962 to 2001 data is an out-of-sample test. A model that fits its training data well can still predict new data poorly, so testing on unseen data matters.

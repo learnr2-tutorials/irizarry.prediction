@@ -1182,34 +1182,6 @@ It shows the residuals of the two `co2` models over time. The linear-trend resid
 
 A U shape in the residuals is a classic sign of a missing squared term. Patterns that remain after adding it point to structure the model leaves out.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Check residual diagnostics and fit measurement error models
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: diagnostics-and-measurement-error-models-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Check residual diagnostics and fit measurement error models In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-c79d3e1 (HEAD -> main, origin/main) Check residual diagnostics and fit measurement error models
-a4c81f2 Estimate Galton linear models and sampling uncertainty
-18c4d90 Initial commit
-```
-
 ###
 
 From Galton's heights to Galileo's falling ball and the Mauna Loa CO2 record, one least squares method fits any outcome written as a linear combination of known predictors.

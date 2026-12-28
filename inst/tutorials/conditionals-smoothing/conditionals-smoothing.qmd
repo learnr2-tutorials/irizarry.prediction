@@ -1194,34 +1194,6 @@ It shows daily deaths in Puerto Rico by day of the year, with a smoothed line fo
 
 The window must be wide enough to average out the noise but narrow enough to keep real changes. A 60-day window keeps the seasonal cycle and the jump after the hurricane.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Finish local smoothing methods and Puerto Rico mortality section
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: local-smoothing-methods-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Finish local smoothing methods and Puerto Rico mortality section In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9f21c8b Finish local smoothing methods and Puerto Rico mortality section
-a4c91e2 Finish conditional probabilities and mnist_27 boundary section
-7b10d3f Load packages and configure YAML header
-```
-
 ###
 
 A smoother estimates the conditional expectation of `y` given `x`, the same quantity that gives the best prediction under squared error. That makes smoothing a prediction method, not only a way to draw a curve.

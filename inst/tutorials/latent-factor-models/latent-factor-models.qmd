@@ -1181,34 +1181,6 @@ It shows 696 movies placed by the first two latent factors, with some movies lab
 
 The subtitle reports the payoff: eight factors lower the test error from 0.844 to 0.830. Movies close together on this map get similar predictions from the same user.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Fit regularized latent factor recommender on MovieLens
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: latent-factor-recommendation-systems-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Fit regularized latent factor recommender on MovieLens In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-e83d51a (HEAD -> main, origin/main) Fit regularized latent factor recommender on MovieLens
-9c41b2e Analyze matrix factorization, PCA, and SVD on rating and grade matrices
-2a7b104 Initial commit
-```
-
 ###
 
 The Netflix Prize winners also found that *which* movies a user chooses to rate carries signal of its own.

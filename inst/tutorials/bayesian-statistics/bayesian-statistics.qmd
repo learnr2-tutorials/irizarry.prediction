@@ -1164,34 +1164,6 @@ The plot shows Trump's chance of winning Florida against the prior standard devi
 
 A *credible interval* holds the parameter with a stated posterior probability, such as 95%. A confidence interval has no such direct reading.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Forecast 2016 popular vote and Florida polls with Bayesian posteriors
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: priors-and-posteriors-in-election-polls-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Forecast 2016 popular vote and Florida polls with Bayesian posteriors In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-d47b210 (HEAD -> main, origin/main) Forecast 2016 popular vote and Florida polls with Bayesian posteriors
-9c4a118 Model rare-event screening and forensic evidence with Bayes theorem
-3f12b07 Initial commit
-```
-
 ###
 
 Leaving out general polling bias made the Florida posterior overconfident, with the result 2.52 standard errors away. A posterior is only as good as the model behind it.

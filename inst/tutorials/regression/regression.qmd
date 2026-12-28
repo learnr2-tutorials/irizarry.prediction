@@ -1245,34 +1245,6 @@ The graphic plots 2014 batting averages against 2013 averages for 312 players. T
 
 The *regression fallacy* is to explain regression toward the mean as a real effect, such as a slump or a jinx. Any two measurements that are not perfectly correlated show the pattern.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Add bivariate normal regression lines and MLB regression fallacy analysis
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: the-regression-line-and-the-regression-fallacy-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Add bivariate normal regression lines and MLB regression fallacy analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f92b41c Add bivariate normal regression lines and MLB regression fallacy analysis
-a4c81e2 Complete correlation and conditional expectation analysis on Galton heights
-7b19d04 Load tidyverse, HistData, and Lahman in analysis.qmd
-```
-
 ###
 
 Regression toward the mean appears in heights across generations and in batting averages across seasons. Whenever two measurements are imperfectly correlated, extreme values on one tend to be less extreme on the other.

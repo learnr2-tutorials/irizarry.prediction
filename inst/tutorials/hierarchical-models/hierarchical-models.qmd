@@ -1448,34 +1448,6 @@ It shows the 2016 state polling error in each region, with each state labeled. I
 
 These pro-Clinton misses in neighboring states swung the Electoral College. Errors shared across states are what a hierarchical model is built to capture.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Forecast 2016 Electoral College with national and regional hierarchical bias
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: electoral-college-forecasting-and-regional-bias-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Forecast 2016 Electoral College with national and regional hierarchical bias In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9c2d41f (HEAD -> main, origin/main) Forecast 2016 Electoral College with national and regional hierarchical bias
-a4c81e2 Model house effects, general bias, and empirical Bayes shrinkage
-7f3b091 Initial commit
-```
-
 ###
 
 Hierarchical models give honest uncertainty whenever observations share a pollster, a region, or some other group.
