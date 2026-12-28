@@ -667,7 +667,7 @@ learnr2::question(
 
 Trees avoid both the explosion of parameters and the empty neighborhoods of many dimensions. They split the data on one predictor at a time, at a threshold, instead of estimating densities or distances.
 
-## Decision Trees and Random Forests
+## Decision trees and random forests
 
 A decision tree splits the predictors into rectangles and predicts the average outcome, or the most common class, in each one. A random forest averages many trees grown on bootstrap samples, which makes its predictions steadier and smoother.
 

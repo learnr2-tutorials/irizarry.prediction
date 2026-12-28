@@ -672,7 +672,7 @@ e4f5g6h Initial setup of analysis.qmd and .gitignore
 
 The CLT gives the casino's risk from just two numbers, but only because the spins are independent. When draws are correlated, the standard error no longer shrinks like $1/\sqrt{n}$.
 
-## Loan Defaults and the Independence Assumption
+## Loan defaults and the independence assumption
 
 Banks price loans with the same urn models, but the standard error of a sum shrinks like $1/\sqrt{n}$ only when defaults are independent. This section prices \$180,000 loans that lose \$200,000 on default, and then shows what a shared economic shock does to the bank.
 

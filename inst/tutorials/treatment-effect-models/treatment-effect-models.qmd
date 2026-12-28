@@ -103,7 +103,7 @@ library(scales)
 
 **dslabs** supplies `mice_weights`, 780 mice randomized to standard chow or a high-fat diet, and `polls_us_election_2016`, the polls from the 2016 US presidential campaign. **emmeans** computes group means and contrasts from fitted models.
 
-## One- and Two-Factor Treatment Models
+## One- and two-factor treatment models
 
 In a randomized experiment with two groups, a linear model with a 0-1 treatment variable makes the intercept the control mean and the slope the treatment effect. Adding a second factor, such as sex, reduces the noise and shows whether the effect differs between subgroups.
 
@@ -602,7 +602,7 @@ learnr2::question(
 
 When a factor has many levels and no natural baseline, such as breeding generations or pollsters, comparing every group with the first level is awkward. Sum-to-zero contrasts compare each group with the average of all of them instead.
 
-## Contrasts, Multi-Level Factors, and Pollster Bias
+## Contrasts, multi-level factors, and pollster bias
 
 A model with an intercept and one coefficient per group has more unknowns than group means, so it needs a constraint. Sum-to-zero contrasts make the intercept the average of the group means and each coefficient a group's deviation from that average.
 

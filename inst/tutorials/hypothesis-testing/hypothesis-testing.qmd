@@ -632,7 +632,7 @@ a4c81e2 Analyze null p-values and CI duality in urn simulations and 2016 polls
 
 A p-value is the probability, if the null hypothesis is true, of a result at least as extreme as the one observed. It is not the probability that the null is true.
 
-## Statistical Power and Sample Size
+## Statistical power and sample size
 
 Failing to reject the null hypothesis does not prove that a race is tied. It often reflects a small sample and low *statistical power*, the probability of rejecting the null when it is false.
 

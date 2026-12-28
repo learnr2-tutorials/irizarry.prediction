@@ -101,7 +101,7 @@ library(tidyverse)
 
 **MASS** simulates correlated normal data, and **dslabs** holds the gene expression data used later. Loading **tidyverse** last keeps the **[dplyr](https://dplyr.tidyverse.org/)** version of `select()` from being hidden by the **MASS** one.
 
-## Orthogonal Rotations and Principal Components
+## Orthogonal rotations and principal components
 
 This section uses the chapter's simulated heights of 100 pairs of twins. Rotating the axes puts nearly all of their variation into one coordinate, the first principal component.
 

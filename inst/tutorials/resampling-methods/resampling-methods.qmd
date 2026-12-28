@@ -646,7 +646,7 @@ learnr2::question(
 
 Resampling methods split only the training data into internal training and validation sets, many times over. The test set is saved for one final check.
 
-## Cross-Validation, Bootstrap Resampling, and Data Leakage
+## Cross-validation, bootstrap resampling, and data leakage
 
 Resampling estimates prediction error by averaging validation error over many splits of the training data: the folds of K-fold cross-validation, or the out-of-bag rows of bootstrap samples. This section compares the two and shows how data leakage invents signal from noise.
 

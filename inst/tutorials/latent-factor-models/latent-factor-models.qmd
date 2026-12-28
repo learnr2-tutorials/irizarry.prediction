@@ -651,7 +651,7 @@ learnr2::question(
 
 PCA and the SVD need a complete matrix. Real rating matrices are mostly empty, so recommenders fit the factors to the observed ratings alone.
 
-## Latent Factor Recommendation Systems
+## Latent factor recommendation systems
 
 Recommendation systems add latent factors to the regularized user-and-movie model, with one penalty on the user and movie effects and another on the factors. This section fits that model to `movielens` and maps the movie factors it learns.
 

@@ -101,7 +101,7 @@ library(scales)
 
 In October 2006, Netflix offered a one-million-dollar prize for a 10% reduction in the error of its movie-rating predictions. Regularized user and movie effects were a key part of the winning solution in 2009.
 
-## Recommendation Systems and Overfitting
+## Recommendation systems and overfitting
 
 The Netflix data are private, but **dslabs** provides `movielens`, a subset of the MovieLens ratings collected by the GroupLens research lab. This section predicts ratings from user and movie effects and finds where those effects overfit.
 
@@ -622,7 +622,7 @@ a4f19c2 Diagnose overfitting in unpenalized MovieLens effects
 
 Each movie effect is an average of residuals. An average of one or two ratings is no more trustworthy than those ratings themselves.
 
-## Penalized Least Squares and Shrinkage
+## Penalized least squares and shrinkage
 
 *Penalized least squares* adds a penalty, $\lambda$ times the sum of the squared effects, to the mean squared error. The penalized movie effect is $\hat{\beta}_j(\lambda) = \frac{1}{n_j + N\lambda}\sum_{i=1}^{n_j}(y_{ij} - \mu - \alpha_i)$, which pulls movies with few ratings toward 0.
 

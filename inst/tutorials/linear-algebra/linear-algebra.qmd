@@ -99,7 +99,7 @@ library(scales)
 
 **dslabs** includes the high-dimensional matrices this tutorial uses: `brca` for breast biopsies, `tissue_gene_expression` for gene expression in tissues, and `mnist_27` for handwritten digits.
 
-## Matrix Multiplication and Linear Systems
+## Matrix multiplication and linear systems
 
 The product of two matrices is defined when the number of columns of the first matches the number of rows of the second. This section multiplies matrices, solves linear systems, and applies both to `brca`.
 
@@ -631,7 +631,7 @@ i7j8k9l Initial setup of analysis.qmd and .gitignore
 
 Matrix multiplication is defined only when the number of columns of the first matrix equals the number of rows of the second.
 
-## Norms, Euclidean Distance, and Predictor Space
+## Norms, Euclidean distance, and predictor space
 
 The Euclidean norm extends the length of a vector to any number of dimensions, and the Euclidean distance between two observations is the norm of their difference. This section measures distances between gene-expression samples, between biopsy features, and around a point in `mnist_27`.
 

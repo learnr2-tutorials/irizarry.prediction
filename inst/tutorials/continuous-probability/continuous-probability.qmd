@@ -99,7 +99,7 @@ library(scales)
 
 `heights` in **dslabs** holds 1,050 self-reported student heights, from 812 men and 238 women.
 
-## Cumulative Distributions and Density Functions
+## Cumulative distributions and density functions
 
 The cumulative distribution function, F(a), gives the probability that a value is at most a. For continuous data, the probability of an interval is the area under the density curve, and this section compares such areas with the proportions in `heights`.
 
@@ -627,7 +627,7 @@ i7j8k9l Initial commit with analysis.qmd and .gitignore
 
 A cumulative distribution function answers every interval question, because the probability of falling between a and b is F(b) minus F(a). The density is the slope of F.
 
-## Monte Carlo Simulations and Extreme Values
+## Monte Carlo simulations and extreme values
 
 R pairs each continuous distribution with four functions, prefixed `d` for density, `p` for the cumulative distribution, `q` for quantiles, and `r` for random draws. This section uses random draws to estimate the chances of extreme values, such as a seven-footer.
 

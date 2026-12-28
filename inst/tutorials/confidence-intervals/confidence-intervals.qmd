@@ -99,7 +99,7 @@ library(scales)
 
 **dslabs** provides `polls_us_election_2016`, a collection of 4,208 national and state presidential polls taken before the November 2016 election.
 
-## Parameters, Standard Errors, and Monte Carlo Simulation
+## Parameters, standard errors, and Monte Carlo simulation
 
 An urn of blue and red beads stands for voters in a two-candidate race, with p the proportion of blue. The proportion of blue in N draws estimates p, and the Central Limit Theorem tells us how far off that estimate is likely to be.
 

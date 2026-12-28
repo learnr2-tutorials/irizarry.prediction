@@ -101,7 +101,7 @@ library(scales)
 
 **dslabs** holds the two matrices we analyze, `tissue_gene_expression` and `brca`. **matrixStats** adds fast row and column summaries, such as standard deviations, that base R lacks.
 
-## Creating, Indexing, and Summarizing Matrices
+## Creating, indexing, and summarizing matrices
 
 A matrix of dimension $n \times p$ stores $n$ observations in its rows and $p$ variables, often called *features*, in its columns. This section builds and summarizes matrices, then filters the genes in `tissue_gene_expression`.
 
@@ -582,7 +582,7 @@ learnr2::question(
 
 Logical column indexing keeps only the columns that meet a condition, such as a standard deviation above 1.5. In one step it turns the 189 by 500 matrix into a much smaller one of informative genes.
 
-## Vectorization, Sweep, and Feature Standardization
+## Vectorization, sweep, and feature standardization
 
 When you subtract a vector from a matrix, R recycles the vector down each column, so the subtraction works row by row. This section uses that rule to clean and standardize `brca$x`, a matrix of 569 breast biopsies and 30 features.
 

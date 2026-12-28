@@ -99,7 +99,7 @@ library(scales)
 
 **dslabs** provides `polls_us_election_2016`, the 2016 pre-election polls, and `results_us_election_2016`, the actual vote shares in every state.
 
-## Bayes Theorem and Rare Events
+## Bayes theorem and rare events
 
 Bayes' theorem reverses a conditional probability, $\Pr(A \mid B) = \Pr(B \mid A)\Pr(A) / \Pr(B)$. When an event is rare, even an accurate test or striking evidence gives more false alarms than true cases.
 
@@ -598,7 +598,7 @@ learnr2::question(
 
 For a continuous parameter, such as an election spread, Bayes' theorem combines a *prior distribution* with the data's sampling distribution. The result is a *posterior distribution*.
 
-## Priors and Posteriors in Election Polls
+## Priors and posteriors in election polls
 
 With a normal prior for the election spread and a normal average of polls, the posterior is normal too. Its mean is $B\theta_0 + (1 - B)\bar{Y}$, pulled, or *shrunk*, toward the prior mean $\theta_0$ by the weight $B$.
 

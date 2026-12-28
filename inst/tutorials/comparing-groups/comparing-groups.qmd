@@ -99,7 +99,7 @@ library(scales)
 
 **dslabs** supplies the chapter's three datasets: student heights in `heights`, national records in `gapminder`, and US gun murders in `murders`.
 
-## Quantile-Quantile Plots and Normality
+## Quantile-quantile plots and normality
 
 The $p$-th quantile is the value below which a fraction $p$ of a distribution falls. Plotting the quantiles of one distribution against another's, or against a normal model's, compares their shapes across the whole range.
 
@@ -569,7 +569,7 @@ a4c91e2 Complete QQ plot and normality analysis of heights
 
 A mean and an SD describe a distribution well only when it is close to normal. For male heights they do, while female heights need a closer look at the tails.
 
-## Stratification Across Subgroups
+## Stratification across subgroups
 
 Dividing observations into subgroups by a categorical variable is called *stratification*, and the subgroups are called *strata*. This section stratifies `gapminder` by continent and `murders` by US region.
 

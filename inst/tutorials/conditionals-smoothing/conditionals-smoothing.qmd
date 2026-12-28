@@ -103,7 +103,7 @@ library(scales)
 
 **dslabs** supplies the four datasets in this tutorial: `heights`, `mnist_27`, `polls_2008`, and `pr_death_counts`.
 
-## Conditional Probabilities and Decision Boundaries
+## Conditional probabilities and decision boundaries
 
 For an outcome coded as 0 and 1, the conditional probability equals the conditional expectation, which is the best prediction under squared error. This section estimates both with `heights` and simulated data, then compares straight and curved decision boundaries on the `mnist_27` digits.
 
@@ -637,7 +637,7 @@ a4c91e2 Finish conditional probabilities and mnist_27 boundary section
 
 Bayes' rule predicts a 7 wherever the true probability of a 7 is above 0.5. No algorithm can do better on average, which is why the goal is to estimate that probability well.
 
-## Local Smoothing Methods
+## Local smoothing methods
 
 A smoother estimates a trend at each point by averaging nearby observations, on the assumption that the trend changes slowly. This section smooths the 2008 presidential polls in `polls_2008` and daily deaths in Puerto Rico in `pr_death_counts`.
 

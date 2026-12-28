@@ -99,7 +99,7 @@ library(scales)
 
 **dslabs** provides FiveThirtyEight's 2016 presidential polling archive in `polls_us_election_2016`, official state vote margins in `results_us_election_2016`, and self-reported student measurements in `heights`.
 
-## Poll Aggregation and House Effects
+## Poll aggregation and house effects
 
 A few weeks before the 2012 election, Nate Silver gave Barack Obama a 90% chance of winning, even though individual polls looked close. This section shows how combining polls helps, and how house effects break the simple way of combining them.
 

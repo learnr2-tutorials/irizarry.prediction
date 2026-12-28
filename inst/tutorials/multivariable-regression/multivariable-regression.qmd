@@ -103,7 +103,7 @@ library(scales)
 
 **Lahman** holds Major League Baseball team and player records back to the 19th century. We use its `Teams`, `Batting`, `Salaries`, `People`, and `Appearances` tables.
 
-## Confounding and Multivariable Adjustment
+## Confounding and multivariable adjustment
 
 Traditional baseball statistics prized batting average and stolen bases but overlooked walks, or bases on balls, even though a walk puts a runner on base without risking an out. This section uses `Teams` from 1962 through 2001 to measure what a walk is worth once we adjust for home runs.
 
@@ -630,7 +630,7 @@ learnr2::question(
 
 Regression adjusts only for the confounders we measure. An unmeasured one can still bias a slope, so judging whether an adjusted slope is causal takes domain knowledge.
 
-## Moneyball and Player Valuation
+## Moneyball and player valuation
 
 The runs a player scores depend on who bats behind him, so Oakland's analysts fit their model at the team level, where lineup order averages out. They then applied it to each player's 1999 to 2001 batting record and 2002 salary.
 

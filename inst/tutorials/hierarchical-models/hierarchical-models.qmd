@@ -103,7 +103,7 @@ library(scales)
 
 **dslabs** supplies the 2016 polls and the 2012 and 2016 election results. **Lahman** supplies historical Major League batting records.
 
-## House Effects, General Bias, and Empirical Bayes
+## House effects, general bias, and empirical Bayes
 
 On the eve of the 2016 election, the Princeton Election Consortium gave Hillary Clinton over a 99% chance of winning, while FiveThirtyEight gave her 71%. This section models why polls vary, and then applies the same model to batting averages.
 
@@ -627,7 +627,7 @@ a4c81e2 (HEAD -> main, origin/main) Model house effects, general bias, and empir
 
 Winning the presidency depends not on the national popular vote, which Clinton won by 2.1 points, but on winning at least 270 of the 538 electoral votes.
 
-## Electoral College Forecasting and Regional Bias
+## Electoral College forecasting and regional bias
 
 In almost every state, electoral votes are winner-take-all, so a polling error of a few points shared across a region can swing dozens of electoral votes at once. This section builds state poll averages and simulates the Electoral College.
 

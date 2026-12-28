@@ -99,7 +99,7 @@ library(scales)
 
 Games of chance have probability distributions set by the rules of the game. That lets us check facts about expected values and standard deviations before using them on real data, such as `heights` from **dslabs**.
 
-## Probability Distributions and Moments
+## Probability distributions and moments
 
 A random variable is described by its cumulative distribution function $F(a) = \mathrm{Pr}(X \leq a)$, its expected value, and its standard deviation. This section compares exact formulas for these with Monte Carlo simulations.
 
@@ -613,7 +613,7 @@ a4c91e2 (HEAD -> main, origin/main) Model probability distributions and random v
 
 Rules for expected values and standard deviations predict how sums and averages of many draws behave, without listing every possible outcome.
 
-## Scaling Sums, Averages, and Roulette
+## Scaling sums, averages, and roulette
 
 For $n$ independent draws, each with standard deviation $\sigma_X$, the sum has standard deviation $\sqrt{n}\sigma_X$ and the average has $\sigma_X / \sqrt{n}$. This section tests these rules and applies them to bets in American Roulette.
 

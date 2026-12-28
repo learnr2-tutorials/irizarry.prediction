@@ -103,7 +103,7 @@ library(scales)
 
 These packages supply 2016 election polls, student heights, a national health survey in `NHANES`, and Galton's family heights in `GaltonFamilies`.
 
-## Random Sampling, Convenience Samples, and Polling
+## Random sampling, convenience samples, and polling
 
 The most common way to connect data to probability is to assume the data are a *random sample*. Real polls and *convenience samples*, collected from whoever was easy to reach, break that assumption, and intervals built on it can be precise but wrong.
 
@@ -657,7 +657,7 @@ learnr2::question(
 
 Random sampling decides whether a study's results *generalize* to a wider population. Random assignment decides whether a difference between groups reflects *cause and effect*.
 
-## Random Assignment, Measurement Error, and Study Design
+## Random assignment, measurement error, and study design
 
 Even when participants are volunteers, *random assignment* makes treatment and control groups alike on average, so probability can isolate a causal effect. Probability models also describe *measurement error*, in repeated readings on one person, and *natural variation* between people.
 

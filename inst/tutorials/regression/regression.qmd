@@ -99,7 +99,7 @@ library(Lahman)
 
 **HistData** supplies `GaltonFamilies`, Galton's measurements of parents and their adult children. **Lahman** supplies Major League Baseball tables, which this tutorial uses to test the sophomore slump.
 
-## Correlation and Conditional Expectations
+## Correlation and conditional expectations
 
 Means and standard deviations describe each variable alone, not how two variables move together. This section measures that with the correlation and with conditional averages in Galton's father-son heights.
 
@@ -654,7 +654,7 @@ a4c81e2 Complete correlation and conditional expectation analysis on Galton heig
 
 Stratifying by father height works only where a stratum holds enough families. A regression line avoids that problem by using every family to estimate each conditional average.
 
-## The Regression Line and the Regression Fallacy
+## The regression line and the regression fallacy
 
 When two variables follow a bivariate normal distribution, the conditional expectation $\mathrm{E}[Y \mid X = x]$ is a straight line, the regression line. This section fits that line and uses it to explain baseball's "sophomore slump" with **Lahman**.
 

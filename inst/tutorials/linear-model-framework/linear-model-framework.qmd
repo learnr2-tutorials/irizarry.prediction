@@ -101,7 +101,7 @@ library(broom)
 
 **HistData** supplies Galton's family heights, **dslabs** simulates Galileo's falling object, and **broom** turns model results into tidy tables.
 
-## Least Squares and Sampling Variability
+## Least squares and sampling variability
 
 When we model sons' heights from fathers' heights, the *least squares estimates* of the intercept and slope are the values that minimize the residual sum of squares. Because the outcomes are random, these estimates are random too, with standard errors we can compute.
 
@@ -647,7 +647,7 @@ a4c81f2 (HEAD -> main, origin/main) Estimate Galton linear models and sampling u
 
 A linear model reports standard errors and p-values even when it is badly misspecified. Residual checks are how you find out.
 
-## Diagnostics and Measurement Error Models
+## Diagnostics and measurement error models
 
 Residuals, the observed minus the fitted values, estimate the errors and let us check a model's assumptions. Least squares began with measurement error models, which stay linear even when they include curves such as time squared.
 
